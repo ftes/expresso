@@ -1,5 +1,5 @@
 defmodule Expresso.E2E.MathLinesTest do
-  use Expresso.E2E, async: false
+  use Expresso.E2E, async: true
 
   # The slide opens at step 0 with no line. The first line shows at step 1, and
   # each later line at its own step. The

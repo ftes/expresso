@@ -1,5 +1,5 @@
 defmodule Expresso.E2E.DimTest do
-  use Expresso.E2E, async: false
+  use Expresso.E2E, async: true
 
   import ExUnit.CaptureIO
 

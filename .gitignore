@@ -27,6 +27,9 @@ node_modules/
 /priv/lib/
 /tools/**/.Elixir.*.zig
 
+# the traces and the screenshots of the failed browser tests
+/test-results/
+
 # the output of StrykerJS, see docs/development/presenter-script.md
 /.stryker-tmp/
 /reports/
