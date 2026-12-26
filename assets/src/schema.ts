@@ -477,8 +477,9 @@ export const decodeMessage: Decoder<Message> = /* @__PURE__ */ openObject({
   time: /* @__PURE__ */ number(),
 });
 
-// The message that the speaker view sends to the present view after its load.
-// The present view answers with a message of its full state.
+// The message that the speaker view sends to the present view after its load,
+// and the present view to the speaker view after its reload. The other window
+// answers with a message of its state.
 export type Request = Readonly<{
   expresso: "request";
 }>;
@@ -500,9 +501,9 @@ export const decodeSize: Decoder<Size> = /* @__PURE__ */ openObject({
   height: /* @__PURE__ */ number(1, 100000),
 });
 
-// The message that the present view sends after its answer to a request, when
-// the step that shows has a time. `used` is the time in milliseconds that the
-// step used. The speaker view then continues the clock of that step.
+// The message that a window sends after its answer to a request, when the step
+// that shows has a time. `used` is the time in milliseconds that the step used.
+// The window that sent the request then continues the clock of that step.
 export type StepClock = Readonly<{
   expresso: "clock";
   slide: number;

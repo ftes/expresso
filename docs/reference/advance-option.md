@@ -72,6 +72,7 @@ apply:
 | The handout view of the present view | The clock stops until the present view shows again. |
 | The overview, the menu and the list of keys | The clock continues. |
 | A video or a sound of the slide plays | The step does not end before the end of the clip. A clip with `loop true` does not count. |
+| A reload of the present view | With the speaker view open, the step continues its time. With no speaker view, the time of the step starts from zero. |
 | The last step of a deck with no `loop true` | The step has no time. It waits for a key. |
 
 The keys of the next step and of the previous step move as in each deck, also while the
@@ -89,8 +90,8 @@ The speaker view shows the time left of the step under the timer:
 
 Only the present view goes to the next step. A speaker view with no present view shows
 the time, and it does not move. A speaker view that opens or loads again during a step gets
-the time that the step used from the present view. The two windows then show the same time
-left.
+the time that the step used from the present view. A present view that loads again gets it
+from the speaker view. The clocks of the two windows then agree.
 
 ## Address
 
@@ -124,7 +125,10 @@ Press `a` to start the clock. The time of the step starts then.
 
 - A deck with one step and `loop true` has no step to go to, so its step has no time.
 - The speaker view does not know when the present view shows its handout view. Its time
-  left then continues to count.
+  left then continues to count. A reload of the present view then takes the time of the
+  speaker view, so the step can end too early.
+- With `--watch`, each save loads the two windows again. When the two windows load at the
+  same moment, the time of the step starts from zero in the two windows.
 - The speaker view does not know when a video or a sound holds the step in the present
   view. Its time left then shows `0:00` until the clip ends.
 

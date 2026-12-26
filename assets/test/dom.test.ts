@@ -34,6 +34,7 @@ type FakeMedium = { paused: boolean; ended: boolean; loop: boolean };
 
 type FakeDocument = {
   body: FakeBody;
+  readyState: DocumentReadyState;
   slides: FakeElement[];
   list: FakeElement;
   getElementsByClassName: (name: string) => FakeElement[];
@@ -67,6 +68,7 @@ function fakeDocument(maxSteps: number[]): FakeDocument {
 
   const doc: FakeDocument = {
     body: fakeBody(),
+    readyState: "complete",
     slides,
     list,
     getElementsByClassName: (name) => (name === "slide" ? slides : []),
@@ -256,8 +258,12 @@ test("apply writes the part of the deck before the current step into --fraction"
 });
 
 // A document whose slide 1 holds the media, for `mediaPlays`.
-function slideWith(media: FakeMedium[]): void {
+function slideWith(
+  media: FakeMedium[],
+  readyState: DocumentReadyState = "complete",
+): void {
   const doc = fakeDocument([1]);
+  doc.readyState = readyState;
   nth(doc.slides, 0).querySelectorAll = (selector) =>
     selector === "video, audio" ? media : [];
 }
@@ -282,6 +288,14 @@ test("mediaPlays is false for a medium that is paused or that ended", () => {
 test("mediaPlays is false for a medium with the loop option", () => {
   slideWith([{ ...playing, loop: true }]);
 
+  assert.equal(mediaPlays(1), false);
+});
+
+test("mediaPlays is true for a medium that waits for the load of the document", () => {
+  slideWith([{ ...playing, paused: true }], "loading");
+  assert.equal(mediaPlays(1), true);
+
+  slideWith([{ ...playing, paused: true, loop: true }], "loading");
   assert.equal(mediaPlays(1), false);
 });
 

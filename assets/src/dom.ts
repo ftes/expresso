@@ -721,14 +721,18 @@ export function showTimes(
 // Tell if a video or a sound of a slide of the present view plays now. A
 // medium with the `loop` option does not end, so it does not count. The
 // clock of the steps does not end a step while this function is true, so a
-// clip plays to its end. `advance.ts` gives the rules of the clock.
+// clip plays to its end. `advance.ts` gives the rules of the clock. A medium
+// starts when the browser read the whole document, so each medium counts
+// before then. Without this rule, a step whose time ended during a reload
+// ended before its clip started.
 export function mediaPlays(slide: number): boolean {
   const media = document
     .getElementById(`slide-${slide}`)
     ?.querySelectorAll?.("video, audio");
+  const loading = document.readyState === "loading";
   return Array.from(media ?? []).some((each) => {
     const medium = each as HTMLMediaElement;
-    return !medium.paused && !medium.ended && !medium.loop;
+    return !medium.loop && (loading || (!medium.paused && !medium.ended));
   });
 }
 

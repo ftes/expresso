@@ -286,6 +286,13 @@ let zoomed: Area | null = null;
 // The clock of the step that shows. `advance.ts` gives the rules.
 let stepClock = startClock(state.index, runs(state), Date.now());
 
+// True from the request of the present view after its reload until the time of
+// the step arrives. The present view takes that time only then. The clock of
+// the speaker view continues while the handout view of the present view stops
+// the clock there, so a time that the present view did not ask for can end the
+// step too early.
+let clockAsked = false;
+
 // True for a rehearsal: the clock of the steps does not run, so each step
 // shows until the presenter presses a key.
 const rehearsing = parameters.has("rehearse");
@@ -621,7 +628,7 @@ function partnerRecorded(): boolean {
 // then closes the empty window and removes the record. It asks only after a
 // reload, because the record at a first load can come from a different deck in
 // the same tab. The speaker view answers the request with its state, which
-// holds the field `paused`.
+// holds the field `paused`, and with the time that the step used.
 function reconnect(): void {
   if (isSpeaker || !reloaded() || !partnerRecorded()) {
     return;
@@ -637,6 +644,7 @@ function reconnect(): void {
   }
   if (opened(found)) {
     partner = found;
+    clockAsked = true;
     found.postMessage(request(), targetOrigin);
   }
 }
@@ -1439,8 +1447,8 @@ function opened(source: Window | null): boolean {
 // finds the speaker view again. If the browser blocked that search, the next
 // message of the speaker view makes the connection. The present view answers
 // a request of the speaker view with its full state and its own time. The
-// speaker view answers a request of the present view with its state. For a step with a time, it also sends the time that
-// the step used.
+// speaker view answers a request of the present view with its state. For a
+// step with a time, each window also sends the time that the step used.
 window.addEventListener("message", (event: MessageEvent<unknown>) => {
   const source = event.source as Window | null;
   // A page of a different site in the other window keeps the identity of
@@ -1456,10 +1464,11 @@ window.addEventListener("message", (event: MessageEvent<unknown>) => {
     return;
   }
   if (isRequest(event.data)) {
+    const entry = current(state, deck);
+    const now = Date.now();
     if (isSpeaker) {
       // The present view asks after its reload. The speaker view then has the
       // state that the presenter saw last, such as a stopped clock.
-      const now = Date.now();
       time = stamp(fresh(time, now), now);
       partner.postMessage(
         message(program, state, deck, time, scheme()),
@@ -1469,27 +1478,27 @@ window.addEventListener("message", (event: MessageEvent<unknown>) => {
       // The size comes first, so the speaker view has the layout of the
       // slide when the state arrives.
       sendSize();
-      const own = fresh(time, Date.now());
+      const own = fresh(time, now);
       partner.postMessage(
         message(program, state, deck, own, scheme()),
         targetOrigin,
       );
       // A speaker view that loads after a line also gets the drawing, and
       // one that loads after a zoom gets the zoom.
-      const entry = current(state, deck);
       if (shownLines().length > 0) {
         partner.postMessage(drawingMessage(shownLines(), entry), targetOrigin);
       }
       if (zoomed !== null) {
         partner.postMessage(zoomMessage(zoomed, entry), targetOrigin);
       }
-      const now = Date.now();
-      if (entry !== undefined && stepTime(stepClock, entry, now) !== null) {
-        partner.postMessage(
-          clockMessage(entry, used(stepClock, now)),
-          targetOrigin,
-        );
-      }
+    }
+    // The clock comes after the state, which can move the other window to a
+    // different step.
+    if (entry !== undefined && stepTime(stepClock, entry, now) !== null) {
+      partner.postMessage(
+        clockMessage(entry, used(stepClock, now)),
+        targetOrigin,
+      );
     }
     return;
   }
@@ -1533,17 +1542,20 @@ window.addEventListener("message", (event: MessageEvent<unknown>) => {
     }
     return;
   }
-  // The time that the step of the present view used. It comes after the
-  // answer to a request, so the step of the speaker view agrees with it.
+  // The time that the step of the other window used. It comes after the
+  // state in the answer to a request, so the step of this window agrees with
+  // it. A message for a different step crossed a change of the step, so this
+  // window drops it.
   if (isClock(event.data)) {
     const entry = current(state, deck);
     if (
-      isSpeaker &&
+      (isSpeaker || clockAsked) &&
       entry?.slide === event.data.slide &&
       entry.step === event.data.step
     ) {
       stepClock = resume(state.index, event.data.used, runs(state), Date.now());
     }
+    clockAsked = false;
     return;
   }
   if (!isMessage(event.data)) {

@@ -157,12 +157,13 @@ export function fresh(own: number, now: number): number {
 // The message that the speaker view sends to the present view after its load.
 // The present view answers with a message of its full state. Thus a reload of
 // the speaker view sends no state of its own, and the present view keeps its
-// black screen and its variant of the theme.
+// black screen and its variant of the theme. After its reload, the present
+// view sends the same message to the speaker view.
 export function request(): Request {
   return { expresso: "request" };
 }
 
-// Tell if data from the other window is a request of the speaker view.
+// Tell if data from the other window is a request.
 export function isRequest(data: unknown): data is Request {
   return is(decodeRequest, data);
 }

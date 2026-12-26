@@ -2889,8 +2889,9 @@ The tables do not give these rules:
   plays, the function goes to the `next` of the entry with `fromHash`, as a fragment of
   the address does. `ended` in `advance.ts` returns the time when the step ended, and
   the clock of the next step starts at that time. The speaker view writes the time left into the element
-  `speaker-advance`. A speaker view that loads during a step gets the time that the
-  step used in a message `clock`, and `resume` in `advance.ts` continues the clock.
+  `speaker-advance`. A window that loads during a step gets the time that the step used
+  from the other window in a message `clock`, and `resume` in `advance.ts` continues the
+  clock. The present view asks for this message only after a reload.
   `docs/timed-advance.md` gives the design.
 
 ### List of keys
@@ -3410,10 +3411,12 @@ with a message of its full state and its own time. Thus a reload of the speaker 
 not remove the black screen of the present view. The old `?scheme` in the address of the
 speaker view also does not change the variant of the present view.
 
-When the step has a time of the `advance` option, the present view then sends a second
-message, `{expresso: "clock", slide, step, used}`. `used` is the time in milliseconds that
-the step used. The speaker view takes the message only for the step that it shows. Its
-time left then agrees with the clock of the present view.
+When the step has a time of the `advance` option, the window that answers a request then
+sends a second message, `{expresso: "clock", slide, step, used}`. `used` is the time in
+milliseconds that the step used. The other window takes the message only for the step that
+it shows. The clocks of the two windows then agree, after a reload of the speaker view and
+after a reload of the present view. The present view takes the message only after its own
+request. `docs/timed-advance.md` gives the reason.
 
 A window sends only the changes of its own keys and of its own address, and each message
 holds the time of the change. A window takes an incoming time only up to `DRIFT`, one

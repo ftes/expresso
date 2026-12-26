@@ -97,6 +97,23 @@ The code follows the plan, with these changes:
    reload, it showed the full time of the step, and the present view moved earlier. Now
    the present view answers the request of the speaker view with a message `clock`. The
    message holds the time that the step used, and the speaker view continues from it.
+8. **A present view that loads again during a step continues the clock of that step.**
+   Issue #815 found this defect, which is the opposite direction of result 7. The present
+   view started the clock at its load, so the step showed for longer than its time. The
+   speaker view showed `0:00` some seconds before the move. Now the speaker view also
+   answers the request of the present view with the message `clock`. The step shows for
+   its time in total, and the two windows agree. These rules apply:
+   - The message holds the time that the step used, and not the time left. After a save in
+     the watch mode, the step can have a different time, and the new time then applies.
+   - When the time of the step ended during the reload, the present view moves at its next
+     look at the clock.
+   - The present view drops the message when it shows a different step, because the time
+     then belongs to the old step.
+   - The present view takes one message `clock` for each request, and no other. The clock of
+     the speaker view does not stop in the handout view of the present view. A time that
+     the present view did not ask for can thus end the step too early.
+   - A clip also holds its step while the browser reads the document. The clip starts only
+     after that, and the step must not end before the clip starts.
 
 `docs/reference/advance-option.md` gives the options, and
 `docs/how-to/run-a-deck-by-time.md` gives the steps.
@@ -104,7 +121,13 @@ The code follows the plan, with these changes:
 ## Limits
 
 - The handout view of the present view stops the clock, and the speaker view does not
-  know this. Its time left then continues to count.
+  know this. Its time left then continues to count. After a reload, the present view takes
+  the time of the speaker view, so the step can end too early.
+- With no speaker view open, a reload of the present view starts the time of the step from
+  zero. No other window has the time that the step used.
+- The watch mode loads the two windows again after each save. When the two windows load at
+  the same moment, no window can answer. The time of the step then starts from zero in the
+  two windows.
 - The speaker view does not know when a video or a sound holds the step in the present
   view. Its time left then shows `0:00` until the clip ends.
 - The option of the deck gives the same time to each step. The option of a slide also
