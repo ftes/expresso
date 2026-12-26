@@ -172,6 +172,9 @@ type Options = {
   // True for a load that is a reload of the window, as the navigation entry
   // of the browser tells it.
   reload?: boolean;
+  // The items of `sessionStorage` at the load. With null, each use of
+  // `sessionStorage` throws, as in a frame with a sandbox.
+  storage?: Record<string, string> | null;
   // True for a screen that asks for a dark scheme.
   dark?: boolean;
   // The commands of each link of the `goto` option, in the order of the
@@ -204,6 +207,8 @@ export type FakePage = {
   throttled: boolean;
   // The new windows of `window.open`, with their address and their name.
   opened: { readonly url: string; name: string; window: FakeWindow }[];
+  // The items of `sessionStorage`.
+  storage: Map<string, string>;
   // The functions that `setInterval` got. The test calls them.
   timers: (() => void)[];
   // The functions that `requestAnimationFrame` got. The test calls them.
@@ -242,6 +247,8 @@ export type FakePage = {
   // Read the rest of the document, and then load it: the events
   // `DOMContentLoaded` and `load`.
   load: () => void;
+  // Leave the document, as at a reload: the event `pagehide`.
+  leave: () => void;
   // Send a message from a window to the page. The origin of the message is
   // the origin of the page when the test gives no origin.
   receive: (data: unknown, source: FakeWindow | null, origin?: string) => void;
@@ -687,6 +694,7 @@ export function fakePage(
     written: [],
     throttled: false,
     opened: [],
+    storage: new Map(Object.entries(options.storage ?? {})),
     timers: [],
     frames: [],
     press: (key) => {
@@ -811,6 +819,9 @@ export function fakePage(
       doc.readyState = "complete";
       call("window", "load", {});
     },
+    leave: () => {
+      call("window", "pagehide", { persisted: false });
+    },
     receive: (data, source, origin = options.origin ?? "null") => {
       call("window", "message", { data, source, origin });
     },
@@ -919,6 +930,24 @@ export function fakePage(
       value: { getEntriesByType: () => [{ type: "reload" }] },
     });
   }
+  // Node can have its own `sessionStorage`, so the property is new.
+  Object.defineProperty(globalThis, "sessionStorage", {
+    configurable: true,
+    get: () => {
+      if (options.storage === null) {
+        throw new DOMException("the storage is not available", "SecurityError");
+      }
+      return {
+        getItem: (name: string) => page.storage.get(name) ?? null,
+        setItem: (name: string, value: string) => {
+          page.storage.set(name, value);
+        },
+        removeItem: (name: string) => {
+          page.storage.delete(name);
+        },
+      };
+    },
+  });
   global.location = location;
   global.history = {
     replaceState: (_data: unknown, _unused: string, url: string) => {

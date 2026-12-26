@@ -250,6 +250,10 @@ let partner: Window | null = isSpeaker
   ? (window.opener as Window | null)
   : null;
 
+// The name of the window of the speaker view, and the name of the record in
+// `sessionStorage` that this window is open.
+const SPEAKER = "expresso-speaker";
+
 // The target origin of each message to the other window. A page of a
 // different site can load into that window, and it then gets no message. A
 // document from a file has the origin "null", or "file://" in Safari. Neither
@@ -548,8 +552,9 @@ function openSpeaker(): void {
     partner.focus();
     return;
   }
-  const found = window.open("", "expresso-speaker");
+  const found = window.open("", SPEAKER);
   partner = found;
+  recordPartner();
   if (found === null) {
     return;
   }
@@ -577,25 +582,57 @@ function reloaded(): boolean {
   return entry?.type === "reload";
 }
 
+// Write a record that the speaker view is open, or remove it, for the next
+// load of this tab. `sessionStorage` belongs to one tab, and it stays after a
+// reload. The present view calls this function when it gets its partner, and at
+// the event `pagehide`, because the presenter can close the speaker view. The
+// event alone is not sufficient: WebKit does not give it for a reload that comes
+// before the event `load`. A browser can refuse the storage, for example in a
+// frame with a sandbox. The next load then finds no record.
+function recordPartner(): void {
+  try {
+    if (partner !== null && !partner.closed) {
+      sessionStorage.setItem(SPEAKER, "open");
+    } else {
+      sessionStorage.removeItem(SPEAKER);
+    }
+  } catch {
+    // The next message of the speaker view makes the connection.
+  }
+}
+
+// Tell if this tab has the record of an open speaker view.
+function partnerRecorded(): boolean {
+  try {
+    return sessionStorage.getItem(SPEAKER) !== null;
+  } catch {
+    return false;
+  }
+}
+
 // After a reload of the present view, find the speaker view again. Without a
 // partner, the timed advance would move this window alone, and the speaker
 // view would not know it. `window.open` with no address returns the open
 // speaker view and does not load it again. A browser that blocks the call
 // gives null, and the next message of the speaker view makes the connection.
 // The call opens an empty window when no speaker view is open, so this
-// function closes that window. It asks only after a reload, because the first
-// load of a deck can have no speaker view. The speaker view answers the
-// request with its state, which holds the field `paused`.
+// function makes the call only with the record of an open speaker view. The
+// record can be old, for example after a crash of the browser. This function
+// then closes the empty window and removes the record. It asks only after a
+// reload, because the record at a first load can come from a different deck in
+// the same tab. The speaker view answers the request with its state, which
+// holds the field `paused`.
 function reconnect(): void {
-  if (isSpeaker || !reloaded()) {
+  if (isSpeaker || !reloaded() || !partnerRecorded()) {
     return;
   }
-  const found = window.open("", "expresso-speaker");
+  const found = window.open("", SPEAKER);
   if (found === null) {
     return;
   }
   if (empty(found)) {
     found.close();
+    recordPartner();
     return;
   }
   if (opened(found)) {
@@ -698,6 +735,9 @@ if (isSpeaker && partner !== null && !partner.closed) {
   partner.postMessage(request(), targetOrigin);
 }
 reconnect();
+if (!isSpeaker) {
+  window.addEventListener("pagehide", recordPartner);
+}
 
 // `show` does nothing when the fragment gives no new step, so the video of the
 // first step needs its own call, and so do the images of a handout view.
@@ -1410,6 +1450,7 @@ window.addEventListener("message", (event: MessageEvent<unknown>) => {
   }
   if (partner === null && !isSpeaker && opened(source)) {
     partner = source;
+    recordPartner();
   }
   if (partner === null || source !== partner) {
     return;

@@ -443,7 +443,7 @@ file next to the document".
 
 The address holds the slide and the step, so a reload shows the same step. The speaker
 view opens the same address, so it gets the script and reloads too. `window.opener` stays
-after a reload, and the present view finds the speaker view again from its next message.
+after a reload, and the present view finds the open speaker view again.
 See "Messages between the windows".
 
 `/` with a query, such as `/?speaker=` or `/?scheme=dark`, also gets `index.html`.
@@ -3372,6 +3372,22 @@ document, such as the page of an embed, has no opener, so it cannot control the 
 view. `BroadcastChannel` is not
 in this design, because a browser can give no shared origin to a document that it opens
 from a file.
+
+When no speaker view is open, the call of `window.open` opens an empty window. Thus the
+present view makes the call only when a record in `sessionStorage` tells that its speaker
+view is open. These rules apply to the record:
+
+- The present view writes the record when it gets its partner, such as at `s`.
+- At each `pagehide` event, which comes before a reload, the present view writes the record
+  again, or removes it when the presenter closed the speaker view. The event alone is not
+  sufficient, because WebKit does not give it for a reload that comes before the `load` event.
+- The first load of a deck makes no call, also with a record. A different deck in the same
+  tab can write that record.
+- A record can be old, for example after a crash of the browser. The present view then closes
+  the empty window and removes the record.
+- A browser can refuse `sessionStorage`, for example in a frame with a sandbox. The present
+  view then makes no call. The next message of the speaker view or the next `s` makes the
+  connection.
 
 A window also accepts a message only from the origin of its document. A click on a link
 can load a page of a different site into the other window. The browser keeps the identity

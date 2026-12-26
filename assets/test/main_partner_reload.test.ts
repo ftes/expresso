@@ -26,3 +26,7 @@ test("after a reload, a message of the speaker view makes it the partner of the 
   assert.equal(page.location.hash, "#2.1");
   assert.deepEqual(lastPosition(speaker), position({ slide: 2 }));
 });
+
+test("a speaker view that made the connection with a message gets a record at once", () => {
+  assert.deepEqual([...page.storage.keys()], ["expresso-speaker"]);
+});

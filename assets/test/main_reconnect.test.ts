@@ -5,8 +5,8 @@ import { position } from "./messages.ts";
 
 // The present view after a reload, with a speaker view that is open. The
 // present view opened that window before the reload, so its opener is the
-// page. The deck has two steps of 5 seconds, and the clock of the test starts
-// at 1000.
+// page, and the storage of the tab holds the record of the window. The deck
+// has two steps of 5 seconds, and the clock of the test starts at 1000.
 mock.timers.enable({ apis: ["Date"], now: 1_000 });
 
 const speaker = fakeWindow(null);
@@ -15,6 +15,7 @@ const page = fakePage([2, 1], {
   hash: "#1.1",
   advance: [5000, null],
   reload: true,
+  storage: { "expresso-speaker": "open" },
   windows: { "expresso-speaker": speaker },
 });
 speaker.opener = globalThis.window;
@@ -53,4 +54,10 @@ test("a new size of the window goes to the speaker view", () => {
     width: 1440,
     height: 900,
   });
+});
+
+test("the record of the speaker view stays for the next reload", () => {
+  page.leave();
+
+  assert.deepEqual([...page.storage.keys()], ["expresso-speaker"]);
 });
