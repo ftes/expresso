@@ -17,13 +17,28 @@ defmodule Expresso.E2E.CheckNumberTest do
   # size of the page. Each document has a name of its own, because the browser
   # does not load the same address again.
   defp problems(page, tmp_dir, elements, opts \\ []) do
-    {css, opts} = Keyword.pop(opts, :css, "")
     {slide, opts} = Keyword.pop(opts, :slide, [])
+    slide = Builder.slide("two", Keyword.merge([steps: 3, elements: elements], slide))
+    check(page, tmp_dir, [Builder.slide("one"), slide], opts)
+  end
 
-    slides = [
-      Builder.slide("one"),
-      Builder.slide("two", Keyword.merge([steps: 3, elements: elements], slide))
-    ]
+  # The names of the cases that the check reports. Each case has a name and one
+  # element, and the element is on a slide of its own. Thus one page checks each
+  # case. Slide 1 shows no number, so the cases start at slide 2.
+  defp reported(page, tmp_dir, cases, opts \\ []) do
+    slides =
+      for {name, element} <- cases, do: Builder.slide(Atom.to_string(name), elements: [element])
+
+    for problem <- check(page, tmp_dir, [Builder.slide("one") | slides], opts) do
+      assert [_text, number] =
+               Regex.run(~r/^Slide (\d+), step 1: .* goes under the slide number$/, problem)
+
+      cases |> Enum.at(String.to_integer(number) - 2) |> elem(0)
+    end
+  end
+
+  defp check(page, tmp_dir, slides, opts) do
+    {css, opts} = Keyword.pop(opts, :css, "")
 
     deck =
       Builder.deck(
@@ -46,6 +61,16 @@ defmodule Expresso.E2E.CheckNumberTest do
 
   defp rect(opts) do
     Builder.shape(:rect, Keyword.merge([x: "72%", y: "91%", width: "28%", height: "8%"], opts))
+  end
+
+  # The cases of `reported/4` for drawings of 200 by 200 pixels in the right
+  # corner at the bottom. The letters of the number are between 55 and 89 units
+  # from the left side, and between 84 and 92 units from the top. The blue square
+  # makes the drawing larger than each other mark, so no mark is its ground.
+  defp drawings(cases) do
+    for {name, marks} <- cases do
+      {name, diagram(~s(<rect width="20" height="20" fill="blue"/>) <> marks, class: "corner")}
+    end
   end
 
   # A diagram with the drawing `marks` in a box of 100 by 100. The class `fill`
@@ -98,6 +123,89 @@ defmodule Expresso.E2E.CheckNumberTest do
 
     line = Builder.shape(:line, from: ["50%", "50%"], to: ["99%", "99%"])
     assert problems(page, tmp_dir, [line]) == under("shape")
+  end
+
+  test "?check reports the border of a shape that goes through the number, with a fill or without",
+       %{page: page, tmp_dir: tmp_dir} do
+    # The right side of the rectangle and the curve of the ellipse go through the
+    # number.
+    rect = [x: "70%", y: "85%", width: "27%", height: "14%"]
+    ellipse = [x: "70%", y: "85%", width: "28%", height: "14%"]
+
+    cases = [
+      rect: Builder.shape(:rect, rect),
+      filled_rect: Builder.shape(:rect, [fill: true] ++ rect),
+      ellipse: Builder.shape(:ellipse, ellipse),
+      filled_ellipse: Builder.shape(:ellipse, [fill: true] ++ ellipse),
+      # The outer edge is around the number, and the inner edge goes through it.
+      low_bar: rect(x: "0%", y: "95%", width: "100%", height: "5%", fill: true),
+      # The number is fully on the side at the bottom, which is 96 pixels high.
+      thick: rect(x: "50%", y: "50%", width: "50%", height: "50%", class: "thick")
+    ]
+
+    css = ".thick { --shape-width: 96px; }"
+    assert reported(page, tmp_dir, cases, css: css) == Keyword.keys(cases)
+  end
+
+  test "?check reports a mark of a diagram only for a fill or a stroke that shows at the number",
+       %{page: page, tmp_dir: tmp_dir} do
+    # The edge at the bottom of the mark goes through the number.
+    through = fn style -> ~s(<rect x="50" y="50" width="45" height="38" style="#{style}"/>) end
+    # The number is fully inside the mark, and its stroke is around the number.
+    around = fn style -> ~s(<rect x="50" y="50" width="45" height="48" style="#{style}"/>) end
+    red = "stroke: red; stroke-width: 3"
+
+    shown = [
+      no_fill: through.("fill: none; #{red}"),
+      transparent: through.("fill: transparent; #{red}"),
+      fill_opacity: through.("fill: red; fill-opacity: 0; #{red}"),
+      turned: ~s[<g transform="rotate(90 72 65)">#{through.("fill: transparent; #{red}")}</g>],
+      gradient: """
+      <linearGradient id="fade"><stop stop-color="red"/></linearGradient>
+      #{around.("fill: url(#fade)")}
+      """,
+      half_fill: around.("fill: rgb(255 0 0 / 0.5)"),
+      gradient_stroke: """
+      <linearGradient id="line" gradientUnits="userSpaceOnUse"><stop stop-color="red"/></linearGradient>
+      #{through.("fill: none; stroke: url(#line); stroke-width: 3")}
+      """,
+      fill_and_stroke: around.("fill: white; #{red}"),
+      # The fill of the tag inside the `use` shows, and the `use` has no fill.
+      use: """
+      <defs><rect id="red" x="50" y="50" width="45" height="48" fill="red"/></defs>
+      <use href="#red" fill="none"/>
+      """
+    ]
+
+    hidden = [
+      frame: around.("fill: transparent; #{red}"),
+      frame_opacity: around.("fill: red; fill-opacity: 0; #{red}"),
+      zero_opacity: around.("fill: red; fill-opacity: 0"),
+      zero_percent: around.("fill: red; fill-opacity: 0%"),
+      srgb: around.("fill: color(srgb 1 0 0 / 0)"),
+      hex: around.("fill: #f000"),
+      oklch: around.("fill: oklch(0.6 0.2 30 / 0)"),
+      mix: around.("fill: color-mix(in srgb, red 0%, transparent)"),
+      stroke_none: through.("fill: transparent; stroke: none; stroke-width: 3"),
+      stroke_width: through.("fill: transparent; stroke: red; stroke-width: 0"),
+      stroke_opacity: through.("fill: none; #{red}; stroke-opacity: 0"),
+      stroke_color: through.("fill: none; stroke: rgb(255 0 0 / 0); stroke-width: 3"),
+      # The number is on the stroke, which does not show, and not on the fill.
+      stroke_outside: """
+      <rect x="50" y="50" width="45" height="20"
+            style="fill: red; stroke: transparent; stroke-width: 60"/>
+      """,
+      clear_use: """
+      <defs><rect id="clear" x="50" y="50" width="45" height="48"/></defs>
+      <use href="#clear" fill="transparent"/>
+      """,
+      opacity: around.("fill: red; opacity: 0"),
+      parent: ~s(<g opacity="0">#{around.("fill: red")}</g>)
+    ]
+
+    css = ".corner > svg { width: 200px; height: 200px; }"
+    cases = drawings(shown ++ hidden)
+    assert reported(page, tmp_dir, cases, css: css) == Keyword.keys(shown)
   end
 
   test "?check gives a diagram and a tree their own name, and not the name of a part",
@@ -200,15 +308,18 @@ defmodule Expresso.E2E.CheckNumberTest do
     assert problems(page, tmp_dir, [diagram(square, [])]) == []
   end
 
-  test "?check reports no problem for a filled shape with no text that holds the whole number",
+  test "?check reports no problem for a shape with no text that holds the whole number",
        %{page: page, tmp_dir: tmp_dir} do
-    bar = rect(x: "0%", y: "90%", width: "100%", height: "10%", fill: true)
-    assert problems(page, tmp_dir, [bar]) == []
+    ellipse = [x: "80%", y: "80%", width: "40%", height: "40%"]
 
-    ellipse =
-      Builder.shape(:ellipse, x: "80%", y: "80%", width: "40%", height: "40%", fill: true)
+    cases = [
+      bar: rect(x: "0%", y: "90%", width: "100%", height: "10%", fill: true),
+      filled_ellipse: Builder.shape(:ellipse, [fill: true] ++ ellipse),
+      frame: rect(x: "90%", y: "90%", width: "9.5%", height: "9%"),
+      ellipse: Builder.shape(:ellipse, ellipse)
+    ]
 
-    assert problems(page, tmp_dir, [ellipse]) == []
+    assert reported(page, tmp_dir, cases) == []
   end
 
   test "?check reports no problem for the background of a slide and of a diagram, and for a footnote",

@@ -3593,10 +3593,16 @@ gives what it finds. These are the reasons for its design:
   tags at a point, and it knows the curve of an ellipse, the line of a path and each
   transform. The check calls it for the points of a grid of 2 pixels on the number. A
   script of its own for these forms would be larger, and the bundle is in each deck.
-- **A filled shape with no text can hold the slide number.** A colored bar at the bottom of
-  the slide with the number on it is a usual design, and the number is legible on it. A
-  problem ends the command with the status 1, and a deck cannot turn a rule off. Such a
-  shape is thus a problem only when its edge goes through the number.
+- **A fill or a stroke that does not show is not a drawing.** `elementsFromPoint` also
+  returns a tag of an SVG with a transparent fill, such as a frame. The check thus reads the
+  paint and the opacity of the fill and of the stroke. `isPointInFill` and `isPointInStroke`
+  then tell which of the two is at the point.
+- **A shape with no text can hold the slide number.** A frame around the number and a
+  colored bar at the bottom of the slide are usual designs, and the number is legible in
+  them. A problem ends the command with the status 1, and a deck cannot turn a rule off.
+  Such a shape is thus a problem only when its border goes through the number or covers it.
+  To find the border, the check looks for the shape two times. The second time, the shape
+  has a `clip-path` with the value `padding-box`, which cuts off the border.
 - **The smallest size is 1/60 of the window height.** A projector shows each window at the
   same height on the screen. Thus a part of the height is a size that the audience sees the
   same way at each size of the window: 12 pixels at 1280 × 720, and 18 pixels at

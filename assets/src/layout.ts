@@ -467,11 +467,10 @@ function measure(
   return problems;
 }
 
-// The tags that show a picture, the tags that draw a part of an SVG, and the
-// boxes of a tree. A rectangle and an ellipse of the shape element show their
-// box only with a fill or with a text.
+// The tags that show a picture, the tags that draw a part of an SVG, the boxes
+// of a tree, and the rectangles and the ellipses of the shape element.
 const PAINTED =
-  "img, video, audio, iframe, svg :is(path, rect, circle, ellipse, line, polygon, polyline, image, use), .tree-box, .shape[data-fill], .shape:has(> div)";
+  "img, video, audio, iframe, svg :is(path, rect, circle, ellipse, line, polygon, polyline, image, use), .tree-box, div.shape";
 
 // The distance in pixels between two points of the grid in `covered`.
 const GRID = 2;
@@ -489,9 +488,8 @@ function holder(tag: Element): Element | null {
 // letters go under the letters of the number. For each other element, the
 // browser finds the tags at the points of a grid on the number. It thus finds
 // only the parts that a shape or an SVG draws, and not their empty corners. A
-// filled shape with no text can hold the whole number, such as a bar at the
-// bottom of the slide. Each point is then on the shape, and the shape does not
-// count.
+// shape with no text does not count when it holds the whole number, such as a
+// frame around the number or a bar at the bottom of the slide.
 // Only an element of `ELEMENTS` counts. The background of the slide and a tag
 // that a template writes itself, such as a logo, are not one of them.
 function covered(slide: Element): Set<Element> {
@@ -530,30 +528,64 @@ function covered(slide: Element): Set<Element> {
       add(parent);
     }
   }
-  const hits = new Map<Element, number>();
-  let points = 0;
+  const points: DOMPoint[] = [];
+  const hits = new Map<Element, DOMPoint[]>();
   for (let y = area.top + TOLERANCE; y < area.bottom - TOLERANCE; y += GRID) {
     for (let x = area.left + TOLERANCE; x < area.right - TOLERANCE; x += GRID) {
-      points += 1;
+      const point = new DOMPoint(x, y);
+      points.push(point);
       for (const hit of document.elementsFromPoint(x, y)) {
-        hits.set(hit, (hits.get(hit) ?? 0) + 1);
+        const on = hits.get(hit) ?? [];
+        on.push(point);
+        hits.set(hit, on);
       }
     }
   }
-  for (const [hit, count] of hits) {
-    const holds = count === points && hit.matches(".shape:not(:has(> div))");
-    if (hit.matches(PAINTED) && !holds && drawn(hit, area)) {
+  for (const [hit, on] of hits) {
+    if (
+      hit.matches(PAINTED) &&
+      !(on.length === points.length && holds(hit, points)) &&
+      drawn(hit, area, on)
+    ) {
       add(hit);
     }
   }
   return found;
 }
 
-// Tell if a tag at a point of the number draws something there. A picture with
-// `object-fit: contain` can leave a part of its box empty. An SVG can have a
-// tag with a transparent fill. It can also have a ground, which is a rectangle
-// as large as the drawing: the number is on the ground as it is on the slide.
-function drawn(hit: Element, area: Box): boolean {
+// Tell if a shape with no text has each of these points inside its border. The
+// browser finds a shape at a point on its border too, so the function cuts the
+// border off the shape while it looks for the points.
+function holds(hit: Element, points: readonly DOMPoint[]): boolean {
+  if (!hit.matches("div.shape:not(:has(> div))")) {
+    return false;
+  }
+  const { style } = hit as HTMLElement;
+  const { clipPath } = style;
+  style.clipPath = "padding-box";
+  const inside = points.every(({ x, y }) =>
+    document.elementsFromPoint(x, y).includes(hit),
+  );
+  style.clipPath = clipPath;
+  return inside;
+}
+
+// The computed value of a fill or a stroke that paints nothing: `none`, or a
+// color with an alpha of 0, such as `rgba(255, 0, 0, 0)` or
+// `oklch(0.6 0.2 30 / 0)`. A gradient or a pattern is a `url()`.
+const CLEAR = /^none$|^rgba.* 0\)$|\/ (0|none)\)$/;
+
+// Tell if a fill or a stroke with this paint and this opacity shows.
+export function shows(paint: string, opacity: string): boolean {
+  return Number(opacity) > 0 && !CLEAR.test(paint);
+}
+
+// Tell if a tag draws something at one of these points of the number. A picture
+// with `object-fit: contain` can leave a part of its box empty. An SVG can have
+// a ground, which is a rectangle as large as the drawing: the number is on the
+// ground as it is on the slide. The browser also finds a tag at a point of a
+// fill or of a stroke that does not show, and such a point does not count.
+function drawn(hit: Element, area: Box, points: readonly DOMPoint[]): boolean {
   const style = getComputedStyle(hit);
   if (style.objectFit === "contain") {
     const picture = hit as Partial<HTMLImageElement & HTMLVideoElement>;
@@ -577,7 +609,22 @@ function drawn(hit: Element, area: Box): boolean {
       return false;
     }
   }
-  return style.fill !== "rgba(0, 0, 0, 0)";
+  const fill = shows(style.fill, style.fillOpacity);
+  const stroke =
+    parseFloat(style.strokeWidth) > 0 &&
+    shows(style.stroke, style.strokeOpacity);
+  if (!(hit instanceof SVGGeometryElement)) {
+    // The browser does not give the tags inside a `use`. With the fill `none`,
+    // it finds a `use` only by a paint that these tags set.
+    return !hit.matches("use") || style.fill === "none" || fill || stroke;
+  }
+  const screen = hit.getScreenCTM()?.inverse();
+  return points.some((point) => {
+    const at = point.matrixTransform(screen);
+    return (
+      (fill && hit.isPointInFill(at)) || (stroke && hit.isPointInStroke(at))
+    );
+  });
 }
 
 // The SVGs that scale with their element, and their text with them.

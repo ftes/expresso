@@ -12,6 +12,7 @@ import {
   past,
   scaled,
   sentence,
+  shows,
   smallest,
   union,
 } from "../src/layout.ts";
@@ -191,6 +192,33 @@ test("legible is 1/60 of the window height", () => {
   assert.equal(legible(720), 12);
   assert.equal(legible(1080), 18);
   assert.equal(legible(768), 12.8);
+});
+
+test("shows returns false for no paint, for a transparent color and for an opacity of zero", () => {
+  for (const paint of [
+    "none",
+    "rgba(255, 0, 0, 0)",
+    "color(srgb 1 0 0 / 0)",
+    "oklch(0.6 0.2 30 / 0)",
+    "color(srgb 1 0 0 / none)",
+  ]) {
+    assert.equal(shows(paint, "1"), false, paint);
+  }
+  assert.equal(shows("rgb(255, 0, 0)", "0"), false);
+  assert.equal(shows('url("#fade")', "0"), false);
+});
+
+test("shows returns true for a color with an alpha and for a gradient", () => {
+  for (const paint of [
+    "rgb(255, 0, 0)",
+    "rgba(255, 0, 0, 0.004)",
+    "color(srgb 1 0 0)",
+    "oklch(0.6 0.2 0 / 0.5)",
+    'url("#fade")',
+    'url("#fade") rgba(0, 0, 0, 0)',
+  ]) {
+    assert.equal(shows(paint, "0.5"), true, paint);
+  }
 });
 
 test("smallest returns the smallest size under the limit, rounded down to a tenth", () => {

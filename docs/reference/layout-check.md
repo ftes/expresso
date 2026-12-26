@@ -89,22 +89,22 @@ These parts count:
 - the picture of an image or of a video, and the box of an embed or of the controls of a
   sound. An image that keeps its proportions can leave a part of its box empty, and that
   part does not count,
-- each line and each filled part of the SVG of a diagram, a chart, an icon or a QR code,
-  and each box of a tree. The space between them does not count,
+- each fill and each stroke that shows in the SVG of a diagram, a chart, an icon or a QR
+  code, and each box of a tree. The space between them does not count,
 - a rectangle or an ellipse of [the shape element](shape-element.md) with a text. The space
   outside the curve of an ellipse does not count,
-- a rectangle or an ellipse with a fill and no text, when its edge goes through the number,
+- a rectangle or an ellipse with no text, when its border goes through the number or covers
+  it. The fill of the shape does not change this rule,
 - a line or an arrow that goes through the number.
 
 These parts are not a problem, and the check does not report them:
 
 - [the background of a slide](background-option.md),
-- a rectangle or an ellipse with a fill and no text that holds the whole number, such as a
-  colored bar at the bottom of the slide,
-- a rectangle or an ellipse with no fill and no text, because it can be a frame around the
-  number,
+- a rectangle or an ellipse with no text that holds the whole number inside its border, such
+  as a frame around the number or a colored bar at the bottom of the slide,
 - the ground of a diagram, which is a rectangle as large as the drawing,
-- a part of an SVG with a transparent fill,
+- a fill or a stroke of an SVG that does not show: a transparent color, an opacity of 0, or
+  a stroke with the width 0,
 - the colored box behind the text of a code element or of a callout,
 - a tag that [a template](template-option.md) writes itself, such as a logo in the corner or
   the text of the footer,

@@ -108,6 +108,8 @@ the two. The report names the element, such as
 `the shape “Report of 2025” goes under the slide number`. Do one of these:
 
 - Move the element away from the corner. For a shape, give a smaller `x` or `y`.
+- For a rectangle or an ellipse with no text, you can also make a frame. Give the shape a
+  place and a size that put the whole number inside its border.
 - Make the element smaller, such as with the `width` option of an image or a diagram.
 - Move the number of each slide with the `css` option of the deck:
 
