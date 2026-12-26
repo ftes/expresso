@@ -71,6 +71,11 @@ the menu. Each other key works once for each press. Thus a held `b` shows the bl
 and keeps it, and a held `f` does not switch the full screen on and off. A held key does not
 close a black screen or the list of keys.
 
+The controls of a sound or of a video use some of these keys. After you go to the controls
+with `Tab`, `Space`, `Enter` and the arrow keys go to the controls. After a click or a tap on
+the controls, each key goes to the presenter. See
+[Controls](audio-element.md#controls) in the reference of the `audio` element.
+
 A slide with `hidden true` is not a part of the talk. The keys above skip it, and the
 numbers count only the slides of the talk. The overview, the menu and a link go to it. See
 [the hidden option](hidden-option.md).

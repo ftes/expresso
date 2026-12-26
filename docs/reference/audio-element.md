@@ -65,6 +65,28 @@ step, and the presenter can pause it, play it again or change its volume. A paus
 the controls stays after a step and after a black screen, the menu or the overview. A
 click on the controls goes to the controls, and not to the presenter.
 
+The next key depends on how you went to the controls:
+
+| You used | The next key |
+| --- | --- |
+| A mouse, a pen or a finger | Each key goes to the presenter, so `Space` shows the next step. |
+| `Tab` | `Space`, `Enter` and the arrow keys go to the controls. Each other key goes to the presenter, so `j` shows the next step. |
+
+These rules also apply:
+
+- While the menu of the controls is open, the menu gets each key. The button with three dots
+  opens this menu in Chromium.
+- In Chromium, the first `Tab` goes to the controls as a whole, and the next `Tab` goes to a
+  button inside them. While such a button has the focus, the browser gives no key to the
+  presenter. Press `Tab` until the focus is outside the controls.
+- After `Tab` moved the focus to the controls, a click on them does not take the focus away.
+  Press `Tab` until the focus is outside the controls, or click on the slide.
+- After a click on the controls, the next `Tab` in Chromium goes to a button inside them.
+- In WebKit, `Space` and the arrow keys have no effect after the first `Tab`. Press `Tab`
+  again to go to a button inside the controls.
+- The controls lose the focus at a step that hides the sound, and at a black screen, the
+  menu and the overview.
+
 ## File
 
 The document holds each file one time, as a data URI, so a long sound makes a large

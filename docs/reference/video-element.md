@@ -49,6 +49,21 @@ The box of a video is the box of an embed. A deck can set `--embed-width` and
 A browser starts a video with sound only after a click. Therefore the video has no sound,
 and `controls true` lets the presenter turn the sound on.
 
+## Controls
+
+With `controls true`, a click on the video goes to the controls, and not to the presenter.
+The next key depends on how you went to the controls:
+
+| You used | The next key |
+| --- | --- |
+| A mouse, a pen or a finger | Each key goes to the presenter, so `Space` shows the next step. |
+| `Tab` | `Space`, `Enter` and the arrow keys go to the controls. Each other key goes to the presenter, so `j` shows the next step. |
+
+After a click on the button for full screen, each key also goes to the presenter: `j` shows
+the next step in full screen, and `f` or `Esc` ends the full screen. The controls of a sound
+have the same rules, and [Controls](audio-element.md#controls) in the reference of the
+`audio` element gives the details.
+
 ## Controls in forced colors
 
 Chromium does not show the controls of a video in forced colors, such as the high contrast

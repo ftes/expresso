@@ -39,6 +39,7 @@ function video(
     src: "",
     parentElement: null,
     closest: () => on as unknown as Element | null,
+    blur: () => {},
     play: () => {
       calls.push("play");
       fake.paused = false;

@@ -979,10 +979,55 @@ document.addEventListener("keydown", (event: KeyboardEvent) => {
   if (inside(MENU_BUTTON) && (event.key === "Enter" || event.key === " ")) {
     return;
   }
+  if (target !== tabbed) {
+    tabbed = null;
+  }
+  if (
+    OPERATE.has(event.key) &&
+    inside(CONTROLS) &&
+    (tabbed !== null || target?.matches(":focus"))
+  ) {
+    return;
+  }
   handle(
     { kind: "key", key: event.key, code: event.code, repeat: event.repeat },
     event,
   );
+});
+
+// The controls of a sound or of a video. After `Tab` moved the focus to them,
+// they use the keys of `OPERATE`, and each other key goes to the program.
+//
+// After a press of a mouse, a pen or a finger, the next key goes to the
+// program. Chromium gives the focus to the button of the controls under the
+// pointer, and the document then gets no key and no event of the pointer. It
+// gets `focusin` in the press, so the medium loses the focus there. This does
+// not stop the press or a drag. The menu of the controls takes the focus when
+// it opens, and `:focus-within` does not match for it, so the menu stays open.
+//
+// Firefox sends no `focusin` for the controls, and the medium does not match
+// `:focus`. The document gets each key there, so `tabbed` holds the element
+// that had the focus at the end of the last `Tab`.
+const CONTROLS = "audio[controls], video[controls]";
+const OPERATE = new Set([
+  " ",
+  "Enter",
+  "ArrowLeft",
+  "ArrowRight",
+  "ArrowUp",
+  "ArrowDown",
+]);
+let tabbed: EventTarget | null = null;
+document.addEventListener("keyup", (event: KeyboardEvent) => {
+  if (event.key === "Tab") {
+    tabbed = event.target;
+  }
+});
+document.addEventListener("focusin", (event: FocusEvent) => {
+  const target = event.target as HTMLElement;
+  if (target.matches(CONTROLS) && target.matches(":active:focus-within")) {
+    target.blur();
+  }
 });
 
 // The button of the menu, for a touch screen with no keyboard. The style

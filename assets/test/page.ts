@@ -216,6 +216,10 @@ export type FakePage = {
   // Give one key to `main.ts`. The result tells if `main.ts` stopped the
   // default operation of the browser.
   press: (key: string | Key) => boolean;
+  // Release the key `Tab` on the element that then has the focus.
+  tab: (target: unknown) => void;
+  // Give the focus to an element, as the browser does in a press on it.
+  focus: (target: unknown) => void;
   // Give one click to `main.ts`. The result tells if `main.ts` stopped the
   // default operation of the browser, such as the address of a link.
   click: (click: number | Click) => boolean;
@@ -706,6 +710,8 @@ export function fakePage(
       });
       return stopped;
     },
+    tab: (target) => call("document", "keyup", { key: "Tab", target }),
+    focus: (target) => call("document", "focusin", { target }),
     click: (click) => {
       const event: Click =
         typeof click === "number" ? { clientX: click } : click;

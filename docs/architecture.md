@@ -2966,6 +2966,46 @@ does not go on to the click handler of the document, so it does not zoom or chan
 step. `menu` in `dom.ts` writes `aria-expanded` on the button. The export of `--png` hides
 the button, as it hides the progress bar.
 
+### Controls of a sound and of a video
+
+An `audio` or a `video` element with `controls true` shows the controls of the browser. The
+keydown handler and two small listeners in `main.ts` decide who gets a key:
+
+- **After a press of a pointer, the presenter gets each key.** Chromium gives the focus to
+  the button of the controls under the pointer. The document then gets no `keydown`, also in
+  the capture phase, and it gets no `pointerdown`, `pointerup` or `click` of that button. It
+  gets `focusin` in the press, so the listener for `focusin` calls `blur()` there. The press
+  and a drag continue without the focus.
+- **The menu of the controls keeps the focus.** The menu closes when it loses the focus, and
+  it takes the focus when it opens. After a tap of a finger, the element still matches
+  `:active` at that moment. The element does not match `:focus-within` for the menu, so the
+  listener examines `:active:focus-within`. A `blur()` in a later task can also close the
+  menu, so the listener calls it at once.
+- **After `Tab`, the controls get the space bar, `Enter` and the arrow keys.** Chromium
+  operates the controls with these keys also when the script calls `preventDefault()`. Thus
+  the keydown handler does not give them to the program.
+- **Firefox needs the listener for `keyup`.** It sends no `focusin` for the controls, and the
+  element does not match `:focus`. It keeps the focus on the controls after a click, and the
+  document gets each key. `tabbed` holds the element that had the focus at the end of the
+  last `Tab`, so a key after a click goes to the program.
+- **WebKit gives the document each event.** A press gives the focus to the element, and the
+  listener for `focusin` takes it away. The first `Tab` goes to the element, where the keys of
+  the controls have no effect. The next `Tab` goes to a button inside the controls.
+- **A medium that hides loses the focus.** The player of `media.ts` calls `blur()` on each
+  medium that does not show. Without this call, the space bar on the next slide starts the
+  sound of the slide before it.
+
+There are two limits, because the browser gives the document no event for these cases:
+
+- While `Tab` holds the focus on a button inside the controls in Chromium, no key goes to
+  the presenter. The first `Tab` goes to the element itself, and the document gets each key
+  there. After a click on the controls, the next `Tab` goes to a button at once.
+- When `Tab` moved the focus to the controls, a click on them keeps the focus there. The
+  presenter then moves the focus with `Tab`, or clicks on the slide.
+
+These results come from Chromium 161, Chrome 159, Firefox 162 and the WebKit 27.2 of
+Playwright, each with no window. Nobody measured Safari.
+
 ### Links
 
 The `goto` option of a text area, an image or an item makes the element a link to a slide

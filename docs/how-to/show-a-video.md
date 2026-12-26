@@ -123,7 +123,10 @@ Examples.VideoControls
 </picture>
 
 The controls take the clicks on the video, so a click on the video does not go to the next
-step. A click on another part of the slide still does.
+step. A click on another part of the slide still does. After a click on the controls, each
+key goes to the presenter again. With only a keyboard, press `Tab` to go to the controls,
+and then press `Space` to play or pause the video. See
+[Controls](../reference/video-element.md#controls).
 
 ## Keep a long video next to the document
 

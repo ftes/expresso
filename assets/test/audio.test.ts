@@ -24,6 +24,7 @@ function sound(): Media & { calls: string[] } {
     src: "",
     parentElement: null,
     closest: () => null,
+    blur: () => {},
     play: () => {
       calls.push("play");
       if (!refused) {
@@ -82,6 +83,7 @@ function plain(): Media & { calls: string[] } {
     src: "",
     parentElement: null,
     closest: () => null,
+    blur: () => {},
     play: () => {
       calls.push("play");
       fake.paused = false;
@@ -205,6 +207,7 @@ function slow(): Media & { calls: string[] } {
     src: "",
     parentElement: null,
     closest: () => null,
+    blur: () => {},
     play: () => {
       calls.push("play");
       fake.paused = false;

@@ -37,6 +37,10 @@ Examples.Audio
   <img alt="The text of the slide, and the controls of the sound at the bottom" src="https://raw.githubusercontent.com/rellen/expresso/media/audio.png">
 </picture>
 
+After a click on the controls, each key goes to the presenter, so you can continue the talk
+at once. With only a keyboard, press `Tab` to go to the controls, and then press `Space` to
+play or pause the sound. See [Controls](../reference/audio-element.md#controls).
+
 A browser plays a sound only after the first key or click in the document. A sound on the
 first slide therefore starts at the first key that does not hide it. On a first slide with
 one step, the first key goes to the next slide, and the sound does not play. Press `b` two

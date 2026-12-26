@@ -213,4 +213,6 @@ A reader who asks for reduced motion gets no effect, no transition and no morph.
 
 The keys of the presenter are single characters, such as `j` and `p`, and `?` opens the
 list of keys. A key does nothing while the focus is in a field of text, such as the search
-in the list of keys. See [The presenter](presenter.md).
+in the list of keys. After `Tab` moved the focus to the controls of a sound or of a video,
+`Space`, `Enter` and the arrow keys operate the controls and do not change the step. See
+[The presenter](presenter.md).

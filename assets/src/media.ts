@@ -28,6 +28,7 @@ export type Media = {
   parentElement: Element | null;
   play: () => Promise<void>;
   pause: () => void;
+  blur: () => void;
 };
 
 // True when the element and each of its parents with an overlay show at the
@@ -178,7 +179,13 @@ export function player(list: string, key: string): Player {
       }
     }
     for (const medium of started) {
-      if (!playing.has(medium) && !medium.paused) {
+      if (playing.has(medium)) {
+        continue;
+      }
+      // The controls of a medium that hides can have the focus. The browser
+      // then uses the space bar for them, or it keeps each key.
+      medium.blur();
+      if (!medium.paused) {
         medium.pause();
         held.add(medium);
       }

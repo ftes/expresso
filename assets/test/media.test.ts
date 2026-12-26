@@ -12,6 +12,7 @@ function video(): Media {
     src: "",
     parentElement: null,
     closest: () => null,
+    blur: () => {},
     play: () => {
       fake.paused = false;
       return Promise.resolve();
@@ -153,4 +154,30 @@ test("a player does not rewind a medium that plays at the wrap of the loop", () 
   play(1, 2, false);
   play(1, 1, false, true);
   assert.equal(medium.currentTime, 5);
+});
+
+// A medium that hides can have the focus, and the browser then keeps the next
+// key of the presenter.
+test("a player takes the focus from a medium that hides, and not from one that shows", () => {
+  const medium = video();
+  const elements = page("complete", medium);
+  elements["expresso-videos"] = list;
+  const play = player("expresso-videos", "video");
+  let blurs = 0;
+  medium.blur = () => (blurs += 1);
+
+  play(1, 1, false);
+  play(1, 2, false);
+  assert.equal(blurs, 0);
+
+  // A black screen covers the slide.
+  play(1, 2, true);
+  assert.equal(blurs, 1);
+  play(1, 2, false);
+  assert.equal(blurs, 1);
+
+  // The presenter paused the medium, and then went to the next slide.
+  medium.paused = true;
+  play(2, 1, false);
+  assert.equal(blurs, 2);
 });
