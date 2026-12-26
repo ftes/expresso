@@ -119,6 +119,36 @@ defmodule Expresso.E2E.CheckNumberTest do
     assert problems(page, tmp_dir, [tree], css: css) == under("tree “The team”")
   end
 
+  test "?check reports a box of a tree under the number, and not the space between two boxes",
+       %{page: page, tmp_dir: tmp_dir} do
+    nodes = [
+      Builder.node("Ana"),
+      Builder.node("Ben", parent: "Ana"),
+      Builder.node("Eve", parent: "Ana")
+    ]
+
+    tree = Builder.tree(title: "The team", elements: nodes)
+
+    # The center of the number on the center of an element of the tree.
+    at = fn left, top ->
+      ":root { --slide-number-right: auto; --slide-number-bottom: auto; } " <>
+        ".slide-number { left: #{left}px; top: #{top}px; translate: -50% -50%; }"
+    end
+
+    open(page, render(Builder.deck([Builder.slide("two", elements: [tree])]), tmp_dir, "places"))
+
+    [[left, top], [right, _]] =
+      js(page, """
+      [...document.querySelectorAll(".screen .tree-node")].slice(1).map((node) => {
+        const box = node.getBoundingClientRect();
+        return [box.x + box.width / 2, box.y + box.height * 0.8];
+      })
+      """)
+
+    assert problems(page, tmp_dir, [tree], css: at.(left, top)) == under("tree “The team”")
+    assert problems(page, tmp_dir, [tree], css: at.((left + right) / 2, top)) == []
+  end
+
   test "?check gives a problem one time, at the first step that has it",
        %{page: page, tmp_dir: tmp_dir} do
     assert problems(page, tmp_dir, [rect(text: "Late", at: [from: 2])]) ==

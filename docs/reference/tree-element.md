@@ -596,31 +596,43 @@ properties in the `css` option:
 | `--tree-text` | The color of the label | the text color |
 | `--tree-bar` | The color of the bar | the color of the box, or the accent color |
 
+The CSS of a class from the `class` option of a node can set `--tree-border`, `--tree-box`,
+`--tree-text` and `--tree-bar` for one box. The drawing of the tree has the border and the
+background of a box. Thus use these properties, and not `border-color` and `background`.
+
 ## HTML
 
 The renderer writes a `figure` with the class `tree`. It holds:
 
 - an `svg` with `aria-hidden="true"`. A `g` with the class `tree-lines` holds a `path` with
-  the class `tree-line` for each line. A `foreignObject` holds each box, which is a `div`
-  with the class `tree-box`. The `div` holds:
+  the class `tree-line` for each line. A `g` with the class `tree-node` holds each box:
+  - a `rect` with the class `tree-edge`, which draws the background and the border;
+  - with `bar true` or with the state `highlight`, a `g` with the class `tree-bars`. For the
+    value, it holds a `rect` with the class `tree-bar` and a `rect` with the class
+    `tree-bar-fill`, whose `--tree-part` is the part of the root's value. For the state, it
+    holds a `rect` with the class `tree-mark`;
+  - a `foreignObject` that holds a `div` with the class `tree-box`, which is the content of
+    the box.
+
+  The `rect` of the border, the `div` and the `g` of the bars have the classes of the node.
+  The `div` holds:
   - an `img` with the class `tree-image`, or a `span` with the class `tree-icon` that holds
     the SVG of the icon. The `div` then also has the class `tree-media`;
   - a `div` with the class `tree-text`. It holds a `p` with the class `tree-label`, and a
     `p` with the class `tree-detail` when the node has a detail. It also holds a `p` with
     the class `tree-field` for each field. The name of a field is in a `span` with the class
-    `tree-field-name`. A `p` with the class `tree-value` holds the text of the value;
-  - with `bar true`, a `span` with the class `tree-bar` that holds a `span` with the class
-    `tree-bar-fill`. Its `width` is the part of the root's value.
+    `tree-field-name`. A `p` with the class `tree-value` holds the text of the value.
 
   The node that holds the rest of a `limit` has the class `tree-more`.
 
   A box with a color also has the class `tree-colored` and the custom property
-  `--tree-color` in its `style`, such as `var(--chart-2)` or `var(--danger)`;
-- the overlay attributes of each node on its `foreignObject`, which has the class
-  `tree-node`, and on the line to the node. With `reflow true`, each run of steps with the
-  same boxes has its own copy of the lines. Each line has `pathLength="1"` for the effect `:grow`. With
-  `reflow true` or `highlight`, each box and each line also has `data-node`, the place of its
-  node in the tree, and the tree has `data-el`;
+  `--tree-color` in its `style`, such as `var(--chart-2)` or `var(--danger)`. The same three
+  parts have them;
+- the overlay attributes of each node on its `g` with the class `tree-node`, and on the line
+  to the node. With `reflow true`, each run of steps with the same boxes has its own copy of
+  the lines. Each line has `pathLength="1"` for the effect `:grow`. With `reflow true` or
+  `highlight`, each box and each line also has `data-node`, the place of its node in the
+  tree, and the tree has `data-el`;
 - with `color {:field, name}`, a `foreignObject` under the boxes that holds a `ul` with the
   class `tree-legend`. Each `li` holds a `span` with the class `tree-swatch` and the value;
 - a `ul` with the class `tree-list` and an `aria-label` with the title. It holds the same
@@ -630,12 +642,12 @@ The renderer writes a `figure` with the class `tree`. It holds:
 
 A tree with frames has these differences:
 
-- each node of each frame has one `foreignObject`, with `data-node`, at its place in the
-  first frame that holds it. A box that is not in each frame has the steps of its frames in
-  `data-on`;
+- each node of each frame has one `g` with the class `tree-node` and with `data-node`, at its
+  place in the first frame that holds it. A box that is not in each frame has the steps of
+  its frames in `data-on`;
 - a box with a different content in two frames holds a `div` with the class `tree-stack`.
   It holds one `div` with the class `tree-box` for each content, and each one has the steps
-  of its frames in `data-on`;
+  of its frames in `data-on`. The border and the bars of each content have the same steps;
 - each frame has its own copy of the lines, with the steps of the frame;
 - a `foreignObject` under the tree holds a `div` with the class `tree-frame-labels`, with a
   `p` with the class `tree-frame-label` for each frame;

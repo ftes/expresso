@@ -2145,9 +2145,11 @@ reasons for this design:
   `:top_down`, `:left_right` or `:stacked`, and a mix of layouts needs no special case. A
   line is a list of points with horizontal and vertical parts only, and the renderer writes
   it as an SVG path.
-- **HTML boxes in an SVG.** The lines are paths in one SVG, and each box is a
-  `foreignObject` with the HTML of the box. The SVG scales the whole tree to the box of the
-  element, and the text of a box ends with an ellipsis as HTML does.
+- **HTML boxes in an SVG.** The lines are paths in one SVG, and the text of each box is HTML
+  in a `foreignObject`. The SVG scales the whole tree to the box of the element, and the
+  text of a box ends with an ellipsis as HTML does. The border, the background and the bars
+  of a box are a `rect` each. The browser gives a CSS `border` a whole number of pixels, and
+  the border was thus too wide in the small copies of a slide.
 - **One assembly for each flat list.** `Expresso.Element.Hierarchy.Data.assemble/1` makes
   a tree from the parent of each node. The parent form of a file, the path form and the
   `parent` option of the DSL each make a flat list, so the three give the same errors for a
@@ -2158,10 +2160,10 @@ reasons for this design:
   returns the result. The layout, the colors and the HTML read that tree only. The node of
   the rest of a `limit` has a name that starts with a NUL character, so no name of the data
   is the same.
-- **The steps of a box from its node.** A box is a `foreignObject` and not a child of the
-  box of its parent, so the overlay contract cannot hide the boxes under a node with the
-  node. `Expresso.Element.Hierarchy.Steps.effective/1` gives each box the steps of its node,
-  or of the nearest node above it with steps, and the line to a node takes the same steps.
+- **The steps of a box from its node.** A box is a `g` and not a child of the box of its
+  parent, so the overlay contract cannot hide the boxes under a node with the node.
+  `Expresso.Element.Hierarchy.Steps.effective/1` gives each box the steps of its node, or of
+  the nearest node above it with steps, and the line to a node takes the same steps.
 - **The groups of `reveal` in the expansion.** `Expresso.Overlay.Expand` calls
   `Expresso.Element.Hierarchy.Steps.groups/2` before the counter walk. Each group of
   `:levels` or `:branches` takes one step, and its nodes get an absolute specification. A

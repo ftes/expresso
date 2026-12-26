@@ -1,6 +1,8 @@
 defmodule Expresso.E2E.TreeTest do
   use Expresso.E2E, async: false
 
+  alias PlaywrightEx.Page
+
   # A tree with a long detail, so the text of one box ends with an ellipsis.
   defmodule Deck do
     use Expresso
@@ -215,6 +217,38 @@ defmodule Expresso.E2E.TreeTest do
     end
   end
 
+  # A tree with black lines and borders, with yellow boxes and with red bars.
+  # White and yellow have no ink in the red channel. Forced colors with the
+  # light color scheme give black borders and white boxes.
+  defmodule BorderDeck do
+    use Expresso
+
+    name "tree borders"
+    css ":root { --tree-border: #000; --tree-line: #000; --tree-box: #ff8; --accent: #f00; }"
+
+    slide "team" do
+      tree do
+        title "The team"
+
+        node "Ada" do
+          node "Ben" do
+            on 1, state: :highlight
+          end
+
+          node "Cleo" do
+            node "Dan" do
+              on 1, state: :highlight
+            end
+          end
+        end
+      end
+    end
+
+    slide "end" do
+      heading "The end"
+    end
+  end
+
   # The rectangle of each box, the drawing and the list on the screen.
   defp geometry(page) do
     js(page, """
@@ -226,7 +260,7 @@ defmodule Expresso.E2E.TreeTest do
       const figure = document.querySelector(".screen figure.tree");
       return {
         svg: rect(figure.querySelector("svg")),
-        boxes: Array.from(figure.querySelectorAll(".tree-box"), rect),
+        boxes: Array.from(figure.querySelectorAll(":scope > svg > g.tree-node"), rect),
         list: rect(figure.querySelector(".tree-list")),
         viewport: [innerWidth, innerHeight]
       };
@@ -299,6 +333,142 @@ defmodule Expresso.E2E.TreeTest do
     """)
   end
 
+  # The place and the size of each box of a view that shows.
+  defp boxes(page, view) do
+    js(page, """
+    Array.from(document.querySelectorAll("#{view} .tree-node"), (element) => {
+      const box = element.getBoundingClientRect();
+      return [box.x, box.y, box.width, box.height];
+    }).filter(([_x, _y, width]) => width > 0)
+    """)
+  end
+
+  # The value of a script that reads the pixels of a picture of the window. The
+  # function `channel` returns the value of a color channel from 0 to 1 at a
+  # pixel of the picture.
+  defp pixels(page, script) do
+    {:ok, png} = Page.screenshot(page.guid, timeout: 10_000)
+
+    js(page, """
+    (async () => {
+      const image = new Image();
+      image.src = "data:image/png;base64," + #{JSON.encode!(png)};
+      await image.decode();
+      const board = document.createElement("canvas");
+      board.width = image.width;
+      board.height = image.height;
+      const context = board.getContext("2d");
+      context.drawImage(image, 0, 0);
+      const { data } = context.getImageData(0, 0, image.width, image.height);
+      const channel = (x, y, n) =>
+        data[4 * (Math.floor(y) * image.width + Math.floor(x)) + n] / 255;
+      #{script}
+    })()
+    """)
+  end
+
+  # What the browser draws for each box of a view, from the pixels of a picture
+  # and in the units of the drawing. The computed style does not show it. The
+  # sum of the ink of a row of pixels across a border is its width.
+  #
+  # `borders`: the width of the left, right, top and bottom border. A row has 4
+  # units outside the box and 5 units inside it, so it does not touch the bar.
+  # `line`: the least ink on the line under the box, from the border to the
+  # first corner of the line, or `nil` for a box with no box under it.
+  # `bar`: the length of the red bar inside the box and outside it.
+  # `blue`: the blue channel of the background of the box, from 0 to 1.
+  defp drawn(page, view) do
+    boxes = boxes(page, view)
+
+    pixels(page, """
+    const black = (x, y) => 1 - channel(x, y, 0);
+    const red = (x, y) => channel(x, y, 0) - channel(x, y, 1);
+    return #{JSON.encode!(boxes)}.map((box) => {
+      const [x, y, width, height] = box.map((length) => length * devicePixelRatio);
+      const unit = width / 220;
+      const sum = (from, to, ink) => {
+        let total = 0;
+        for (let at = Math.floor(from); at < to; at += 1) total += ink(at);
+        return total / unit;
+      };
+      const across = (ink) => sum(-4 * unit, 5 * unit, ink);
+      // The line can be between two pixels.
+      const line = (at) =>
+        black(x + width / 2 - 1, at) + black(x + width / 2, at) + black(x + width / 2 + 1, at);
+      const under = [];
+      for (let at = Math.ceil(y + height - unit); at < y + height + 20 * unit; at += 1) {
+        under.push(line(at));
+      }
+      const bar = (at) =>
+        Math.max(...[8, 10, 12, 14, 16].map((place) => red(x + place * unit, at)));
+      return {
+        borders: [
+          across((at) => black(x + at, y + height / 4)),
+          across((at) => black(x + width - 1 - at, y + height / 4)),
+          across((at) => black(x + width / 4, y + at)),
+          across((at) => black(x + width / 4, y + height - 1 - at))
+        ],
+        line: under.at(-1) > 0 ? Math.min(...under) : null,
+        bar: [
+          sum(y, y + height, bar),
+          sum(y - 12 * unit, y - 1, bar) + sum(y + height + 1, y + height + 12 * unit, bar)
+        ],
+        blue: channel(x + width / 4, y + height / 4, 2)
+      };
+    });
+    """)
+  end
+
+  # The menu shows a copy of a slide with a `zoom` of approximately 0.1. The
+  # browser draws no CSS `border` thinner than one pixel of the screen, so the
+  # borders of the boxes had 10 units in the copy. It also moves each edge of
+  # an HTML box to a whole pixel. Thus the drawing has the borders, the
+  # backgrounds and the bars.
+  for forced_colors <- ["none", "active"] do
+    test "the menu draws a box as the slide does, with forced colors #{forced_colors}",
+         %{browser: browser, tmp_dir: tmp_dir} do
+      page =
+        browser
+        |> new_page(
+          forced_colors: unquote(forced_colors),
+          color_scheme: :light,
+          device_scale_factor: 2.0
+        )
+        |> open(render(BorderDeck, tmp_dir))
+
+      slide = drawn(page, "#slide-1")
+      # The menu gives the row of the current slide a tint, so slide 2 is the
+      # current slide.
+      page |> press("j") |> wait_for_position("2.1") |> press("m")
+      menu = drawn(page, ".menu-thumb")
+
+      # A border has less than one pixel in the menu, so the ink is less
+      # accurate there.
+      for {boxes, delta} <- [{slide, 0.2}, {menu, 0.6}] do
+        assert [ada, ben, cleo, dan] = boxes
+        for box <- boxes, border <- box["borders"], do: assert_in_delta(border, 2, delta)
+
+        blue = if unquote(forced_colors) == "none", do: 0x88 / 255, else: 1
+        for box <- boxes, do: assert_in_delta(box["blue"], blue, 0.01)
+
+        # The line touches the border of the box above it.
+        assert ada["line"] > 0.5
+        assert cleo["line"] > 0.5
+        assert {ben["line"], dan["line"]} == {nil, nil}
+      end
+
+      # The bar of the state `highlight` is inside the border, and the box has
+      # 96 units of height. In forced colors, the bar is not red.
+      if unquote(forced_colors) == "none" do
+        for [_ada, ben, _cleo, dan] <- [slide, menu],
+            %{"bar" => [inside, outside]} <- [ben, dan] do
+          assert_in_delta inside, 92, 3
+          assert outside < 0.5
+        end
+      end
+    end
+  end
+
   test "a box of a branch has a border in the color of the palette, and a role comes first",
        %{page: page, tmp_dir: tmp_dir} do
     page = open(page, render(ColorDeck, tmp_dir))
@@ -307,7 +477,10 @@ defmodule Expresso.E2E.TreeTest do
       js(page, """
       Array.from(
         document.querySelectorAll(".screen .tree-box"),
-        (box) => [box.querySelector(".tree-label").textContent, getComputedStyle(box).borderTopColor]
+        (box) => [
+          box.querySelector(".tree-label").textContent,
+          getComputedStyle(box.closest(".tree-node").querySelector(".tree-edge")).stroke
+        ]
       ).slice(0, 3)
       """)
       |> Enum.map(fn [label, color] -> [label, rgb(color)] end)
@@ -374,24 +547,36 @@ defmodule Expresso.E2E.TreeTest do
        %{page: page, tmp_dir: tmp_dir} do
     page = open(page, render(DiskDeck, tmp_dir))
 
-    boxes =
+    texts =
       js(page, """
       Array.from(document.querySelectorAll(".screen .tree-box"), (box) => [
         box.querySelector(".tree-label").textContent,
-        box.querySelector(".tree-value").textContent,
-        box.querySelector(".tree-bar-fill").getBoundingClientRect().width /
-          box.querySelector(".tree-bar").getBoundingClientRect().width
+        box.querySelector(".tree-value").textContent
       ])
       """)
 
-    assert Enum.map(boxes, &Enum.take(&1, 2)) == [
+    assert texts == [
              ["/", "600 GB"],
              ["photos", "400 GB"],
              ["music", "100 GB"],
              ["2 more", "100 GB"]
            ]
 
-    for {[_label, _text, ratio], expected} <- Enum.zip(boxes, [1, 2 / 3, 1 / 6, 1 / 6]) do
+    # The end of the pixels with the color of the bar, as a part of the width
+    # inside the border. The bar has 6 units of height.
+    ratios =
+      pixels(page, """
+      return #{JSON.encode!(boxes(page, ".screen"))}.map(([x, y, width, height]) => {
+        const unit = width / 220;
+        const color = (at) =>
+          [0, 1, 2].map((n) => channel(at, y + height - 5 * unit, n)).join();
+        let end = x + 10 * unit;
+        while (color(end) === color(x + 10 * unit)) end += 1;
+        return (end - x - 2 * unit) / (width - 4 * unit);
+      });
+      """)
+
+    for {ratio, expected} <- Enum.zip(ratios, [1, 2 / 3, 1 / 6, 1 / 6]) do
       assert_in_delta ratio, expected, 0.01
     end
   end
@@ -546,7 +731,7 @@ defmodule Expresso.E2E.TreeTest do
     (() => {
       const shown = (element) => getComputedStyle(element).visibility === "visible";
       const figure = #{@current}.querySelector("figure.tree");
-      const boxes = Array.from(figure.querySelectorAll(":scope > svg > foreignObject.tree-node"));
+      const boxes = Array.from(figure.querySelectorAll(":scope > svg > g.tree-node"));
       return {
         boxes: Object.fromEntries(boxes.map((node) => {
           const card = Array.from(node.querySelectorAll(".tree-box")).find(shown);

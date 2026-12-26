@@ -660,8 +660,8 @@ html[data-transition="zoom"][data-direction="back"]::view-transition-new(
   stroke-width: 2;
 }
 /*
- * The steps of a tree. A box is a foreignObject with the steps of its node,
- * and the line to a node has the same steps. A box of a tree with `reflow`
+ * The steps of a tree. A box is a `g` with the steps of its node, and the
+ * line to a node has the same steps. A box of a tree with `reflow`
  * moves by `--tree-dx` and `--tree-dy` at each step, from the rules of
  * `Expresso.Element.Hierarchy.rules/1`. The transform also plays the effect
  * of the box, as the rule of the elements does. A box without steps keeps a
@@ -714,31 +714,73 @@ html[data-transition="zoom"][data-direction="back"]::view-transition-new(
     stroke-dashoffset var(--dur) var(--ease),
     --dimmed var(--dur) var(--ease);
 }
+/*
+ * The HTML of a box, inside the border of 2 units. The `rect` of the border
+ * draws the background. The box has the same background color for the tools
+ * that measure the contrast of the text: axe-core and `background.ts` read the
+ * color of HTML elements only. The color shows only behind the letters. The
+ * `transform` moves nothing. It makes a stacking context, so axe-core sees the
+ * text above each `rect` and each line. WebKit does not draw the text with
+ * `isolation: isolate`.
+ */
+.tree-node > foreignObject {
+  transform: translate(0);
+}
+.tree-box,
+.tree-edge {
+  --tree-fill: var(--tree-box, var(--background));
+}
 .tree-box {
-  position: relative;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
   justify-content: center;
   gap: 0.15em;
-  width: 100%;
-  height: 100%;
+  width: calc(100% - 4px);
+  height: calc(100% - 4px);
+  margin: 2px;
   padding: 0.4em 0.7em;
   overflow: hidden;
-  border: 2px solid
-    color-mix(
-      in srgb,
-      var(--muted-dim) calc(var(--dimmed) * 100%),
-      var(--tree-border, var(--muted))
-    );
-  border-radius: 8px;
-  background: var(--tree-box, var(--background));
+  background: var(--tree-fill);
+  background-clip: text;
+  border-radius: 6px;
   color: color-mix(
     in srgb,
     var(--text-dim) calc(var(--dimmed) * 100%),
     var(--tree-text, var(--text))
   );
   text-align: center;
+}
+/*
+ * The border and the bars of a box. They are in the SVG of the tree, and the
+ * `foreignObject` holds only the text and the image. There are two reasons:
+ *
+ * 1. The menu, the overview and the speaker view show a slide with a `zoom`.
+ *    The browser gives a CSS `border` a whole number of pixels, and not less
+ *    than one. It also moves each edge of an HTML box to a whole pixel. The
+ *    SVG then scales the result, so the border was five times too wide in the
+ *    menu. The browser draws a `rect` with its exact place and size.
+ * 2. WebKit draws an HTML element with a `position` in a `foreignObject` at a
+ *    wrong place. Thus no element in a box has a `position`.
+ *
+ * The border has 2 units. The bars have the size of the area inside the
+ * border, and `clip-path` shows a part of each one. The round corners of that
+ * area thus also cut the ends of the bars.
+ */
+.tree-edge {
+  rx: 7px;
+  fill: var(--tree-fill);
+  stroke: color-mix(
+    in srgb,
+    var(--muted-dim) calc(var(--dimmed) * 100%),
+    var(--tree-border, var(--muted))
+  );
+  stroke-width: 2;
+}
+.tree-bar,
+.tree-bar-fill,
+.tree-mark {
+  rx: 6px;
 }
 .tree-label,
 .tree-detail {
@@ -773,12 +815,14 @@ html[data-transition="zoom"][data-direction="back"]::view-transition-new(
     var(--background) calc(var(--dimmed) * 60%),
     var(--tree-color)
   );
-  border-color: var(--tree-shade);
-  background: color-mix(
+  --tree-fill: color-mix(
     in srgb,
     var(--tree-shade) 14%,
     var(--tree-box, var(--background))
   );
+}
+.tree-edge.tree-colored {
+  stroke: var(--tree-shade);
 }
 /*
  * A box with an image or an icon puts it at the left of the text, and the
@@ -847,21 +891,16 @@ html[data-transition="zoom"][data-direction="back"]::view-transition-new(
   font-weight: 600;
 }
 .tree-bar {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  height: 0.3em;
-  background: color-mix(in srgb, var(--muted) 20%, transparent);
+  fill: color-mix(in srgb, var(--muted) 20%, transparent);
+  clip-path: inset(calc(100% - 0.3em) 0 0);
 }
 .tree-bar-fill {
-  display: block;
-  height: 100%;
-  background: color-mix(
+  fill: color-mix(
     in srgb,
     var(--background) calc(var(--dimmed) * 60%),
     var(--tree-bar, var(--tree-color, var(--accent)))
   );
+  clip-path: inset(calc(100% - 0.3em) calc(100% - var(--tree-part)) 0 0);
 }
 /*
  * The legend of `color {:field, name}`: a row of a swatch and a value for
@@ -2315,9 +2354,9 @@ body[data-view="handout"] .chart-frames {
  *
  * The marker of an item and the number of a footnote are at the left of the
  * element, so the bar of an item is at the left of the list, and the bar of
- * a footnote is at the left of its number. A box of a tree is in a
- * `foreignObject`, which cuts each pixel outside its area. Its bar is inside
- * the left border of the box, in the padding, so it does not cover the text.
+ * a footnote is at the left of its number. The bar of a box of a tree is a
+ * `rect` in the SVG of the tree. It is inside the left border of the box, in
+ * the padding, so it does not cover the text.
  */
 [data-el]:not(.line, .code-token, [data-text-part], svg *, math *) {
   --highlight-bar: var(--highlight, 0);
@@ -2325,10 +2364,7 @@ body[data-view="handout"] .chart-frames {
 .tree-node {
   --highlight-bar: var(--highlight, 0);
 }
-:is(
-  [data-el]:not(.line, .code-token, [data-text-part], svg *, math *),
-  .tree-node > .tree-box
-)::before {
+[data-el]:not(.line, .code-token, [data-text-part], svg *, math *)::before {
   content: "";
   position: absolute;
   inset-block: 0;
@@ -2344,8 +2380,13 @@ body[data-view="handout"] .chart-frames {
 .footnote[data-el]::before {
   inset-inline-start: -1.9rem;
 }
-.tree-node > .tree-box::before {
-  inset-inline-start: calc(0.15 * var(--svg-rem, 1rem));
+.tree-mark {
+  fill: var(--accent);
+  opacity: var(--highlight-bar);
+  clip-path: inset(
+    0 calc(100% - 0.3 * var(--svg-rem, 1rem)) 0
+      calc(0.15 * var(--svg-rem, 1rem))
+  );
 }
 /*
  * The key `d` turns off the dimming of code and of the series of a chart until
@@ -4412,7 +4453,8 @@ body[data-view="handout"][data-print-notes="false"] .notes {
   .tree {
     --tree-outer-dim: var(--dimmed);
   }
-  .tree-node:not([data-el]) > .tree-box {
+  .tree-node:not([data-el]) > :is(.tree-edge, .tree-bars):not([data-on]),
+  .tree-node:not([data-el]) > foreignObject > .tree-box {
     opacity: calc(1 - max(0, var(--dimmed) - var(--tree-outer-dim, 0)) * 0.4);
   }
   .code .code-token {
@@ -4432,10 +4474,7 @@ body[data-view="handout"][data-print-notes="false"] .notes {
     background-color: CanvasText;
     opacity: var(--line-bar);
   }
-  :is(
-    [data-el]:not(.line, .code-token, [data-text-part], svg *, math *),
-    .tree-node > .tree-box
-  )::before {
+  [data-el]:not(.line, .code-token, [data-text-part], svg *, math *)::before {
     forced-color-adjust: none;
     background-color: CanvasText;
   }
@@ -4459,6 +4498,26 @@ body[data-view="handout"][data-print-notes="false"] .notes {
   }
   .embed-box {
     outline: var(--line-px) solid CanvasText;
+  }
+}
+/*
+ * Forced colors and the border and the bars of a box of a tree. The browser
+ * does not change a `fill` and a `stroke`, so this rule gives them the colors
+ * of the system. The bar of a value does not show, and the box still holds the
+ * text of the value. Chromium prints with the colors of the theme, so the rule
+ * is for the screen only.
+ */
+@media screen and (forced-colors: active) {
+  .tree-node > .tree-edge {
+    fill: Canvas;
+    stroke: CanvasText;
+  }
+  .tree-bar,
+  .tree-bar-fill {
+    fill: none;
+  }
+  .tree-mark {
+    fill: CanvasText;
   }
 }
 /*

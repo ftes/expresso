@@ -404,6 +404,63 @@ defmodule Expresso.E2E.BackgroundCheckTest do
     refute output =~ "background-contrast"
   end
 
+  # A `rect` in the SVG of a tree draws the background of a box, and axe-core
+  # and the check of the background read the background color of HTML elements.
+  # The slide is light. The text of the first tree is white on black boxes. The
+  # text of the second tree is grey on white boxes, and its boxes also have the
+  # bar of a value and the bar of the state `highlight`.
+  @tree """
+  defmodule BackgroundTreeDeck do
+    use Expresso
+
+    name "background tree deck"
+
+    css ".good { --tree-box: #111111; --tree-text: #ffffff; } " <>
+          ".low { --tree-box: #ffffff; --tree-text: #aaaaaa; }"
+
+    slide "good" do
+      background color: "#eeeeee"
+      sr_heading false
+
+      tree do
+        title "Good"
+
+        node "White on black" do
+          class "good"
+        end
+      end
+    end
+
+    slide "low" do
+      background color: "#eeeeee"
+      sr_heading false
+
+      tree do
+        title "Low"
+        bar true
+
+        node "Files" do
+          class "low"
+
+          node "Grey on white" do
+            class "low"
+            value 5
+            on 1, state: :highlight
+          end
+        end
+      end
+    end
+  end
+  """
+
+  test "--check=a11y measures the text of a tree on the background of its box", %{tmp_dir: dir} do
+    {_status, output} = check(dir, @tree, :a11y)
+
+    refute output =~ "background-contrast"
+    refute output =~ "Slide 1 “good”, step 1: color-contrast"
+    assert output =~ ~r/Slide 2 “low”, step 1: color-contrast, .*: the tree “/
+  end
+
   # The text is black on a white slide. `set: [opacity: x]` writes `--opacity`,
   # and the style sheet applies it in `filter: opacity()`. The computed
   # `opacity` stays 1. At 0.3, the text paints as grey with a contrast under

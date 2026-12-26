@@ -516,7 +516,7 @@ defmodule Expresso.E2E.StepZeroTest do
 
     boxes =
       js(page, """
-      [...document.querySelectorAll("section#slide-1 figure.tree > svg > foreignObject.tree-node")]
+      [...document.querySelectorAll("section#slide-1 figure.tree > svg > g.tree-node")]
         .filter((node) => Number(getComputedStyle(node).opacity) === 1).length
       """)
 

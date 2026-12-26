@@ -87,13 +87,51 @@ defmodule Expresso.E2E.AccessibilityTest do
     end
   end
 
+  # A tree with a plain box, and with boxes that have a color, the bar of a
+  # value and the bar of the state `highlight`.
+  defmodule TreeDeck do
+    use Expresso
+
+    name "tree a11y deck"
+
+    slide "tree" do
+      heading "The disk"
+
+      tree do
+        title "The disk"
+        bar true
+
+        node "Files" do
+          node "Photos" do
+            value 4
+            color :danger
+            on 1, state: :highlight
+          end
+
+          node "Music" do
+            value 1
+            color :success
+          end
+        end
+      end
+    end
+
+    slide "end" do
+      heading "The end"
+    end
+  end
+
   @axe Path.expand("../../node_modules/axe-core/axe.min.js", __DIR__)
 
-  # The violations of axe-core in the page, as a list of rule ids and targets.
-  defp violations(page) do
+  defp load_axe(page) do
     if js(page, "typeof window.axe") != "object" do
       js(page, "(() => { #{File.read!(@axe)}; window.axe = axe; return true })()")
     end
+  end
+
+  # The violations of axe-core in the page, as a list of rule ids and targets.
+  defp violations(page) do
+    load_axe(page)
 
     js(page, """
     axe.run(document).then((result) =>
@@ -124,6 +162,56 @@ defmodule Expresso.E2E.AccessibilityTest do
 
     press(page, "p")
     assert {"handout view", violations(page)} == {"handout view", []}
+  end
+
+  # The label of each box in a view, the background color that axe-core finds
+  # behind the label, and the color that the browser draws in the box.
+  defp tree_backgrounds(page, view) do
+    load_axe(page)
+
+    js(page, """
+    (() => {
+      const context = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+      const drawn = (color) => {
+        context.fillStyle = color;
+        context.fillRect(0, 0, 1, 1);
+        return [...context.getImageData(0, 0, 1, 1).data].slice(0, 3);
+      };
+      axe.setup(document.body);
+      const result = [...document.querySelectorAll("#{view} .tree-label")].map((label) => {
+        const color = axe.commons.color.getBackgroundColor(label);
+        const edge = label.closest(".tree-node").querySelector(".tree-edge");
+        return [
+          label.textContent,
+          color && [color.red, color.green, color.blue],
+          drawn(getComputedStyle(edge).fill)
+        ];
+      });
+      axe.teardown();
+      return result;
+    })()
+    """)
+  end
+
+  # The SVG of a tree draws the background of a box, and axe-core reads the
+  # background color of HTML elements only. In the menu, a row covers its slide,
+  # and axe-core finds no color there.
+  test "axe-core finds the color of a box of a tree behind its text, on the slide and in the overview",
+       %{page: page, tmp_dir: tmp_dir} do
+    page = open(page, render(TreeDeck, tmp_dir))
+    slide = tree_backgrounds(page, "#slide-1")
+    page |> press("j") |> wait_for_position("2.1") |> press("o")
+    overview = tree_backgrounds(page, "[data-thumbnail]")
+
+    for boxes <- [slide, overview] do
+      assert ["Files", "Photos", "Music"] = Enum.map(boxes, &hd/1)
+      assert boxes |> Enum.map(&List.last/1) |> Enum.uniq() |> length() == 3
+
+      for [_label, found, drawn] <- boxes do
+        assert [_, _, _] = found
+        for {a, b} <- Enum.zip(found, drawn), do: assert_in_delta(a, b, 1)
+      end
+    end
   end
 
   test "a slide with no heading has a hidden h1 with its name", %{page: page, tmp_dir: tmp_dir} do

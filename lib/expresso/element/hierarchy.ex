@@ -1085,7 +1085,10 @@ defmodule Expresso.Element.Hierarchy do
   end
 
   # The lines and the boxes of one tree. A box with more than one card puts
-  # the cards on top of each other, and each card shows at its steps.
+  # the cards on top of each other, and each card shows at its steps. The
+  # border and the bars of a card are in the drawing, and not in the HTML of
+  # the card. The section "The border and the bars of a box" of
+  # `assets/style.css` gives the reason.
   defp drawing(assigns) do
     temple do
       g class: "tree-lines" do
@@ -1095,16 +1098,69 @@ defmodule Expresso.Element.Hierarchy do
       end
 
       for {box, attributes, cards} <- @boxes do
-        foreignObject class: "tree-node",
-                      x: box.x,
-                      y: box.y,
-                      width: box.width,
-                      height: box.height,
-                      rest!: attributes do
-          c(&cards/1, cards: cards)
+        g class: "tree-node", rest!: attributes do
+          for card <- cards do
+            c(&edge/1, box: box, card: card)
+            c(&bars/1, box: box, card: card)
+          end
+
+          foreignObject x: box.x, y: box.y, width: box.width, height: box.height do
+            c(&cards/1, cards: cards)
+          end
         end
       end
     end
+  end
+
+  # The background and the border of one card. The border has 2 units, so its
+  # middle is at 1 unit from the edge of the box.
+  defp edge(%{box: box, card: {node, color, _values, steps}}) do
+    assigns =
+      node
+      |> card_attributes("tree-edge", color)
+      |> Map.put(:attributes, inset(box, 1) ++ steps)
+
+    temple do
+      rect class: @classes, style: @style, rest!: @attributes
+    end
+  end
+
+  # The bar of the value and the bar of the state `highlight` of one card. Each
+  # `rect` has the size of the area inside the border, and the style sheet
+  # shows a part of it. A card without a bar gets no HTML.
+  defp bars(%{box: box, card: {node, color, values, steps}}) do
+    assigns =
+      node
+      |> card_attributes("tree-bars", color)
+      |> Map.merge(value_attributes(node, values))
+      |> Map.merge(%{attributes: steps, inside: inset(box, 2), mark: marked?(node)})
+
+    temple do
+      if @bar || @mark do
+        g class: @classes, style: @style, rest!: @attributes do
+          if @bar do
+            rect class: "tree-bar", rest!: @inside
+            rect class: "tree-bar-fill", style: "--tree-part: #{@bar}%", rest!: @inside
+          end
+
+          if @mark do
+            rect class: "tree-mark", rest!: @inside
+          end
+        end
+      end
+    end
+  end
+
+  defp marked?(%Node{on: on}), do: Enum.any?(on || [], &(&1.state == :highlight))
+
+  # The place of a box without a number of units on each side.
+  defp inset(box, units) do
+    [
+      {"x", box.x + units},
+      {"y", box.y + units},
+      {"width", box.width - 2 * units},
+      {"height", box.height - 2 * units}
+    ]
   end
 
   # The cards of one box. More than one card are on top of each other.
@@ -1126,7 +1182,7 @@ defmodule Expresso.Element.Hierarchy do
   defp card(assigns) do
     assigns =
       assigns
-      |> Map.merge(card_attributes(assigns.node, assigns.color))
+      |> Map.merge(card_attributes(assigns.node, "tree-box", assigns.color))
       |> Map.merge(value_attributes(assigns.node, assigns.values))
 
     temple do
@@ -1163,20 +1219,15 @@ defmodule Expresso.Element.Hierarchy do
             end
           end
         end
-
-        if @bar do
-          span class: "tree-bar" do
-            span class: "tree-bar-fill", style: "width: #{@bar}%"
-          end
-        end
       end
     end
   end
 
-  # The classes and the style of a box.
-  defp card_attributes(%Node{} = node, color) do
+  # The classes and the style of a part of a card. Each part has the classes
+  # of the node, so a class can set a custom property such as `--tree-border`.
+  defp card_attributes(%Node{} = node, class, color) do
     classes =
-      ["tree-box"] ++
+      [class] ++
         if(color, do: ["tree-colored"], else: []) ++
         if(node.image || node.svg, do: ["tree-media"], else: []) ++
         List.wrap(node.class)

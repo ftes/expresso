@@ -165,7 +165,7 @@ different element. The maintainer selected a mark, and not a warning of the comp
   into `--highlight-bar`, which the pseudo-element reads.
 - The bar is a background color, and not a `box-shadow`. In forced colors, it has the
   color `CanvasText`. On paper, it asks for its exact color.
-- A box of a tree is in a `foreignObject`, which cuts each pixel outside its area, so the
-  bar is inside the box. The bar of an item and of a footnote is at the left of the marker.
+- A box of a tree is in an SVG, so its bar is a `rect` and not a pseudo-element. The bar is
+  inside the box. The bar of an item and of a footnote is at the left of the marker.
 - A pseudo-element does not show in an SVG or in MathML. Thus a part of a diagram, a part
   of a formula and a series of a chart get no bar, and the reference tells the user so.

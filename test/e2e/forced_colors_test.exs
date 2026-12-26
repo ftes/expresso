@@ -106,7 +106,7 @@ defmodule Expresso.E2E.ForcedColorsTest do
 
         node "Ana" do
           node "Ben"
-          node "Eve"
+          node "Eve", color: :danger
         end
       end
     end
@@ -510,6 +510,30 @@ defmodule Expresso.E2E.ForcedColorsTest do
       page |> keys(["j", "j", "j"]) |> wait_for_position("2.2")
       assert [["Ana", "1", filter], ["Ben", "1", _], ["Eve", "1", _]] = boxes.()
       assert filter =~ "opacity(0.6)"
+    end
+
+    # The border of a box is a `stroke`, and the browser does not change the
+    # color of a `stroke`. Chromium prints with the colors of the theme.
+    test "a box of a tree has a border in the color of the text with the #{scheme} color scheme",
+         %{browser: browser, tmp_dir: tmp_dir} do
+      page =
+        browser
+        |> new_page(forced_colors: "active", color_scheme: unquote(scheme))
+        |> open(render(MarkDeck, tmp_dir))
+
+      strokes = fn ->
+        js(page, """
+        [...document.querySelectorAll("#slide-1 .tree-edge")]
+          .map((edge) => getComputedStyle(edge).stroke)
+        """)
+      end
+
+      assert strokes.() == List.duplicate(text_color(unquote(scheme)), 3)
+
+      emulate(page, "print")
+      # Ben is in focus, Ana is not, and Eve has the color `:danger`.
+      assert strokes.() |> Enum.uniq() |> length() == 3
+      refute text_color(unquote(scheme)) in strokes.()
     end
 
     # The cursor of the typewriter effect is a `box-shadow`. Its border keeps

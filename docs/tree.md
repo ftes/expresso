@@ -396,3 +396,23 @@ The ten pull requests of the stack contain the plan. These parts changed during 
   count from one number to the next.
 - **The examples.** The guide `docs/how-to/show-a-hierarchy-as-a-tree.md` shows three
   example decks: an org chart, the use of a disk and a change of a team.
+
+A later change moved the border, the background and the bars of a box from the HTML to the
+SVG:
+
+- **The reason.** The menu, the overview and the speaker view show a slide with a `zoom`. The
+  browser gives a CSS `border` a whole number of pixels, and it moves each edge of an HTML
+  box to a whole pixel. The SVG then scales the result. Thus the border was five times too
+  wide in the menu. The browser draws a `rect` with its exact place and size.
+- **The markup.** A `g` holds the `rect` of the border, the bars and the `foreignObject`. The
+  `g` has the steps and the transform of the box.
+- **The contrast.** axe-core and the check of the background of a slide read the background
+  color of HTML elements only. Thus the HTML of a box also has the background color of the
+  box, with `background-clip: text`, so it shows only behind the letters. axe-core must see
+  the text above the drawing. A `transform` that moves nothing on the `foreignObject` gives
+  this result. WebKit does not draw the text with `isolation: isolate`.
+- **No position in a `foreignObject`.** WebKit draws an HTML element with a `position` in a
+  `foreignObject` at a wrong place. The content of a box now has no such element.
+- **The other solutions.** An `outline` has the same limit as a `border`. Firefox does not
+  draw a `box-shadow` with `inset` at a small `zoom`. A `rect` in the HTML of the box, for
+  the three views only, did not touch the lines of the tree.

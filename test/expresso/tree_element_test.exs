@@ -238,6 +238,9 @@ defmodule Expresso.TreeElementTest do
 
       assert texts(figure, ".tree-box .tree-detail") == ["Plant manager", "Production"]
       assert count(figure, "foreignObject > div.tree-box.lead") == 1
+      # The border of a box has the classes of its node.
+      assert count(figure, "g.tree-node > rect.tree-edge") == 7
+      assert count(figure, "rect.tree-edge.lead") == 1
 
       assert figure |> LazyHTML.query(".tree-box") |> LazyHTML.attribute("xmlns") |> Enum.uniq() ==
                ["http://www.w3.org/1999/xhtml"]
@@ -643,16 +646,16 @@ defmodule Expresso.TreeElementTest do
       widths =
         disk(bar: true)
         |> figure()
-        |> LazyHTML.query(".tree-box > .tree-bar > .tree-bar-fill")
+        |> LazyHTML.query("g.tree-bars > rect.tree-bar + rect.tree-bar-fill")
         |> LazyHTML.attribute("style")
 
       assert widths == [
-               "width: 100%",
-               "width: 46.43%",
-               "width: 35.71%",
-               "width: 2.68%",
-               "width: 8.04%",
-               "width: 53.57%"
+               "--tree-part: 100%",
+               "--tree-part: 46.43%",
+               "--tree-part: 35.71%",
+               "--tree-part: 2.68%",
+               "--tree-part: 8.04%",
+               "--tree-part: 53.57%"
              ]
     end
 
@@ -893,7 +896,7 @@ defmodule Expresso.TreeElementTest do
     defp box_steps(tree) do
       tree
       |> figure()
-      |> LazyHTML.query("foreignObject.tree-node")
+      |> LazyHTML.query("g.tree-node")
       |> Enum.map(fn box ->
         {hd(texts(box, ".tree-label")), LazyHTML.attribute(box, "data-on")}
       end)
@@ -989,7 +992,7 @@ defmodule Expresso.TreeElementTest do
       assert dims == %{"Ana" => [2, 3], "Ben" => [3], "Eve" => [3]}
 
       figure = figure(staff(reveal: :levels, dim: true))
-      assert count(figure, "foreignObject.tree-node[data-el]") == 3
+      assert count(figure, "g.tree-node[data-el]") == 3
       assert count(figure, "path.tree-line[data-el]") == 2
     end
 
@@ -1034,7 +1037,7 @@ defmodule Expresso.TreeElementTest do
       figure = figure(staff(reveal: :branches, reflow: true))
 
       assert figure
-             |> LazyHTML.query("foreignObject.tree-node")
+             |> LazyHTML.query("g.tree-node")
              |> LazyHTML.attribute("data-node") ==
                ["0", "1", "2", "3", "4", "5"]
 
@@ -1176,7 +1179,7 @@ defmodule Expresso.TreeElementTest do
       figure = figure(staff(highlight: ["Ben"]))
 
       assert figure
-             |> LazyHTML.query("foreignObject.tree-node")
+             |> LazyHTML.query("g.tree-node")
              |> LazyHTML.attribute("data-node") ==
                ["0", "1", "2", "3", "4", "5"]
 
@@ -1298,7 +1301,7 @@ defmodule Expresso.TreeElementTest do
 
     test "each node has one box, and a box shows at the steps of the frames that hold it" do
       figure = figure(reorg())
-      boxes = LazyHTML.query(figure, "figure.tree > svg > foreignObject.tree-node")
+      boxes = LazyHTML.query(figure, "figure.tree > svg > g.tree-node")
 
       assert Enum.map(boxes, &LazyHTML.attribute(&1, "data-node")) ==
                Enum.map(0..6, &[Integer.to_string(&1)])
@@ -1311,12 +1314,19 @@ defmodule Expresso.TreeElementTest do
       figure = figure(reorg())
 
       [stack] =
-        LazyHTML.query(figure, "figure.tree > svg > foreignObject .tree-stack") |> Enum.to_list()
+        LazyHTML.query(figure, "figure.tree > svg > g > foreignObject > .tree-stack")
+        |> Enum.to_list()
 
       cards = LazyHTML.query(stack, ".tree-box")
       assert Enum.map(cards, &LazyHTML.attribute(&1, "data-on")) == [["0 1"], ["2"]]
+
+      # Each card has a border with its steps.
+      assert figure
+             |> LazyHTML.query("figure.tree > svg rect.tree-edge[data-on]")
+             |> LazyHTML.attribute("data-on") == ["0 1", "2"]
+
       assert texts(stack, ".tree-detail") == ["Quality", "Quality and paint"]
-      assert count(figure, "figure.tree > svg > foreignObject .tree-stack") == 1
+      assert count(figure, "figure.tree > svg > g > foreignObject > .tree-stack") == 1
     end
 
     test "each frame has its own copy of the lines and its label" do

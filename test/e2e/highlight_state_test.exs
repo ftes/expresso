@@ -81,12 +81,11 @@ defmodule Expresso.E2E.HighlightStateTest do
     end
   end
 
-  # The selectors of the elements with the state, on each slide. The bar of a
-  # node of a tree is on its box.
+  # The selectors of the elements with the state, on each slide with a bar
+  # that is a pseudo-element. The bar of a node of a tree is a `rect`.
   @elements %{
     1 => ~w(.text-area .item .row .code .footnote),
-    2 => ~w(.stat .image .column[data-el] .callout),
-    3 => [".tree-node[data-el] > .tree-box"]
+    2 => ~w(.stat .image .column[data-el] .callout)
   }
 
   @accent "rgb(52, 101, 164)"
@@ -153,19 +152,47 @@ defmodule Expresso.E2E.HighlightStateTest do
 
     page |> bars(screen(1), 1) |> assert_bars("0", @accent)
 
-    for slide <- [1, 2, 3] do
+    for slide <- [1, 2] do
       page |> keys(if slide == 1, do: ["j"], else: ["j", "j"]) |> wait_for_position("#{slide}.2")
       wait_for_bars(page, screen(slide), slide)
 
       bars = bars(page, screen(slide), slide)
       assert_bars(bars, "1", @accent)
 
-      # A bar has the height of its element. The bar of a box of a tree is
-      # inside the box.
-      for bar <- bars, slide != 3 do
+      # A bar has the height of its element.
+      for bar <- bars do
         assert_in_delta bar["height"], bar["element"], 1, bar["selector"]
       end
     end
+  end
+
+  # The label of each node of the tree on slide 3 that has a bar, and the color
+  # and the opacity of the bar.
+  defp tree_bars(page) do
+    js(page, """
+    [...document.querySelectorAll("#slide-3 .tree-mark")].map((mark) => [
+      mark.closest(".tree-node").querySelector(".tree-label").textContent,
+      getComputedStyle(mark).fill,
+      getComputedStyle(mark).opacity
+    ])
+    """)
+  end
+
+  defp wait_for_tree_bar(page) do
+    wait_for(
+      page,
+      ~s|getComputedStyle(document.querySelector("#slide-3 .tree-mark")).opacity === "1"|
+    )
+  end
+
+  test "a box of a tree with the state has a bar in the accent color at its step",
+       %{page: page, tmp_dir: tmp_dir} do
+    page = open(page, render(Deck, tmp_dir))
+    assert [["Ben", color, "0"]] = tree_bars(page)
+    assert rgb(color) == @accent
+
+    page |> keys(["j", "j", "j", "j", "j"]) |> wait_for_position("3.2")
+    wait_for_tree_bar(page)
   end
 
   test "an element without the state has no bar", %{page: page, tmp_dir: tmp_dir} do
@@ -233,9 +260,9 @@ defmodule Expresso.E2E.HighlightStateTest do
       for bar <- bars, do: assert(bar["adjust"] == "none")
 
       page |> keys(["j", "j", "j", "j"]) |> wait_for_position("3.2")
-      wait_for_bars(page, screen(3), 3)
-
-      page |> bars(screen(3), 3) |> assert_bars("1", unquote(color))
+      wait_for_tree_bar(page)
+      assert [["Ben", color, "1"]] = tree_bars(page)
+      assert rgb(color) == unquote(color)
     end
   end
 end
