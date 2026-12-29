@@ -2218,10 +2218,11 @@ body[data-view="handout"] .chart-frames {
  * height, so an embed can keep its aspect ratio under it. The dots of
  * :macos and :terminal take the roles danger, warning and success of the
  * theme, as red, yellow and green. A deck can set the custom properties of
- * the frame.
+ * the frame on the class of the element, and the frame inherits them. A value
+ * on the frame replaces an inherited value, so each default is in the `var()`
+ * that reads the property.
  */
 .window {
-  --window-bar: 1.1rem;
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -2243,7 +2244,7 @@ body[data-view="handout"] .chart-frames {
   align-items: center;
   gap: 0.4rem;
   box-sizing: border-box;
-  height: var(--window-bar);
+  height: var(--window-bar, 1.1rem);
   padding: 0 0.5rem;
   font-size: 0.45rem;
   color: var(--muted);
@@ -2309,7 +2310,7 @@ body[data-view="handout"] .chart-frames {
 .embed .window .embed-box {
   width: min(
     var(--embed-width, calc(80 * var(--vw))),
-    calc((100cqh - var(--window-bar)) * var(--embed-aspect, 16/9))
+    calc((100cqh - var(--window-bar, 1.1rem)) * var(--embed-aspect, 16/9))
   );
 }
 /* A hidden line keeps its space, and the block does not move when a group

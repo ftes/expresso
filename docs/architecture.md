@@ -1396,6 +1396,11 @@ a window of an operating system. `Expresso.Element.Window` gives the rules:
   attributes and its place, so the steps, the morph and the layout check do not change.
 - **The colors of the theme.** The dots take the roles `danger`, `warning` and `success`,
   so each theme gives them a color with its own contrast.
+- **The defaults in `var()`.** The class of an element is on its root tag, outside the frame.
+  A rule of the theme that sets a custom property on the frame thus replaces the value from
+  the class. Therefore each default is in the `var()` that reads the property, such as
+  `var(--window-bar, 1.1rem)`.
+
 ### Columns
 
 A `columns` element puts its `column` elements side by side, and a column holds the same
