@@ -226,6 +226,8 @@ Playwright driver of the npm package `playwright` with `playwright_ex`, and it o
 in a page of 1920 × 1080. The page runs `?check=a11y`. Then the session opens the copy again,
 presses the key of the next step at each step, and opens and closes each view with its key.
 A script that runs before the script of the page keeps each error and each `console.error`.
+A script of the deck can block the page, and a read of a value in Playwright has no time limit.
+Thus the session reads each value in a process of its own, and it stops that process after 15 s.
 
 `Expresso.Check.check_deck/4` does each step for a deck that the caller already has. In
 step 2, it renders that deck and does not load a deck.

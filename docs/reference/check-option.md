@@ -158,6 +158,11 @@ During these actions, each of these items is a problem too:
 
 An example is `The script: TypeError: x is undefined`.
 
+A script with a loop that does not end blocks the page. The check waits 15 s for the answer
+of the page to each action, and then it stops with an error and gives no report. The error
+names the action, such as
+`The page did not answer in 15 s when the check pressed the key j at 2.1.`.
+
 ## Tools
 
 | Variable | Gives | Without it |

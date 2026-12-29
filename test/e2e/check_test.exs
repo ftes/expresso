@@ -309,6 +309,71 @@ defmodule Expresso.E2E.CheckTest do
     assert Logger.get_process_level(self()) == nil
   end
 
+  # A script with a loop that does not end. The session reads the errors of the
+  # script after the last key, and the page then gives no answer.
+  @loop """
+  <script>
+  Object.defineProperty(window, "__expressoErrors", { get() { while (true) {} } });
+  </script>
+  """
+
+  test "--check=browser stops when a script of the page does not end", %{tmp_dir: dir} do
+    deck = Expresso.Builder.deck([Expresso.Builder.slide("one", heading: "One")], name: "loop")
+    html = String.replace(Expresso.Deck.render(deck), "</body>", @loop <> "</body>")
+    {:ok, tools} = Expresso.Check.Session.find([File.cwd!()])
+    driver = recorded(dir, "driver", tools.cli)
+    chromium = recorded(dir, "chromium", System.fetch_env!("EXPRESSO_CHROMIUM"))
+    env = Map.put(System.get_env(), "EXPRESSO_CHROMIUM", chromium)
+
+    run =
+      Task.async(fn ->
+        Expresso.Check.Session.run(html, deck, %{tools | cli: driver}, env: env, timeout: 3_000)
+      end)
+
+    assert {:ok, {:error, message}} = Task.yield(run, 60_000) || Task.shutdown(run)
+    assert message =~ ~r/^The page did not answer in 3 s when the check read the errors/
+
+    # No process of the driver and of the browser stays.
+    for name <- ["driver", "chromium"] do
+      assert [group] = dir |> Path.join(name <> ".pid") |> File.read!() |> String.split()
+      assert ended?(group), "a process of #{name} still runs"
+    end
+  end
+
+  # A script that writes its process id to a file, and then runs a program with
+  # the same process id. The path of the script takes the place of the program.
+  defp recorded(dir, name, program) do
+    path = Path.join(dir, name)
+
+    File.write!(path, """
+    #!/bin/sh
+    echo $$ >> "#{path}.pid"
+    exec "#{program}" "$@"
+    """)
+
+    File.chmod!(path, 0o755)
+    path
+  end
+
+  # Whether the process and each process of its group ended, after 5 seconds at
+  # most. Playwright starts the browser in a group of its own, and the group holds
+  # the process of the page.
+  defp ended?(group, tries \\ 50) do
+    {processes, 0} = System.cmd("ps", ["-A", "-o", "pid=,pgid="])
+
+    cond do
+      group not in String.split(processes) ->
+        true
+
+      tries == 0 ->
+        false
+
+      true ->
+        Process.sleep(100)
+        ended?(group, tries - 1)
+    end
+  end
+
   test "--check=browser finds a key that does not move, and an error of the script" do
     {deck, warning} =
       with_io(:stderr, fn ->
