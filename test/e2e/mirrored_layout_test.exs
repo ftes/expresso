@@ -128,7 +128,15 @@ defmodule Expresso.E2E.MirroredLayoutTest do
     resize(audience, width, height)
     resize(speaker, speaker_width, speaker_height)
     wait_for(speaker, "document.documentElement.dataset.mirrored === '#{width}x#{height}'")
-    wait_for(speaker, "document.querySelector('#{@current}') !== null")
+
+    # The script scales the current page in the `resize` event, which comes after
+    # the change of `innerWidth`.
+    wait_for(speaker, """
+    Math.abs(
+      document.querySelector('#{@current}')?.getBoundingClientRect().width -
+        0.6 * Math.min(innerWidth, (innerHeight * #{width}) / #{height})
+    ) < 1
+    """)
   end
 
   # Go to a slide in the two windows.
@@ -151,6 +159,31 @@ defmodule Expresso.E2E.MirroredLayoutTest do
         rect.width / box.width
       ];
     })()
+    """)
+  end
+
+  # The box of each page that shows: left, top, width, height.
+  defp pages(page) do
+    js(page, """
+    [...document.querySelectorAll(".handout-page")]
+      .filter((page) => getComputedStyle(page).display !== "none")
+      .map((page) => {
+        const box = page.getBoundingClientRect();
+        return [box.left, box.top, box.width, box.height];
+      })
+    """)
+  end
+
+  # The slide of each page that shows, with the width of its outline in pixels
+  # of the window. A computed width does not include the zoom of the page.
+  defp outlines(page) do
+    js(page, """
+    [...document.querySelectorAll(".handout-page")]
+      .filter((page) => getComputedStyle(page).display !== "none")
+      .map((page) => [
+        Number(page.dataset.slide),
+        parseFloat(getComputedStyle(page).outlineWidth) * page.currentCSSZoom
+      ])
     """)
   end
 
@@ -264,6 +297,42 @@ defmodule Expresso.E2E.MirroredLayoutTest do
         [_left, _top, chart] = share(speaker, copy.(3), ".chart svg")
         assert_in_delta image, 0.3, 0.01
         assert_in_delta chart, 0.8, 0.01
+      end
+
+      # Each slide has one step, so the page of the current step and the page of
+      # the next step are pages of the overview.
+      test "each page of the overview of the speaker view has the same size",
+           %{audience: audience, speaker: speaker} do
+        go(audience, speaker, 2)
+
+        for {present, {own_width, own_height} = own} <- [{{1280, 720}, {1280, 720}} | @windows] do
+          sized(audience, speaker, present, own)
+          speaker_pages = pages(speaker)
+          assert length(speaker_pages) == 2
+
+          press(speaker, "o")
+          wait_for(speaker, "document.body.dataset.overview === 'true'")
+          boxes = pages(speaker)
+          assert length(boxes) == 4
+
+          sizes = for [_left, _top, width, height] <- boxes, do: {round(width), round(height)}
+          assert [_size] = Enum.uniq(sizes)
+
+          for [left, top, width, height] <- boxes do
+            assert left >= 0 and top >= 0
+            assert left + width <= own_width and top + height <= own_height
+          end
+
+          # The overview selects slide 2. Chromium cuts the width of an outline to
+          # whole pixels, so 3.99 pixels become 3 pixels.
+          for [slide, outline] <- outlines(speaker) do
+            assert_in_delta outline, if(slide == 2, do: 4, else: 1), 1.1
+          end
+
+          press(speaker, "o")
+          wait_for(speaker, "document.body.dataset.overview !== 'true'")
+          assert pages(speaker) == speaker_pages
+        end
       end
 
       # Paper has its own size, so the size of the present window does not change

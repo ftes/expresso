@@ -3395,12 +3395,17 @@ body[data-view="handout"][data-print-notes="false"] .notes {
    * that size in CSS pixels, so a part of a page holds the same content as
    * the same part of the present view. The script writes the scale that
    * fits each page in its place. The rule sets `--vw`, `--vh` and `--svh` on
-   * the two pages, and not on the `html` element, because each other page of
-   * the overview and each copy in the menu has the size of this window. With
+   * the two pages, and not on the `html` element, because each page of the
+   * overview and each copy in the menu has the size of this window. With
    * `scale :fit`, these pages and copies have the size of the present window
    * too, and their rules set the three values.
+   *
+   * The overview can also show the two pages, in a grid of pages with the same
+   * size. Thus these rules do not apply while the overview shows.
    */
-  :root[data-mirrored] body[data-view="speaker"] .handout-page[data-speaker] {
+  :root[data-mirrored]
+    body[data-view="speaker"]:not([data-overview="true"])
+    .handout-page[data-speaker] {
     --vw: calc(var(--mirror-width) / 100);
     --vh: calc(var(--mirror-height) / 100);
     --svh: calc(var(--mirror-height) / 100);
@@ -3411,12 +3416,12 @@ body[data-view="handout"][data-print-notes="false"] .notes {
     justify-self: start;
   }
   :root[data-mirrored]
-    body[data-view="speaker"]
+    body[data-view="speaker"]:not([data-overview="true"])
     .handout-page[data-speaker="current"] {
     zoom: var(--mirror-zoom-current, 0.6);
   }
   :root[data-mirrored]
-    body[data-view="speaker"]
+    body[data-view="speaker"]:not([data-overview="true"])
     .handout-page[data-speaker="next"] {
     zoom: var(--mirror-zoom-next, 0.37);
   }
@@ -3542,8 +3547,7 @@ body[data-view="handout"][data-print-notes="false"] .notes {
    * The overview of the speaker view, in a deck with `scale :fit`. The text
    * has the size for the present window, which can be much larger than this
    * window. Each page thus has the size of the present window, and
-   * `--mirror-fit` scales it to the size of this window. The rule also
-   * replaces the size and the zoom of the current page and of the next page.
+   * `--mirror-fit` scales it to the size of this window.
    */
   :root[data-scale="fit"][data-mirrored]
     body[data-overview="true"]
@@ -3553,7 +3557,6 @@ body[data-view="handout"][data-print-notes="false"] .notes {
     --svh: calc(var(--mirror-height) / 100);
     width: var(--mirror-width);
     height: var(--mirror-height);
-    zoom: calc(var(--overview-zoom, 1) * var(--mirror-fit, 1));
   }
   /*
    * A hidden slide is not a part of the talk. The overview shows its page with

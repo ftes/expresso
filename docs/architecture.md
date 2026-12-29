@@ -2849,8 +2849,8 @@ The tables do not give these rules:
   `zoom`, and takes the root font size from the same size. A length of a slide uses
   `--vw`, `--vh` and `--svh` in place of `vw`, `vh` and `svh`, and so does a length that the
   deck gives in percent or in a viewport unit. The page of the current step and the page of
-  the next step set the three properties from the size of the present window. The other
-  pages of the overview and the copies in the menu have the size of the speaker window, and
+  the next step set the three properties from the size of the present window. The pages of
+  the overview and the copies in the menu have the size of the speaker window, and
   paper has its own size, so `--vw` stays `1vw` there. A part of the slide then holds the
   same content in the two windows, and the places of the laser pointer, of the drawing and
   of the zoom agree. Before the first message, the speaker view keeps its own layout. In a
@@ -3289,8 +3289,11 @@ with `zoom`. A mark writes `data-selected` on the thumbnail of the selected slid
 padding and the gaps of the grid are 1vw wide and 1vh high, so the grid of each deck fits
 in the window.
 
-In the speaker view, the overview replaces the grid of the speaker view while it shows. A
-deck can set `--overview-color` for the outline of the selected slide, which has the color `--accent`.
+In the speaker view, the overview replaces the grid of the speaker view while it shows. The
+page of the current step and the page of the next step can be pages of the overview. The
+rules that give these two pages the size of the present window do not apply while the overview
+shows, so each page of the grid has the same size. A deck can set `--overview-color` for the
+outline of the selected slide, which has the color `--accent`.
 
 ### Menu
 
