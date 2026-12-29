@@ -1513,7 +1513,9 @@ code:
 - **The tool is outside Expresso.** `Expresso.Element.Diagram.Tool` finds the program on
   the `PATH`, or at the path of a variable such as `EXPRESSO_DOT`. `System.cmd/3` cannot
   keep the standard error apart, so the tool writes the SVG to a file in a private
-  directory. The output of a tool that fails goes into the message of the error.
+  directory. The output of a tool that fails goes into the message of the error. For a
+  source with more than one board, D2 writes a directory with a file for each board. That
+  directory tells `Tool` the cause, so no code parses the source.
 - **The names come from the source.** `Expresso.Element.Diagram.Graphviz.name/1` replaces
   each `id` that Graphviz numbers, such as `node1`, with the text of the `<title>` of its
   element. D2 gives no `id`, and it puts the key of each element in Base64 into its class.

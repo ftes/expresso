@@ -114,7 +114,10 @@ defmodule Expresso.Check.Document do
 
     * an image with an empty `alt`. A screen reader skips such an image. The
       image of the `background` option of a slide is decoration, so it gives
-      no note.
+      no note. The poster of a video and the fallback image of an embed take
+      their `alt` from the `title` option, so they give no note either.
+    * a video, a sound or an embed with an empty `title` option. A screen
+      reader finds no name for it.
     * a diagram with no `alt` option and no list for a screen reader. A screen
       reader reads the text of its SVG. A graph with a list gives no note,
       because a screen reader reads the list and not the SVG.
@@ -140,9 +143,12 @@ defmodule Expresso.Check.Document do
 
     [
       count(
-        Floki.find(section, ~s{img[alt=""]:not(.slide-background-image)}),
+        Floki.find(section, ~s{img[alt=""]:not(.slide-background-image):not(.embed-fallback)}),
         "an image with no alt text, so a screen reader skips it"
       ),
+      untitled(section, ~s{video[aria-label=""]}, "a video"),
+      untitled(section, ~s{audio[aria-label=""]}, "a sound"),
+      untitled(section, ~s{iframe[title=""]}, "an embed"),
       count(
         unnamed_diagrams(section),
         "a diagram with no alt text, so a screen reader reads the text of its SVG"
@@ -155,6 +161,13 @@ defmodule Expresso.Check.Document do
     ]
     |> Enum.reject(&is_nil/1)
     |> Enum.map(&"Slide #{number}: #{&1}.")
+  end
+
+  # The videos, the sounds or the embeds with an empty `title` option.
+  defp untitled(section, selector, name) do
+    section
+    |> Floki.find(selector)
+    |> count("#{name} with an empty title option, so a screen reader finds no name for it")
   end
 
   # The diagrams with no `alt` option and no list of a graph. The SVG of a graph

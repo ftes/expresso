@@ -630,7 +630,7 @@ defmodule Expresso.E2E.BackgroundCheckTest do
     assert background_problems(output) == [
              {"Slide 2 “low”, step 1", "the tree “Black on black”"},
              {"Slide 6 “beside”, step 1", "the text area “Dark”"},
-             {"Slide 7 “frames”, step 1", "the tree “AnaBenBeforeAfter”"}
+             {"Slide 7 “frames”, step 1", "the tree “Ana Ben Before After”"}
            ]
   end
 

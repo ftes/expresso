@@ -152,16 +152,16 @@ defmodule Expresso.CheckTest do
     end
   end
 
-  describe "Document.slides/1 and a diagram" do
-    # The notes of one slide with a visible heading and these diagrams.
-    defp diagram_notes(diagrams) do
-      [Builder.slide("one", heading: "One", elements: diagrams)]
-      |> Builder.deck(name: "Diagrams")
-      |> Expresso.Deck.render()
-      |> Document.slides()
-      |> Map.fetch!(:notes)
-    end
+  # The notes of one slide with a visible heading and these elements.
+  defp slide_notes(elements) do
+    [Builder.slide("one", heading: "One", elements: elements)]
+    |> Builder.deck(name: "Notes")
+    |> Expresso.Deck.render()
+    |> Document.slides()
+    |> Map.fetch!(:notes)
+  end
 
+  describe "Document.slides/1 and a diagram" do
     # A graph with its SVG, as `Diagram.draw/1` returns it, so these tests run
     # without the tools.
     defp drawn(src, svg, opts \\ []),
@@ -176,9 +176,9 @@ defmodule Expresso.CheckTest do
       {mermaid, _names} =
         "test/fixtures/mermaid/flowchart.json" |> File.read!() |> JSON.decode!() |> Pele.name()
 
-      assert diagram_notes([drawn("flow.dot", graphviz())]) == []
-      assert diagram_notes([drawn("flow.d2", d2)]) == []
-      assert diagram_notes([drawn("flowchart.mmd", mermaid)]) == []
+      assert slide_notes([drawn("flow.dot", graphviz())]) == []
+      assert slide_notes([drawn("flow.d2", d2)]) == []
+      assert slide_notes([drawn("flowchart.mmd", mermaid)]) == []
     end
 
     test "a diagram with no list and no alt text gives a note" do
@@ -189,10 +189,10 @@ defmodule Expresso.CheckTest do
       bare = "<svg><text>Only a title</text></svg>"
       file = "test/fixtures/flow.svg"
 
-      assert diagram_notes([Builder.diagram(file)]) == [note]
-      assert diagram_notes([drawn("bare.mmd", bare)]) == [note]
-      assert diagram_notes([drawn("flow.dot", graphviz()), Builder.diagram(file)]) == [note]
-      assert [two] = diagram_notes([Builder.diagram(file), drawn("bare.mmd", bare)])
+      assert slide_notes([Builder.diagram(file)]) == [note]
+      assert slide_notes([drawn("bare.mmd", bare)]) == [note]
+      assert slide_notes([drawn("flow.dot", graphviz()), Builder.diagram(file)]) == [note]
+      assert [two] = slide_notes([Builder.diagram(file), drawn("bare.mmd", bare)])
       assert two =~ "2 × a diagram with no alt text"
     end
 
@@ -200,19 +200,53 @@ defmodule Expresso.CheckTest do
       note = "Slide 1: 1 × a diagram with an empty alt text, so a screen reader skips it."
       file = "test/fixtures/flow.svg"
 
-      assert diagram_notes([Builder.diagram(file, alt: "")]) == [note]
-      assert diagram_notes([Builder.diagram(file, alt: "  ")]) == [note]
-      assert diagram_notes([drawn("flow.dot", graphviz(), alt: "")]) == [note]
+      assert slide_notes([Builder.diagram(file, alt: "")]) == [note]
+      assert slide_notes([Builder.diagram(file, alt: "  ")]) == [note]
+      assert slide_notes([drawn("flow.dot", graphviz(), alt: "")]) == [note]
 
-      assert diagram_notes([Builder.diagram(file), Builder.diagram(file, alt: "")]) == [
+      assert slide_notes([Builder.diagram(file), Builder.diagram(file, alt: "")]) == [
                "Slide 1: 1 × a diagram with no alt text, so a screen reader reads the text of its SVG.",
                note
              ]
     end
 
     test "a diagram with alt text gives no note" do
-      assert diagram_notes([Builder.diagram("test/fixtures/flow.svg", alt: "The flow")]) == []
-      assert diagram_notes([drawn("flow.dot", graphviz(), alt: "The flow")]) == []
+      assert slide_notes([Builder.diagram("test/fixtures/flow.svg", alt: "The flow")]) == []
+      assert slide_notes([drawn("flow.dot", graphviz(), alt: "The flow")]) == []
+    end
+  end
+
+  describe "Document.slides/1 and the title of a video, a sound or an embed" do
+    defp media(title) do
+      [
+        Builder.video("test/fixtures/clip.webm", title: title, poster: "test/fixtures/dot.png"),
+        Builder.audio("test/fixtures/chime.wav", title: title),
+        Builder.embed("test/fixtures/page.html", title: title, fallback: "test/fixtures/dot.png")
+      ]
+    end
+
+    test "an empty title gives a note that names the element, and not an image" do
+      notes =
+        for name <- ["a video", "a sound", "an embed"] do
+          "Slide 1: 1 × #{name} with an empty title option, so a screen reader finds no name for it."
+        end
+
+      assert "" |> media() |> slide_notes() == notes
+      assert "" |> media() |> Enum.map(&slide_notes([&1])) == Enum.map(notes, &[&1])
+    end
+
+    test "a title gives no note" do
+      assert "The demo" |> media() |> slide_notes() == []
+    end
+
+    test "an image with no alt text beside a video keeps its note" do
+      [video | _rest] = media("")
+      image = Builder.image("test/fixtures/dot.png")
+
+      assert [
+               "Slide 1: 1 × an image with no alt text, so a screen reader skips it.",
+               "Slide 1: 1 × a video with an empty title option" <> _rest
+             ] = slide_notes([video, image])
     end
   end
 

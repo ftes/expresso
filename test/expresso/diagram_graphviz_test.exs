@@ -169,6 +169,24 @@ defmodule Expresso.Element.DiagramGraphvizTest do
       end
     end
 
+    test "run!/3 tells of the boards of a source when the program writes a directory of files" do
+      tool = %{@missing | program: "sh"}
+
+      # D2 writes one file for each board, in a directory with the name of the
+      # result.
+      script = ~s(mkdir "$1/graph"; echo '<svg/>' > "$1/graph/index.svg")
+
+      error =
+        assert_raise ArgumentError, fn ->
+          Tool.run!(tool, "g.d2", &{["-c", script, "sh", &1], []})
+        end
+
+      assert error.message ==
+               ~s(No Tool did not draw the diagram "g.d2", because its source has more than ) <>
+                 "one board. A diagram takes a source with one board, so the source takes no " <>
+                 "`layers`, `scenarios` or `steps`. Put each board into a file of its own."
+    end
+
     test "run!/3 gives the output of a program that succeeds and writes no result" do
       tool = %{@missing | program: "sh"}
 

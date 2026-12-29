@@ -634,7 +634,9 @@ The render gives an error for these:
 - a source that the tool cannot draw, such as a source with a syntax error. The message
   gives the message of the tool;
 - a source that holds no graph, such as an empty file or a file with only a comment. The
-  message names the source. A graph with no node, such as `digraph {}`, is not an error.
+  message names the source. A graph with no node, such as `digraph {}`, is not an error;
+- a source of D2 with more than one board. A board is one drawing, and `layers`,
+  `scenarios` and `steps` add boards to a source. Put each board into a file of its own.
 
 The DSL and `Expresso.Builder` give an error for the options `layout`, `edges`, `colors` and
 `font` of an `.svg` file. They also give an error for a layout of a different tool. The render

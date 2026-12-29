@@ -138,8 +138,13 @@ the window. It holds:
 The name of an element is its kind and the first 40 characters of its text. An image gives
 its `alt` text, a chart gives its title, and a diagram gives the `title` of its SVG. The name
 does not hold a text that only a screen reader reads, except when the element has no other
-text. It also does not hold the small copies of a tree with frames, which show on paper. For
-small text and for the slide number, a tree gives the `aria-label` of its first list: its
+text. It also does not hold these texts:
+
+- the style sheet and the metadata of an SVG,
+- the title and the description of a part of an SVG,
+- the small copies of a tree with frames, which show on paper.
+
+For small text and for the slide number, a tree gives the `aria-label` of its first list: its
 title, and for a tree with frames, also the label of its first frame.
 
 The console of the browser gets one warning for each problem, with the text of its link.

@@ -322,24 +322,37 @@ export function unseen(element: Element): boolean {
   return false;
 }
 
+// The tags whose text is not a text of their element: a style sheet, a script,
+// and the title, the description and the metadata of an SVG. The small copies
+// of a tree with frames, for paper, repeat the text of the tree.
+const UNNAMED = "style, script, title, desc, metadata, .tree-frames";
+
+// The tags whose text a person sees apart from the text before it. A `tspan`
+// with an `x` starts a line of a label.
+const APART = "text, tspan[x], foreignObject, p, li, td, th";
+
 // The text of an element for its name. A text for a screen reader is not in the
-// result, because it often repeats the text that the eye sees. The small copies
-// of a tree with frames, for paper, also repeat its text. An element with no
-// other text gives the text for a screen reader, so it keeps a useful name.
+// result, because it often repeats the text that the eye sees. An element with
+// no other text gives the text for a screen reader, so it keeps a useful name.
 export function words(element: Element): string {
   const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
   let found = "";
+  let all = "";
+  let last: Element | null = null;
   for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
     const parent = node.parentElement;
-    if (
-      parent !== null &&
-      parent.closest(".tree-frames") === null &&
-      !unseen(parent)
-    ) {
-      found += node.textContent ?? "";
+    if (parent === null || parent.closest(UNNAMED) !== null) {
+      continue;
+    }
+    const apart = parent.closest(APART);
+    const text = `${apart === last ? "" : " "}${node.textContent ?? ""}`;
+    last = apart;
+    all += text;
+    if (!unseen(parent)) {
+      found += text;
     }
   }
-  return found.trim() === "" ? (element.textContent ?? "") : found;
+  return found.trim() === "" ? all : found;
 }
 
 function shown(element: Element): boolean {

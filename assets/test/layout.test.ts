@@ -251,16 +251,26 @@ type Style = Partial<
 // elements inside it. `nodes` holds each text node, in the order of the
 // document.
 type Part = {
+  tag: string;
   style: Style;
   parentElement: Part | null;
   nodes: { textContent: string; parentElement: Part }[];
   textContent: string;
-  closest: () => null;
+  closest: (selector: string) => Part | null;
 };
 
 function part(style: Style, ...children: (string | Part)[]): Part {
+  return tagged("div", style, ...children);
+}
+
+function tagged(
+  tag: string,
+  style: Style,
+  ...children: (string | Part)[]
+): Part {
   const nodes: Part["nodes"] = [];
   const element: Part = {
+    tag,
     style: {
       clipPath: "none",
       overflowX: "visible",
@@ -271,7 +281,10 @@ function part(style: Style, ...children: (string | Part)[]): Part {
     parentElement: null,
     nodes,
     textContent: "",
-    closest: () => null,
+    closest: (selector) =>
+      selector.split(", ").includes(tag)
+        ? element
+        : (element.parentElement?.closest(selector) ?? null),
   };
   for (const child of children) {
     if (typeof child === "string") {
@@ -350,6 +363,31 @@ test("words returns the text for a screen reader when there is no other text", (
   const list = part(CLIPPED, part({}, "a, to b"));
   assert.equal(words(as(part({}, part({}, " \n "), list))).trim(), "a, to b");
   assert.equal(words(as(part({}))), "");
+});
+
+test("words leaves out a style sheet, a title and a description, also with no other text", () => {
+  stubStyles();
+  const aside = (): Part[] => [
+    tagged("style", {}, ".a { fill: red; }"),
+    tagged("title", {}, "node1"),
+    tagged("desc", {}, "A drawing"),
+    tagged("metadata", {}, "image/svg+xml"),
+  ];
+  const text = tagged("text", {}, "alpha");
+  assert.equal(words(as(part({}, ...aside(), text))).trim(), "alpha");
+  const list = part(CLIPPED, tagged("li", {}, "alpha, to beta"));
+  assert.equal(words(as(part({}, ...aside(), list))).trim(), "alpha, to beta");
+  assert.equal(words(as(part({}, ...aside()))), "");
+});
+
+test("words puts a space between two texts of an SVG, and not inside one text", () => {
+  stubStyles();
+  const water = tagged("text", {}, "H", tagged("tspan", {}, "2"), "O");
+  const line = (text: string): Part => tagged("tspan[x]", {}, text);
+  const label = tagged("text", {}, line("Web"), line("server"));
+  assert.equal(words(as(part({}, water, label))), " H2O Web server");
+  const code = [part({}, "const"), part({}, " a")];
+  assert.equal(words(as(part({}, ...code))), "const a");
 });
 
 const outside: Problem = {

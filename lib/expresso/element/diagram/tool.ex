@@ -17,7 +17,9 @@ defmodule Expresso.Element.Diagram.Tool do
 
   Graphviz and D2 succeed for a source that holds no graph, such as an empty
   file, and they write no SVG. The render stops for such a source too, with a
-  message that names the source.
+  message that names the source. D2 also succeeds for a source with more than
+  one board, from `layers`, `scenarios` or `steps`. It then writes a directory
+  with one SVG for each board, and the message of the render tells the cause.
   """
 
   @typedoc "A tool: its name for the user, its program and its variable of the environment"
@@ -92,7 +94,7 @@ defmodule Expresso.Element.Diagram.Tool do
   default, and the function returns the text of that file. `files` go into the
   directory before the run, such as the files of a font. The function raises an
   `ArgumentError` for a tool that is not present, for a tool that fails, and
-  for a tool that succeeds and writes no file or an empty file.
+  for a tool that succeeds and writes no file, an empty file or a directory.
   """
   @spec run!(
           t(),
@@ -120,9 +122,7 @@ defmodule Expresso.Element.Diagram.Tool do
 
       case System.cmd(program, args, stderr_to_stdout: true, env: env) do
         {message, 0} ->
-          result = Path.join(private_dir.path, output)
-          text = if File.exists?(result), do: File.read!(result), else: ""
-          if text == "", do: raise(ArgumentError, no_result(tool, src, message)), else: text
+          result!(tool, src, Path.join(private_dir.path, output), message)
 
         {message, status} ->
           raise ArgumentError,
@@ -131,6 +131,19 @@ defmodule Expresso.Element.Diagram.Tool do
       end
     after
       Expresso.PrivateDir.close(private_dir)
+    end
+  end
+
+  # The text of the file that the tool wrote. The path is in the private
+  # directory of this run.
+  # sobelow_skip ["Traversal"]
+  defp result!(tool, src, path, message) do
+    text = if File.exists?(path), do: File.read!(path), else: ""
+
+    cond do
+      text != "" -> text
+      boards?(path) -> raise ArgumentError, boards(tool, src)
+      true -> raise ArgumentError, no_result(tool, src, message)
     end
   end
 
@@ -145,8 +158,18 @@ defmodule Expresso.Element.Diagram.Tool do
       "no result.#{cause(src)}#{output}"
   end
 
-  # The cause is only probable. D2 also writes no `graph.svg` for a source with
-  # layers, because it writes one file for each layer.
+  # D2 writes `graph.svg` for a source with one board. For a source with more
+  # boards, it writes a file for each board into the directory `graph`, such as
+  # `graph/index.svg` and `graph/x.svg`.
+  defp boards?(path), do: path |> Path.rootname() |> File.dir?()
+
+  defp boards(tool, src) do
+    "#{tool.name} did not draw #{subject(src)}, because its source has more than one board. " <>
+      "A diagram takes a source with one board, so the source takes no `layers`, `scenarios` " <>
+      "or `steps`. Put each board into a file of its own."
+  end
+
+  # The cause is only probable.
   defp cause({:subject, _text}), do: ""
   defp cause(_src), do: " The probable cause is that the source is empty or holds no graph."
 

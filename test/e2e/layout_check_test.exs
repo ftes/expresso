@@ -309,6 +309,68 @@ defmodule Expresso.E2E.LayoutCheckTest do
              ~r/^Slide 1, step 1: the text in the diagram “Formula” is \d+(\.\d)? px, less than 1\/60 of the window height \(12 px\)$/
   end
 
+  # The name that the check gives to a diagram with each of these SVGs. Each
+  # diagram is on a slide of its own, and its width makes it go past the right
+  # edge.
+  defp diagram_names(page, tmp_dir, svgs) do
+    slides =
+      for {name, svg, names} <- svgs do
+        diagram = struct!(Expresso.Builder.diagram("graph.d2", class: "big"), svg: svg)
+        Expresso.Builder.slide(name, elements: [%{diagram | names: names}])
+      end
+
+    css = ".big, .big > svg { width: 3000px !important; max-width: none !important; }"
+    deck = Expresso.Builder.deck(slides, name: "names", css: css)
+    result = page |> open(render(deck, tmp_dir) <> "?check") |> report()
+
+    for [_link, text] <- result["problems"] do
+      [_text, name] =
+        Regex.run(~r/^Slide \d+, step 1: the (.*) goes \d+ px past the right edge$/, text)
+
+      name
+    end
+  end
+
+  test "?check names a diagram with the text that a person sees", %{page: page, tmp_dir: tmp_dir} do
+    {d2, names} =
+      "test/fixtures/d2/flow.svg" |> File.read!() |> Expresso.Element.Diagram.D2.name()
+
+    {graphviz, nodes} =
+      "test/fixtures/graphviz/flow.svg"
+      |> File.read!()
+      |> Expresso.Element.Diagram.Graphviz.name()
+
+    # A label of two lines, a text with a small digit in it, and three texts
+    # that no person sees: a description, metadata and the title of a part.
+    lines = """
+    <svg viewBox="0 0 100 50"><desc>A drawing</desc><metadata>image/svg+xml</metadata>
+    <g><title>node1</title><text><tspan x="1" y="9">Web</tspan><tspan x="1" y="19">server</tspan></text></g>
+    <text y="40">H<tspan font-size="6">2</tspan>O</text></svg>
+    """
+
+    titled = ~s|<svg viewBox="0 0 100 50"><title>The flow</title><text y="9">Web</text></svg>|
+
+    # No text shows, so the name comes from the list for a screen reader.
+    paths = """
+    <svg viewBox="0 0 100 50"><style>.a { fill: red; }</style>
+    <g id="alpha" data-graph-kind="node"><title>node1</title><path d="M0 0H9V9Z"/></g></svg>
+    """
+
+    assert diagram_names(page, tmp_dir, [
+             {"d2", d2, names},
+             {"graphviz", graphviz, nodes},
+             {"lines", lines, []},
+             {"titled", titled, []},
+             {"paths", paths, ["alpha"]}
+           ]) == [
+             "diagram “App db cache web api replica”",
+             "diagram “App web api db replica”",
+             "diagram “Web server H2O”",
+             "diagram “The flow”",
+             "diagram “alpha”"
+           ]
+  end
+
   # A diagram from D2 holds its drawing in an `svg` inside the root `svg`. The
   # width option applies to the root only, so the inner `svg` keeps the
   # coordinates of the root.
