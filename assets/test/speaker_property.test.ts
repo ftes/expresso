@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { clock, left, pace, talkLength } from "../src/speaker.ts";
 import type { Pace } from "../src/speaker.ts";
 import { RUNS } from "./property.ts";
@@ -22,8 +22,8 @@ const value: fc.Arbitrary<string> = fc.oneof(
   fc.constantFrom("", " 5 ", "0x10", "Infinity", "-Infinity", "NaN", "1e400"),
 );
 
-test("clock gives m:ss below one hour, h:mm:ss from one hour, and 0:00 for a time less than zero", () => {
-  fc.assert(
+test("clock gives m:ss below one hour, h:mm:ss from one hour, and 0:00 for a time less than zero", async () => {
+  await fc.assert(
     fc.property(
       fc.double({ min: -1e7, max: 1e8, noNaN: true }),
       (milliseconds) => {
@@ -37,8 +37,8 @@ test("clock gives m:ss below one hour, h:mm:ss from one hour, and 0:00 for a tim
   );
 });
 
-test("the timer and the time left together give the length of the talk", () => {
-  fc.assert(
+test("the timer and the time left together give the length of the talk", async () => {
+  await fc.assert(
     fc.property(
       fc
         .integer({ min: 1, max: 4 * 3600 })
@@ -60,8 +60,8 @@ test("the timer and the time left together give the length of the talk", () => {
   );
 });
 
-test("after the end of the talk, left gives the time after the end", () => {
-  fc.assert(
+test("after the end of the talk, left gives the time after the end", async () => {
+  await fc.assert(
     fc.property(
       fc.integer({ min: 1, max: 4 * 3600 * 1000 }),
       fc.integer({ min: 1, max: 3600 * 1000 }),
@@ -73,8 +73,8 @@ test("after the end of the talk, left gives the time after the end", () => {
   );
 });
 
-test("talkLength gives the address parameter as a positive, finite length, or else the length of the list", () => {
-  fc.assert(
+test("talkLength gives the address parameter as a positive, finite length, or else the length of the list", async () => {
+  await fc.assert(
     fc.property(
       fc.option(fc.integer({ min: 1, max: 10 ** 9 }), { nil: null }),
       fc.option(value, { nil: null }),
@@ -93,11 +93,11 @@ test("talkLength gives the address parameter as a positive, finite length, or el
   );
 });
 
-test("a later time or fewer steps done never give a better pace", () => {
+test("a later time or fewer steps done never give a better pace", async () => {
   const rank: Record<Pace, number> = { on: 0, behind: 1, over: 2 };
   const time = fc.integer({ min: 0, max: 7200 * 1000 });
   const part = fc.double({ min: 0, max: 1, noNaN: true });
-  fc.assert(
+  await fc.assert(
     fc.property(
       time,
       time,

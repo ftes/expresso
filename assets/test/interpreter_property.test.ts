@@ -4,7 +4,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { fromHash, toHash } from "../src/interpreter.ts";
 import type { Deck } from "../src/deck.ts";
 import type { Program } from "../src/program.ts";
@@ -165,8 +165,8 @@ function reach([name, view, events]: Walk) {
 
 // A later `m` copies the index into the cursor, so the test examines each
 // state and not only the last state.
-test("each reachable state stays inside the deck", () => {
-  fc.assert(
+test("each reachable state stays inside the deck", async () => {
+  await fc.assert(
     fc.property(walk, (input) => {
       const { deck, states } = reach(input);
       const last = deck.steps.length - 1;
@@ -187,8 +187,8 @@ test("each reachable state stays inside the deck", () => {
   );
 });
 
-test("the fragment of a reachable state goes to the step of that state", () => {
-  fc.assert(
+test("the fragment of a reachable state goes to the step of that state", async () => {
+  await fc.assert(
     fc.property(walk, (input) => {
       const { deck, program, state } = reach(input);
       const read = fromHash(program, program.state, toHash(state, deck), deck);
@@ -198,14 +198,14 @@ test("the fragment of a reachable state goes to the step of that state", () => {
   );
 });
 
-test("a fragment that is not #slide or #slide.step makes no change", () => {
+test("a fragment that is not #slide or #slide.step makes no change", async () => {
   const text = fc
     .array(fc.constantFrom("#", ".", "0", "1", "2", "9", "x", " ", "-"), {
       maxLength: 7,
     })
     .map((parts) => parts.join(""))
     .filter((hash) => !FRAGMENT.test(hash));
-  fc.assert(
+  await fc.assert(
     fc.property(walk, text, (input, hash) => {
       const { deck, program, state } = reach(input);
       assert.equal(fromHash(program, state, hash, deck), state);
