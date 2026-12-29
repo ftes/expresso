@@ -1,5 +1,5 @@
 defmodule Expresso.E2E.HighlightRowTest do
-  use Expresso.E2E, async: false
+  use Expresso.E2E, async: true
 
   # Issue #834. The bar of the state `highlight` was a pseudo-element of the
   # `tr`, and the browser put it into an anonymous cell. That cell took the

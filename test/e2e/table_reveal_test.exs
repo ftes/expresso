@@ -1,5 +1,5 @@
 defmodule Expresso.E2E.TableRevealTest do
-  use Expresso.E2E, async: false
+  use Expresso.E2E, async: true
 
   # Issue #770. A table with a header and `reveal true`, so the header shows
   # at step 0 and each of the two rows shows at its own step.

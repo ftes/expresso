@@ -1,5 +1,5 @@
 defmodule Expresso.E2E.StepZeroTest do
-  use Expresso.E2E, async: false
+  use Expresso.E2E, async: true
 
   # Slide 1 has one step. Slide 2 has a list with `reveal true`, so it has the
   # steps from 0 to 3. Slide 3 has one step. The handout option gives each

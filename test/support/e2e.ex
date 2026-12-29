@@ -8,20 +8,12 @@ defmodule Expresso.E2E do
   excludes that tag, so `mix test` does not start a browser. `mix test --only
   e2e` runs these tests. `docs/development/browser-tests.md` gives the setup.
 
-  The template uses `Playwright.Case`, the case template of the test runner
-  of Playwright. Each module gets a browser from the pool of the runner, and
-  each test gets a new browser context and a new page, so no state goes from
-  one test to the next. The options of the runner are in `config/config.exs`.
-  Each context emulates reduced motion, and the theme then sets each duration
-  to zero. Therefore a test can read a style immediately after a key press.
-
-  A module, a describe block or a test with other options of the context
-  gives them as Playwright Test does: in the options of `use Expresso.E2E`,
-  in `@describetag Test.use(...)` or in `@tag Test.use(...)`. A test with
-  motion asks for `reduced_motion: :no_preference`, and it reads a change
-  with `slow_motion/2`, `pause_animations/3` and `finish_animations/2`. A
-  test that needs a second window with other options makes it with
-  `new_page/2`.
+  Each test gets a new browser context and a new page, so no state goes from
+  one test to the next. The context emulates reduced motion, and the theme then
+  sets each duration to zero. Therefore a test can read a style immediately
+  after a key press. A test with motion has the tag
+  `@tag Test.use(reduced_motion: :no_preference)`, and it reads a change with
+  `slow_motion/2`, `pause_animations/3` and `finish_animations/2`.
 
   The environment variable `EXPRESSO_CHROMIUM` gives the path of a Chromium
   executable. Without it, Playwright uses its own browser, which

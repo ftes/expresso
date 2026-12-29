@@ -116,36 +116,42 @@ defmodule Expresso.E2E.TwoWindowsTest do
     wait_for(speaker, "location.hash === '#3.1'")
   end
 
+  # Send `:window` to the test for each new window of the context.
+  defp count_windows(context) do
+    test = self()
+    Playwright.BrowserContext.on(context, :page, fn _page -> send(test, :window) end)
+  end
+
   # A reload that opens an empty window closes it at once, so the test looks for
   # the event of the new window, and not for the window.
   test "a reload of the present view opens no window without an open speaker view", %{
     page: page,
-    context: %{guid: guid} = context,
+    context: context,
     url: url
   } do
     audience = open(page, url)
-    :ok = PlaywrightEx.subscribe(guid)
+    count_windows(context)
 
     audience |> reload() |> reload()
-    refute_receive {:playwright_msg, %{guid: ^guid, method: :page}}, 500
+    refute_receive :window, 500
 
     speaker = speaker(context, audience)
-    assert_receive {:playwright_msg, %{guid: ^guid, method: :page}}
+    assert_receive :window
     # `window.open` with the name of an open window returns that window.
     js(audience, "void (window.__speaker = window.open('', 'expresso-speaker'))")
-    {:ok, _result} = Page.close(speaker.guid, timeout: 10_000)
+    Page.close!(speaker)
     wait_for(audience, "window.__speaker.closed")
 
     reload(audience)
-    refute_receive {:playwright_msg, %{guid: ^guid, method: :page}}, 500
+    refute_receive :window, 500
   end
 
   test "each reload of the present view finds the open speaker view, and does not load it again",
-       %{page: page, context: %{guid: guid} = context, url: url} do
+       %{page: page, context: context, url: url} do
     audience = open(page, url)
     speaker = speaker(context, audience)
     js(speaker, "window.__loaded = true")
-    :ok = PlaywrightEx.subscribe(guid)
+    count_windows(context)
 
     audience |> reload() |> reload()
 
@@ -154,7 +160,7 @@ defmodule Expresso.E2E.TwoWindowsTest do
     audience |> press("j")
     wait_for(speaker, "location.hash === '#1.2'")
     assert js(speaker, "window.__loaded") == true
-    refute_receive {:playwright_msg, %{guid: ^guid, method: :page}}, 500
+    refute_receive :window, 500
   end
 
   test "a reload of the speaker view keeps the variant of the present view", %{

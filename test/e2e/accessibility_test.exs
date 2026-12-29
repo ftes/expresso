@@ -353,21 +353,13 @@ defmodule Expresso.E2E.AccessibilityTest do
   # Playwright does not hold a link with `xlink:href`, so the test reads the
   # tree of Chromium.
   defp read_names(context, page) do
-    params = %{page: %{guid: page.guid}}
-    %{result: %{session: session}} = send!(context.guid, "newCDPSession", params)
+    session = Playwright.BrowserContext.new_cdp_session!(context, page)
+    %{"nodes" => nodes} = Playwright.CDPSession.send!(session, "Accessibility.getFullAXTree")
 
-    %{result: %{result: %{nodes: nodes}}} =
-      send!(session.guid, "send", %{method: "Accessibility.getFullAXTree"})
-
-    for %{ignored: false, role: %{value: role}, name: %{value: name}} <- nodes,
+    for %{"ignored" => false, "role" => %{"value" => role}, "name" => %{"value" => name}} <- nodes,
         role in ["StaticText", "link", "group", "graphics-document", "SvgRoot"],
         reduce: %{},
         do: (names -> Map.update(names, role, [name], &(&1 ++ [name])))
-  end
-
-  defp send!(guid, method, params) do
-    %{result: _result} =
-      PlaywrightEx.send(%{guid: guid, method: method, params: params}, timeout: 10_000)
   end
 
   # The element that has the focus: its tag, the address of a link, and if an

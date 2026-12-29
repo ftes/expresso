@@ -107,7 +107,7 @@ defmodule Expresso.Check.Session do
       else:
         {:error,
          "--check=browser needs the Hex package playwright_ex. Add " <>
-           ~s({:playwright, "~> 1.65.0-rc.4", hex: :playwright_ex, only: :dev, runtime: false}) <>
+           ~s({:playwright, "~> 1.66.0", hex: :playwright_ex, only: :dev, runtime: false}) <>
            " to the deps of your project, and run `mix deps.get`. docs/how-to/check-a-deck.md tells how."}
   end
 
@@ -184,6 +184,11 @@ defmodule Expresso.Check.Session do
     # the private document.
     :ok = Expresso.MediaFiles.write(Keyword.get(opts, :files, []), page_path)
     previous = Process.flag(:trap_exit, true)
+    # Playwright logs two debug messages for each call. The log can go to the
+    # standard output, where the report goes, so this process logs none of them.
+    # A process with a level of its own keeps that level.
+    level = Logger.get_process_level(self())
+    if level == nil, do: Logger.put_process_level(self(), :info)
 
     try do
       # The supervisor stops also when the launch fails. Otherwise the next
@@ -198,6 +203,7 @@ defmodule Expresso.Check.Session do
       end
     after
       Process.flag(:trap_exit, previous)
+      if level == nil, do: Logger.delete_process_level(self())
       Expresso.PrivateDir.close(private_dir)
     end
   end

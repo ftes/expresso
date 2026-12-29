@@ -1,7 +1,5 @@
 defmodule Expresso.E2E.MediaKeysTest do
-  use Expresso.E2E, async: false
-
-  alias PlaywrightEx.Page
+  use Expresso.E2E, async: true
 
   # The controls of the browser on a sound and on a video, with one slide
   # after each of them. A key that goes to the presenter changes the slide.
@@ -73,7 +71,7 @@ defmodule Expresso.E2E.MediaKeysTest do
   defp click_at(page, {x, y}), do: click(page, x, y)
 
   defp move(page, {x, y}) do
-    {:ok, _result} = Page.mouse_move(page.guid, timeout: 10_000, x: x, y: y, steps: 5)
+    page |> Page.mouse() |> Mouse.move!(x, y, steps: 5)
     page
   end
 
@@ -123,10 +121,10 @@ defmodule Expresso.E2E.MediaKeysTest do
     wait_for(page, "#{@sound}.paused")
 
     move(page, point(page, @sound, 155, 27))
-    {:ok, _result} = Page.mouse_down(page.guid, timeout: 10_000)
+    page |> Page.mouse() |> Mouse.down!()
     wait_for(page, "#{@sound}.currentTime < 0.8")
     move(page, point(page, @sound, 195, 27))
-    {:ok, _result} = Page.mouse_up(page.guid, timeout: 10_000)
+    page |> Page.mouse() |> Mouse.up!()
     wait_for(page, "#{@sound}.currentTime > 0.9")
 
     press_focused(page, "j")

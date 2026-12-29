@@ -1,8 +1,6 @@
 defmodule Expresso.E2E.TreeTest do
   use Expresso.E2E, async: true
 
-  alias PlaywrightEx.Page
-
   # A tree with a long detail, so the text of one box ends with an ellipsis.
   defmodule Deck do
     use Expresso
@@ -347,7 +345,7 @@ defmodule Expresso.E2E.TreeTest do
   # function `channel` returns the value of a color channel from 0 to 1 at a
   # pixel of the picture.
   defp pixels(page, script) do
-    {:ok, png} = Page.screenshot(page.guid, timeout: 10_000)
+    png = page |> Page.screenshot!() |> Base.encode64()
 
     js(page, """
     (async () => {

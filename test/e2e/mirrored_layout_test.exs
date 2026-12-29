@@ -1,7 +1,5 @@
 defmodule Expresso.E2E.MirroredLayoutTest do
-  use Expresso.E2E, async: false
-
-  alias PlaywrightEx.Page
+  use Expresso.E2E, async: true
 
   # The first slide has two columns. The text of the right column is far from
   # the center of the slide, where an error of the layout is large. The other
@@ -60,17 +58,7 @@ defmodule Expresso.E2E.MirroredLayoutTest do
   end
 
   defp resize(page, width, height) do
-    response =
-      PlaywrightEx.send(
-        %{
-          guid: page.guid,
-          method: :set_viewport_size,
-          params: %{viewportSize: %{width: width, height: height}}
-        },
-        timeout: 10_000
-      )
-
-    refute is_map_key(response, :error), "set_viewport_size failed: #{inspect(response)}"
+    Page.set_viewport_size!(page, %{width: width, height: height})
     wait_for(page, "innerWidth === #{width} && innerHeight === #{height}")
     page
   end
@@ -227,7 +215,7 @@ defmodule Expresso.E2E.MirroredLayoutTest do
     wait_for(audience, ~s|document.body.dataset.laser === "true"|)
 
     [x, y] = center(speaker, @current, "Right")
-    {:ok, _result} = Page.mouse_move(speaker.guid, timeout: 10_000, x: x, y: y)
+    speaker |> Page.mouse() |> Mouse.move!(x, y)
     wait_for(audience, ~s|getComputedStyle(document.getElementById("laser")).display !== "none"|)
 
     [dot_x, dot_y] =

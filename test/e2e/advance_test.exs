@@ -1,8 +1,6 @@
 defmodule Expresso.E2E.AdvanceTest do
   use Expresso.E2E, async: true
 
-  alias PlaywrightEx.BrowserContext
-
   # Each step has 4 seconds. Slide 1 waits for a key, slide 2 has two steps,
   # and the one step of slide 3 has 2 seconds. The step after the last step
   # is the first step.
@@ -213,11 +211,10 @@ defmodule Expresso.E2E.AdvanceTest do
     # The fixed clock of Playwright replaces the functions of `performance`, so
     # the page cannot find that its load is a reload. The script gives the
     # entry that the browser has.
-    {:ok, _result} =
-      BrowserContext.add_init_script(context.context.guid,
-        timeout: 5_000,
-        source: "performance.getEntriesByType = () => [{ type: 'reload' }]"
-      )
+    Playwright.BrowserContext.add_init_script!(
+      context.context,
+      "performance.getEntriesByType = () => [{ type: 'reload' }]"
+    )
 
     reload(audience)
 

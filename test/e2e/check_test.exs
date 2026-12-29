@@ -4,6 +4,7 @@ defmodule Expresso.E2E.CheckTest do
   use ExUnit.Case, async: false
 
   import ExUnit.CaptureIO
+  import ExUnit.CaptureLog
 
   @moduletag :e2e
   @moduletag :tmp_dir
@@ -286,6 +287,26 @@ defmodule Expresso.E2E.CheckTest do
              Expresso.Check.Session.run(html, deck, tools)
 
     assert result.layout == []
+  end
+
+  # Playwright logs two debug messages for each call. The log of a project goes
+  # to the standard output, as the report does.
+  test "--check=browser logs no debug message of Playwright" do
+    # `test_helper.exs` stops these messages for the other tests.
+    Logger.delete_application_level(:playwright)
+    on_exit(fn -> Logger.put_application_level(:playwright, :info) end)
+
+    deck = Expresso.Builder.deck([Expresso.Builder.slide("one", heading: "One")], name: "log")
+    {:ok, tools} = Expresso.Check.Session.find([File.cwd!()])
+
+    log =
+      capture_log(fn ->
+        assert {:ok, [_run]} =
+                 Expresso.Check.Session.run(Expresso.Deck.render(deck), deck, tools)
+      end)
+
+    assert log == ""
+    assert Logger.get_process_level(self()) == nil
   end
 
   test "--check=browser finds a key that does not move, and an error of the script" do

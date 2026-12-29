@@ -1,5 +1,5 @@
 defmodule Expresso.E2E.LoopMediaTest do
-  use Expresso.E2E, async: false
+  use Expresso.E2E, async: true
 
   # A deck with one slide of two steps and the option `loop`. The slide plays
   # a chime one time. The step after the last step is the first step, and the

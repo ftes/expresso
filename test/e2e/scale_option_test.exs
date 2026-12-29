@@ -1,7 +1,5 @@
 defmodule Expresso.E2E.ScaleOptionTest do
-  use Expresso.E2E, async: false
-
-  alias PlaywrightEx.Page
+  use Expresso.E2E, async: true
 
   # With `scale :fit`, the text of a slide has no limit of 48 pixels, so a
   # slide looks the same in each window with the same proportion.
@@ -168,17 +166,7 @@ defmodule Expresso.E2E.ScaleOptionTest do
     do: js(page, "parseFloat(getComputedStyle(document.documentElement).fontSize)")
 
   defp resize(page, width, height) do
-    response =
-      PlaywrightEx.send(
-        %{
-          guid: page.guid,
-          method: :set_viewport_size,
-          params: %{viewportSize: %{width: width, height: height}}
-        },
-        timeout: 10_000
-      )
-
-    refute is_map_key(response, :error), "set_viewport_size failed: #{inspect(response)}"
+    Page.set_viewport_size!(page, %{width: width, height: height})
     wait_for(page, "innerWidth === #{width} && innerHeight === #{height}")
   end
 
@@ -426,7 +414,7 @@ defmodule Expresso.E2E.ScaleOptionTest do
       %{audience: audience, speaker: speaker} = context
       press(speaker, "l")
       wait_for(audience, ~s|document.body.dataset.laser === "true"|)
-      {:ok, _result} = Page.mouse_move(speaker.guid, timeout: 10_000, x: 300, y: 200)
+      speaker |> Page.mouse() |> Mouse.move!(300, 200)
 
       parts =
         for {page, slide} <- [

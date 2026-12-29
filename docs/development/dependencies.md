@@ -29,7 +29,9 @@ of each one:
 
 `playwright_ex` is the Elixir client of the Playwright driver, which `package.json` pins.
 The dependency is optional, so a project that uses Expresso adds it only for
-`--check=browser`.
+`--check=browser`. The package holds the application `playwright`, so `mix.exs` names it
+`:playwright` and gives `hex: :playwright_ex`. The package `playwright` on Hex is a
+different library.
 
 Add a row to this table for each new dependency. Do not write the purpose as a comment in
 `mix.exs`.
@@ -131,6 +133,10 @@ Each commit message obeys Conventional Commits. The prefix is `ci:` for an actio
 Dependabot does not open a major version of `@types/node`. That version follows the
 Node.js of `.tool-versions`, and a change of the toolchain changes its four places
 together. Dependabot does not change the toolchain.
+
+The major and the minor version of `playwright_ex` follow Playwright: version 1.66.0 is for
+the npm package `playwright` 1.66. Dependabot updates the two packages in two pull requests,
+so merge these pull requests one after the other.
 
 Dependabot does not open a minor or a major version of Zigler. Each minor version of
 Zigler needs a new Zig, and Zigler 0.17 needs Zig 0.17.0. To use a new minor version of

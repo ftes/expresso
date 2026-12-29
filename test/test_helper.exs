@@ -16,3 +16,7 @@ ExUnit.start(exclude: [:e2e, :dependency, :graphviz, :d2, :mermaid, :temml])
 # `:standard_error` for a moment, and a write in that moment raises. The option
 # stops the warning, as it does in `Expresso.Watch` for each render.
 Code.put_compiler_option(:ignore_module_conflict, true)
+
+# Playwright logs two debug messages for each call. A run of the browser tests
+# makes thousands of calls, and the messages hide the result of a test.
+Logger.put_application_level(:playwright, :info)

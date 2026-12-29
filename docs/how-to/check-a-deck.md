@@ -57,7 +57,7 @@ not need a `node_modules`, so a Mix project that has no npm packages can use the
    `--check=browser` needs it:
 
    ```elixir
-   {:playwright, "~> 1.65.0-rc.4", hex: :playwright_ex, only: :dev, runtime: false}
+   {:playwright, "~> 1.66.0", hex: :playwright_ex, only: :dev, runtime: false}
    ```
 
    Then run `mix deps.get`.
@@ -159,10 +159,11 @@ install them in the directory of the deck in place of that, do these steps:
 4. In a Mix project, add the Hex package `playwright_ex` to the deps in `mix.exs`:
 
    ```elixir
-   {:playwright, "~> 1.65.0-rc.4", hex: :playwright_ex, only: :dev, runtime: false}
+   {:playwright, "~> 1.66.0", hex: :playwright_ex, only: :dev, runtime: false}
    ```
 
-   Then run `mix deps.get`.
+   Then run `mix deps.get`. The version of `playwright_ex` follows the version of the npm
+   package `playwright`, so use the same minor version of the two, such as 1.66.
 
 5. Run the check:
 

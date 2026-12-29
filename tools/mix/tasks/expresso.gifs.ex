@@ -443,6 +443,8 @@ defmodule Mix.Tasks.Expresso.Gifs do
   def run(args) do
     Mix.Task.run("compile")
     {:ok, _apps} = Application.ensure_all_started(:playwright)
+    # Playwright logs two debug messages for each call.
+    Logger.put_application_level(:playwright, :info)
     {output, names, partition} = parse(args)
     work = Path.join(System.tmp_dir!(), "expresso-gifs-#{System.unique_integer([:positive])}")
     File.mkdir_p!(work)

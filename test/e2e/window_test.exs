@@ -1,5 +1,5 @@
 defmodule Expresso.E2E.WindowTest do
-  use Expresso.E2E, async: false
+  use Expresso.E2E, async: true
 
   @styles [:macos, :terminal, :plain]
 
