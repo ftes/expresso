@@ -96,7 +96,7 @@ defmodule Expresso.E2E.SpeakerTest do
     speaker |> front() |> press("f")
 
     wait_for(speaker, "document.fullscreenElement === document.documentElement")
-    assert js(audience, "document.fullscreenElement") == :null
+    assert js(audience, "document.fullscreenElement") == nil
     assert js(audience, "location.hash") == ""
   end
 

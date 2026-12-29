@@ -235,9 +235,21 @@ defmodule Expresso.E2E do
 
   @doc """
   Give the value of a JavaScript expression in a page
+
+  Playwright returns `:null` for a `null` of JavaScript, and an `assert` takes
+  `:null` as true. This function returns `nil` for it, also in a list and in a
+  map.
   """
   @spec js(map(), String.t()) :: term()
-  def js(page, expression), do: Page.evaluate!(page, expression)
+  def js(page, expression), do: page |> Page.evaluate!(expression) |> null_to_nil()
+
+  defp null_to_nil(:null), do: nil
+  defp null_to_nil(list) when is_list(list), do: Enum.map(list, &null_to_nil/1)
+
+  defp null_to_nil(map) when is_map(map) and not is_struct(map),
+    do: Map.new(map, fn {key, value} -> {key, null_to_nil(value)} end)
+
+  defp null_to_nil(value), do: value
 
   @doc """
   Write a computed color as `rgb(r, g, b)`

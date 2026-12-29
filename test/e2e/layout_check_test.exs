@@ -118,7 +118,7 @@ defmodule Expresso.E2E.LayoutCheckTest do
     assert js(page, ~s|document.getElementById("slide-2").style.display|) == "flex"
 
     js(page, ~s|document.querySelector("#layout-check button").click()|)
-    assert js(page, ~s|document.getElementById("layout-check")|) == :null
+    assert js(page, ~s|document.getElementById("layout-check")|) == nil
   end
 
   # The long line of `ProblemDeck`, with `wrap`: the line breaks on purpose.
@@ -477,7 +477,7 @@ defmodule Expresso.E2E.LayoutCheckTest do
   test "a deck without ?check gets no report", %{page: page, tmp_dir: tmp_dir} do
     page = open(page, render(ProblemDeck, tmp_dir))
 
-    assert js(page, ~s|document.getElementById("layout-check")|) == :null
+    assert js(page, ~s|document.getElementById("layout-check")|) == nil
     assert js(page, "document.body.dataset.layout") == nil
   end
 

@@ -117,14 +117,14 @@ defmodule Expresso.E2E.SlowDocumentTest do
     # The browser still reads the document, and the list of the videos is not
     # there.
     assert js(audience, "document.readyState") == "loading"
-    assert js(audience, "document.getElementById('expresso-videos')") == :null
+    assert js(audience, "document.getElementById('expresso-videos')") == nil
     assert position(audience) == "1.1"
 
     audience |> press("j") |> wait_for_position("2.1")
 
     # The slide of the video shows, and the video waits for its file.
     assert js(audience, "document.readyState") == "loading"
-    assert js(audience, "#{video(2)}.getAttribute('src')") == :null
+    assert js(audience, "#{video(2)}.getAttribute('src')") == nil
 
     send(server, :rest)
     wait_for(audience, "document.readyState !== 'loading'")
@@ -137,7 +137,7 @@ defmodule Expresso.E2E.SlowDocumentTest do
     wait_for(audience, "#{video(1)} !== null")
 
     assert js(audience, "document.readyState") == "loading"
-    assert js(audience, "#{video(1)}.getAttribute('src')") == :null
+    assert js(audience, "#{video(1)}.getAttribute('src')") == nil
 
     send(server, :rest)
     wait_for(audience, "#{video(1)}.paused === false && #{video(1)}.readyState >= 2")

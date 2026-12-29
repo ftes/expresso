@@ -81,7 +81,7 @@ defmodule Expresso.E2E.ZoomTest do
     page
   end
 
-  # The scale and the move that the script wrote for the style sheet, or `:null`
+  # The scale and the move that the script wrote for the style sheet, or `nil`
   # for the full slide.
   defp zoom(page) do
     js(page, """
@@ -232,7 +232,7 @@ defmodule Expresso.E2E.ZoomTest do
     audience |> alt_click_at({640, 360})
     wait_for(speaker, "!#{@zoomed}")
 
-    assert zoom(audience) == :null
+    assert zoom(audience) == nil
     assert scale(audience, @screen) == 1
     assert scale(speaker, @current) == 1
     assert position(audience) == "1.1"
@@ -245,7 +245,7 @@ defmodule Expresso.E2E.ZoomTest do
     audience |> press("Escape")
     wait_for(speaker, "!#{@zoomed}")
 
-    assert zoom(audience) == :null
+    assert zoom(audience) == nil
     assert scale(audience, @screen) == 1
   end
 
@@ -259,8 +259,8 @@ defmodule Expresso.E2E.ZoomTest do
     speaker |> press("j")
     Expect.to_have_url!(audience, ~r/#1\.2$/)
 
-    assert zoom(audience) == :null
-    assert zoom(speaker) == :null
+    assert zoom(audience) == nil
+    assert zoom(speaker) == nil
     assert scale(audience, @screen) == 1
   end
 
