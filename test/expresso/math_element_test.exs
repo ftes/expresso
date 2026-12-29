@@ -362,8 +362,8 @@ defmodule Expresso.Element.MathTest do
                  [
                    "\\begin{aligned}",
                    ~S" & \data{line=line1}{Y\,g} \\",
-                   ~S"\data{line=line2}{=} & \data{line=line2}{(\lambda f.\,f)\,g} && \data{line=line2}{\text{the definition of Y}} \\",
-                   ~S"\data{line=reduce}{\to_\beta} & \data{line=reduce}{g} && \data{line=reduce}{\text{f := g \& 50\% \{x\}}}",
+                   ~S"\data{line=line2}{\mathrel{{=}}} & \data{line=line2}{(\lambda f.\,f)\,g} && \data{line=line2}{\text{the definition of Y}} \\",
+                   ~S"\data{line=reduce}{\mathrel{{\to_\beta}}} & \data{line=reduce}{g} && \data{line=reduce}{\text{f := g \& 50\% \{x\}}}",
                    "\\end{aligned}"
                  ],
                  "\n"

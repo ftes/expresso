@@ -3,8 +3,9 @@ defmodule Expresso.Element.MathLine do
   Describes a line of a derivation in a `math` element
 
   The `line` entity takes the relation of the line as its first argument, such
-  as `"="` or `~S"\\to_\\beta"`, in LaTeX. The `tex` option gives the term of
-  the line in LaTeX, and the `why` option gives the reason as plain text.
+  as `"="` or `~S"\\to_\\beta"`, in LaTeX. The relation has the space of a
+  relation in LaTeX before the term. The `tex` option gives the term of the
+  line in LaTeX, and the `why` option gives the reason as plain text.
   `Expresso.Element.Math.check/1` writes the lines into one formula of the
   environment `aligned`, so the lines align on their relations. In this
   formula, each line becomes a part with the name `line1`, `line2` and so on,

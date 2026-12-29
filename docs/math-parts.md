@@ -182,6 +182,10 @@ different from the plan, or the plan did not tell them:
 - **The lines.** A group of LaTeX cannot hold the `&` of a row, so each cell of a row is in
   the part of its line. `check/1` consumes `reveal`, so a part of the deck without `at` does
   not take a step of the lines.
+- **The space of a relation.** The cell of a relation holds no term. An operator that is
+  alone in a cell gets no space from Temml or from the browser, so the relation touched the
+  term. `check/1` now writes the relation as `\data{line=lineN}{\mathrel{{=}}}`. The space is
+  inside the part of the line, so a copy of the line also has it.
 - **`\id` and `move_to`.** The maintainer asked for these two after the plan. `\id` is a third
   name of a part. The render cannot measure a formula, so the presenter script measures each
   `move_to` in the browser. A browser with no script shows the part at its own place.

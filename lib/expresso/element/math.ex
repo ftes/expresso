@@ -147,8 +147,15 @@ defmodule Expresso.Element.Math do
   # the attribute `data-line` and not `data-part`, because Temml puts the
   # attributes of two nested `\data` on one element when the inner one is the
   # whole cell. A `\part` that is the whole term of a line thus keeps its name.
+  #
+  # An operator that is alone in a group or in a cell gets no space from Temml
+  # or from the browser. `\mathrel` thus gives the relation its space in LaTeX.
+  # The braces inside `\mathrel` make Temml write the space as two `mspace`
+  # elements around the relation. The space is then inside the part of the
+  # line, so a copy of the line also has it.
   defp row(name, line) do
-    relation = if line.relation, do: "\\data{line=#{name}}{#{line.relation}}", else: ""
+    relation =
+      if line.relation, do: "\\data{line=#{name}}{\\mathrel{{#{line.relation}}}}", else: ""
 
     why =
       cond do

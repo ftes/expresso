@@ -275,14 +275,15 @@ slide "the proof" do
   math tex: ~S"""
   \begin{aligned}
     & \part{l1}{(a + b)^2} \\
-    \part{l2}{=} & \part{l2}{a^2 + 2ab + b^2}
+    \mathrel{\part{l2}{=}} & \part{l2}{a^2 + 2ab + b^2}
   \end{aligned}
   """
 end
 ```
 
 A cell of a row cannot be inside a group of a different cell. A part of a row thus names each
-cell, as `l2` does above.
+cell, as `l2` does above. Temml gives an operator that is alone in a part no space, so
+`\mathrel` around the part gives the `=` the space of a relation.
 
 ### `line` entity
 
@@ -303,7 +304,7 @@ end
 
 | Option | Value | Effect |
 | --- | --- | --- |
-| The first argument | LaTeX, such as `"="` or `~S"\to_\beta"` | The relation of the line. The first line usually has none. |
+| The first argument | LaTeX, such as `"="` or `~S"\to_\beta"` | The relation of the line. It has the space of a relation in LaTeX before the term. The first line usually has none. |
 | `tex` | LaTeX | The term of the line. |
 | `why` | Plain text | The reason of the line. A character such as `&`, `%` or `{` shows as it is. |
 | `name` | A name | The name of the line's part. The default is `line1`, `line2` and so on. |
@@ -312,6 +313,9 @@ end
   `part "line2" do on 3, state: :alert end`. Its options add to the line.
 - The MathML of each cell in a line has the attribute `data-line` with the name of the
   line. A `\part` that is the whole term of a line thus keeps its own name.
+- The render puts the first argument into `\mathrel`, so a text, such as `~S"\text{is}"`, and
+  a `\part` around the relation also have the space. Do not add a space, such as `\;`, after
+  the relation, because the line then has two spaces.
 - `reveal true` on the `math` element shows each line at its own step. The slide opens at
   step 0 with no line, and the first line shows at step 1. A `part` of the deck without an `at` option does not take a
   step.
