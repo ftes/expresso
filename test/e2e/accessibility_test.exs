@@ -318,4 +318,129 @@ defmodule Expresso.E2E.AccessibilityTest do
 
     assert js(page, "document.querySelector('.screen video').textTracks[0].mode") == "showing"
   end
+
+  # A graph as Graphviz writes it, with the marks of `Diagram.draw/1`, so the
+  # test needs no tool. The nodes `a` and `b` have a link, and `b` shows from
+  # step 2.
+  @graph """
+  <svg xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 200 60"><g class="graph">
+  <g id="a" class="node" data-graph-kind="node"><title>node a</title>
+  <g><a xlink:href="https://example.com/a" xlink:title="tip a"><ellipse cx="40" cy="30" rx="30" ry="20"></ellipse>
+  <text x="30" y="34">One</text></a></g></g>
+  <g id="b" class="node" data-graph-kind="node"><title>node b</title>
+  <g><a xlink:href="https://example.com/b" xlink:title="tip b"><ellipse cx="150" cy="30" rx="30" ry="20"></ellipse>
+  <text x="140" y="34">Two</text></a></g></g>
+  <g id="a->b" class="edge" data-graph-kind="edge" data-graph-from="a" data-graph-to="b" data-graph-arrow="->">
+  <title>edge title</title><path d="M70,30L120,30"></path></g></g></svg>
+  """
+
+  defp link_deck do
+    diagram =
+      struct!(
+        Expresso.Builder.diagram("graph.dot",
+          width: "60%",
+          elements: [Expresso.Builder.part("b", at: [from: 2])]
+        ),
+        svg: @graph,
+        names: ["a", "b", "a->b"]
+      )
+
+    slide = Expresso.Builder.slide("graph", heading: "Graph", elements: [diagram])
+    Expresso.Builder.deck([slide], name: "links")
+  end
+
+  # The names that Chromium gives to a screen reader, by the role. A snapshot of
+  # Playwright does not hold a link with `xlink:href`, so the test reads the
+  # tree of Chromium.
+  defp read_names(context, page) do
+    params = %{page: %{guid: page.guid}}
+    %{result: %{session: session}} = send!(context.guid, "newCDPSession", params)
+
+    %{result: %{result: %{nodes: nodes}}} =
+      send!(session.guid, "send", %{method: "Accessibility.getFullAXTree"})
+
+    for %{ignored: false, role: %{value: role}, name: %{value: name}} <- nodes,
+        role in ["StaticText", "link", "group", "graphics-document", "SvgRoot"],
+        reduce: %{},
+        do: (names -> Map.update(names, role, [name], &(&1 ++ [name])))
+  end
+
+  defp send!(guid, method, params) do
+    %{result: _result} =
+      PlaywrightEx.send(%{guid: guid, method: method, params: params}, timeout: 10_000)
+  end
+
+  # The element that has the focus: its tag, the address of a link, and if an
+  # element around it is hidden from a screen reader.
+  @focused """
+  (() => {
+    const element = document.activeElement;
+    return [element.tagName, element.getAttribute("xlink:href"),
+      element.closest("[aria-hidden=true]") !== null];
+  })()
+  """
+
+  test "a screen reader reads each link of a graph and no other part of its SVG", %{
+    context: context,
+    page: page,
+    tmp_dir: tmp_dir
+  } do
+    page = open(page, render(link_deck(), tmp_dir))
+    assert {"step 1", violations(page)} == {"step 1", []}
+
+    names = read_names(context, page)
+    assert names["group"] == ["Slide 1 of 1: Graph"]
+    assert names["link"] == ["One"]
+    assert Enum.sort(names["StaticText"]) == ["Graph", "One", "One, to Two", "Two", "links"]
+    refute Map.has_key?(names, "SvgRoot")
+
+    press(page, "j")
+    assert {"step 2", violations(page)} == {"step 2", []}
+
+    assert read_names(context, page)["link"] == ["One", "Two"]
+  end
+
+  test "Tab goes to each link of a graph that shows, and Enter and a click open it", %{
+    page: page,
+    tmp_dir: tmp_dir
+  } do
+    page = open(page, render(link_deck(), tmp_dir))
+
+    # The listener records each link that the browser would open, and it keeps
+    # the page.
+    js(page, """
+    window.addEventListener("click", (event) => {
+      const link = event.target.closest("a");
+      window.opened = event.defaultPrevented ? null : link?.getAttribute("xlink:href");
+      event.preventDefault();
+    })
+    """)
+
+    press_focused(page, "Tab")
+    assert js(page, @focused) == ["a", "https://example.com/a", false]
+    assert js(page, "getComputedStyle(document.activeElement).outlineStyle") != "none"
+
+    press_focused(page, "Tab")
+    assert ["BODY", _address, _hidden] = js(page, @focused)
+
+    press(page, "j")
+    press_focused(page, "Tab")
+    press_focused(page, "Tab")
+    assert js(page, @focused) == ["a", "https://example.com/b", false]
+
+    press_focused(page, "Enter")
+    assert js(page, "window.opened") == "https://example.com/b"
+
+    [x, y] =
+      js(page, """
+      (() => {
+        const box = document.querySelector(".screen a ellipse").getBoundingClientRect();
+        return [box.x + box.width / 2, box.y + box.height / 4];
+      })()
+      """)
+
+    click(page, x, y)
+    assert js(page, "window.opened") == "https://example.com/a"
+    assert position(page) == "1.2"
+  end
 end

@@ -494,8 +494,8 @@ a fixed width of 0.6 times the size for each character.
 
 A screen reader reads the text of an SVG in the order of the file, and that order is not the
 order of the graph. Therefore a graph without the `alt` option gets a nested list for a
-screen reader, and the screen reader does not read its SVG. The screen and paper do not show
-the list.
+screen reader, and the screen reader reads only the links of its SVG. See
+[A link in a graph](#a-link-in-a-graph). The screen and paper do not show the list.
 
 The list holds each container with its nodes, and each node with the edges that leave it.
 For the graph of the examples above, a screen reader reads this list:
@@ -540,6 +540,31 @@ option when the values are important:
 A graph with no node and no container gets no list, and a screen reader reads the text of its
 SVG. [The `--check` option](check-option.md#checks-with-no-tool) gives a note for a diagram with
 no list and no `alt` option. It gives no note for a graph with a list.
+
+## A link in a graph
+
+Each tool can put a link on a node:
+
+| Tool | Source |
+| --- | --- |
+| Graphviz | `web [URL="https://example.com"]` |
+| D2 | `web: {link: https://example.com}` |
+| Mermaid, in a flowchart | `click web "https://example.com"` |
+
+A click on the node opens the link. The `Tab` key goes to each link that shows at the current
+step, the browser shows the focus on the node, and `Enter` opens the link.
+
+A screen reader reads the links before the list of the graph. The name of a link is the text
+of its node. A link with no text, such as a link on the line of an edge, gets its name from
+the list, such as "web to api". A screen reader does not read the tooltip of a link, such as
+the attribute `tooltip` of Graphviz, so do not put important text there only.
+
+Graphviz writes one link on the line of an edge and one on its label. The `Tab` key goes to
+the link on the label only.
+
+Do not give the `alt` option to a graph with a link. The graph is then one image, and an image
+must not hold a link. `--check=a11y` gives the problem `nested-interactive` for a link with an
+`href` attribute.
 
 ## A decorative diagram
 

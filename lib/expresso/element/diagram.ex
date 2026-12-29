@@ -34,6 +34,10 @@ defmodule Expresso.Element.Diagram do
   decorative, as an image with an empty `alt` is. The render function then
   writes `aria-hidden="true"`, and a screen reader skips the diagram.
 
+  A graph without the `alt` option gets a list for a screen reader, from
+  `Expresso.Element.Diagram.Outline`. `Expresso.Element.Diagram.Links` hides
+  the SVG of the graph from the screen reader, apart from its links.
+
   The render function puts the file into the document as it is, with one
   change. The document holds one copy of the file for the present view, one
   for each page of the handout view and one in the menu. A browser resolves a
@@ -168,17 +172,19 @@ defmodule Expresso.Element.Diagram do
     diagram = draw_one(diagram)
 
     # A graph gets a list for a screen reader, and its SVG is then hidden from
-    # the screen reader. With the `alt` option, the diagram is one image with
-    # that name, or it is decorative, and it gets no list.
+    # the screen reader, apart from its links. With the `alt` option, the diagram
+    # is one image with that name, or it is decorative, and it gets no list.
     outline =
       if tool(diagram) && alt == nil,
         do: Expresso.Element.Diagram.Outline.items(diagram.svg),
         else: []
 
+    outline_name = if outline != [], do: outline_name(diagram.svg)
+
     %{
-      svg: svg(diagram, outline != []),
+      svg: svg(diagram, outline_name),
       outline: outline,
-      outline_name: if(outline != [], do: outline_name(diagram.svg)),
+      outline_name: outline_name,
       kind: kind(tool(diagram), colors),
       overlay: Expresso.Overlay.Render.attributes(diagram) ++ width(width) ++ alt(alt)
     }
@@ -217,8 +223,8 @@ defmodule Expresso.Element.Diagram do
     [{"style", "--diagram-width: #{Expresso.Element.slide_length(width)}"}]
   end
 
-  defp svg(%__MODULE__{elements: parts} = diagram, hidden?) do
-    tree = diagram |> parse() |> hide(hidden?) |> copies(parts)
+  defp svg(%__MODULE__{elements: parts} = diagram, outline_name) do
+    tree = diagram |> parse() |> hide(outline_name) |> copies(parts)
 
     parts
     |> Enum.reduce(tree, fn %Expresso.Element.Part{id: id} = part, tree ->
@@ -237,8 +243,9 @@ defmodule Expresso.Element.Diagram do
   # Put a copy of the element of the source of each copy after that element.
   # Each element of the copy gets a new id: the name of the copy for its root,
   # and the name of the copy, "-" and the old id for each child. A copy repeats
-  # a term, so a screen reader does not read it. A source that the file does
-  # not have stops the render later, with the message for an unknown id.
+  # a term, so a screen reader does not read it, and the `Tab` key does not go to
+  # a link in it. A source that the file does not have stops the render later,
+  # with the message for an unknown id.
   defp copies(tree, parts) do
     Enum.reduce(parts, tree, fn
       %Expresso.Element.Part{copy_of: nil}, tree ->
@@ -262,7 +269,8 @@ defmodule Expresso.Element.Diagram do
   end
 
   defp copy_node({tag, attrs, children}, id) do
-    attrs = [{"id", id}, {"aria-hidden", "true"} | List.keydelete(attrs, "id", 0)]
+    attrs = Enum.reject(attrs, fn {name, _value} -> name in ["id", "aria-hidden"] end)
+    attrs = [{"id", id}, {"aria-hidden", "true"} | no_tab(tag, attrs)]
     {tag, attrs, Enum.map(children, &rename(&1, id))}
   end
 
@@ -273,19 +281,18 @@ defmodule Expresso.Element.Diagram do
         attr -> attr
       end)
 
-    {tag, attrs, Enum.map(children, &rename(&1, prefix))}
+    {tag, no_tab(tag, attrs), Enum.map(children, &rename(&1, prefix))}
   end
 
   defp rename(node, _prefix), do: node
 
-  defp hide(tree, false), do: tree
+  defp no_tab("a", attrs), do: List.keystore(attrs, "tabindex", 0, {"tabindex", "-1"})
+  defp no_tab(_tag, attrs), do: attrs
 
-  defp hide(tree, true) do
-    Enum.map(tree, fn
-      {"svg", attrs, children} -> {"svg", [{"aria-hidden", "true"} | attrs], children}
-      node -> node
-    end)
-  end
+  # The list takes the place of the SVG for a screen reader, apart from the links
+  # of the SVG. A diagram with no list has no name of a list.
+  defp hide(tree, nil), do: tree
+  defp hide(tree, name), do: Expresso.Element.Diagram.Links.hide(tree, name)
 
   # An SVG file from Graphviz, Inkscape or Illustrator starts with an XML
   # declaration and a DOCTYPE. Neither one is valid in an HTML document, so

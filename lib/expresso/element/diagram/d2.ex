@@ -24,6 +24,10 @@ defmodule Expresso.Element.Diagram.D2 do
   connection also gets the keys of its two ends, in the attributes
   `data-graph-from` and `data-graph-to`, for the `edges` option of
   `Expresso.Element.Diagram`.
+
+  D2 puts the link of a shape around the `g` element of the shape. `name/1`
+  puts the link inside that element, so a step that hides the shape also hides
+  the link.
   """
 
   alias Expresso.Element.Diagram.{Font, Tool}
@@ -181,12 +185,23 @@ defmodule Expresso.Element.Diagram.D2 do
     {{"g", attrs, children}, acc}
   end
 
-  defp walk({tag, attrs, children}, acc) when is_binary(tag) do
+  # The link of a shape goes into the group of the shape. The `Tab` key does not go
+  # to a link in a hidden group.
+  defp walk({"a", link, [{"g", attrs, children}]} = node, acc) do
+    if key(attrs),
+      do: walk({"g", attrs, [{"a", link, children}]}, acc),
+      else: walk_children(node, acc)
+  end
+
+  defp walk({tag, _attrs, _children} = node, acc) when is_binary(tag),
+    do: walk_children(node, acc)
+
+  defp walk(node, acc), do: {node, acc}
+
+  defp walk_children({tag, attrs, children}, acc) do
     {children, acc} = walk(children, acc)
     {{tag, attrs, children}, acc}
   end
-
-  defp walk(node, acc), do: {node, acc}
 
   # The key of a `g` element: its one class, in Base64, when that class
   # decodes to a text. A class such as `shape` is not Base64.

@@ -333,6 +333,13 @@ guide holds the code. These parts are different from the plan:
   the center of the node.
 - **Some layouts of Graphviz draw no cluster.** `:sfdp`, `:circo` and `:twopi` draw no
   cluster, so a part cannot name a cluster with them. The reference page tells this.
+- **A link of the SVG stays a link.** The first version of the list hid the whole SVG from a
+  screen reader, and the `Tab` key still went to a link in it. The render now hides each part
+  of the SVG that holds no link, and the list does not repeat the link. The name of a link is
+  in a `title` element, and not in an `aria-label`. axe-core compares an `aria-label` with the
+  text of the link, and it finds a problem in a label of two lines. D2 puts a link around the
+  group of its shape, so `Expresso.Element.Diagram.D2.name/1` moves the link into the group. A
+  step that hides the shape then also hides the link.
 - **The font option reads the name table.** The `font` option takes a directory, and
   `Expresso.Element.Diagram.Font` reads the family and the style from the `name` table of
   each TTF file. Graphviz gets the font through a fontconfig file. Graphviz takes a font of

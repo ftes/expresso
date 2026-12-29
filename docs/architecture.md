@@ -1548,7 +1548,9 @@ code:
   into the group of its cluster, so the parent is the smallest cluster that holds the center
   of the node. `Expresso.Element.Diagram.Outline` reads the marks, and the render writes a
   nested list with the class `graph-list`. The SVG then gets `aria-hidden`. The style sheet
-  hides the list as it hides the list of a `tree`, and the layout check skips it.
+  hides the list as it hides the list of a `tree`, and the layout check skips it. In an SVG
+  with a link, `Expresso.Element.Diagram.Links` writes `aria-hidden` on each part that holds
+  no link, because the `Tab` key goes to a link in a hidden element too.
   `Expresso.Element.Diagram.Pele` also marks the title of a diagram with the kind `title`,
   and the render uses that title as the name of the list. The module writes the values of a
   chart, such as `40%` for a part of a pie, into `data-graph-value`.

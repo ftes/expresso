@@ -106,7 +106,8 @@ step, and it does not show before step 3.
 - **A copy of a copy.** Before its first step, a copy of a copy gets the move of its first
   copy, so it fades in at the place of the first copy and moves from there.
 - **The screen reader.** A copy repeats a term, so each copy has `aria-hidden="true"`. The
-  list of a graph and the MathML of the formula give the term one time.
+  list of a graph and the MathML of the formula give the term one time. The `Tab` key does not
+  go to a link in a copied part.
 - **The handout.** The page of each step shows the copies of that step at their places.
 
 ## Stack

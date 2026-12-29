@@ -240,6 +240,8 @@ end
   so give these two an `alt` option.
 - Give a `diagram` the option `alt ""` only when it is decorative and holds no link. A screen
   reader then skips the diagram.
+- Do not give an `alt` option to a graph with a link, such as from the attribute `URL` of
+  Graphviz. Without `alt`, a screen reader reads the link with the text of its node.
 - Give each `video`, `audio` and `embed` a `title`.
 - Do not give a `video` the option `controls true` when the audience can use forced colors.
   Chromium does not show the controls of a video in forced colors.

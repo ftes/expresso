@@ -101,7 +101,7 @@ part of the deck before the current step, from 0 to 100, as the width of the bar
 | Element | What a screen reader gets |
 | --- | --- |
 | `image` | The `alt` option as the `alt` attribute. Without it, or with an empty one, the image is decorative, and a screen reader skips it. |
-| `diagram` | With the `alt` option, an `img` with that text as its name. Without it, the text of the SVG. A graph from Graphviz, D2 or Mermaid without `alt` gives a nested list of its nodes and edges, such as "web, to api". The list has the title of a Mermaid diagram as its name, and it holds the values of a Mermaid chart, such as "Slides, 40%" for a pie. The list replaces the text of the SVG. With an empty `alt`, the diagram is decorative, and a screen reader skips it. |
+| `diagram` | With the `alt` option, an `img` with that text as its name. Without it, the text of the SVG. A graph from Graphviz, D2 or Mermaid without `alt` gives a nested list of its nodes and edges, such as "web, to api". The list has the title of a Mermaid diagram as its name, and it holds the values of a Mermaid chart, such as "Slides, 40%" for a pie. The list replaces the text of the SVG. A [link in the graph](diagram-element.md#a-link-in-a-graph) stays a link, with the text of its node as its name. With an empty `alt`, the diagram is decorative, and a screen reader skips it. |
 | `chart` | An `img` with the `title` option as its name, and a table of the values. |
 | `stat` | The whole value as one text, such as "$4.2M", and the `label` option. |
 | `icon` | Nothing for the drawing. The `label` option as text. |
