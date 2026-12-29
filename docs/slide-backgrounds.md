@@ -60,7 +60,8 @@ Each decision is settled.
    of `none` or `url(...)`. It also converts the font size from user units of the view box
    to pixels before it picks the minimum. The page also multiplies the opacity of the
    text by the `opacity` and by each `opacity()` term of the `filter` of the text and of
-   each ancestor. It skips a text with a product of 0.
+   each ancestor. It skips a text with a product of 0. It also skips a text that only a
+   screen reader reads. The function `unseen` of `layout.ts` finds such a text.
 8. **The measure uses the lowest contrast of a small canvas.** The canvas is not more than
    480 pixels wide. One pixel is then the mean of a small area, so one bright point of a
    photo does not fail a text, and a text on a bright half of a photo fails.

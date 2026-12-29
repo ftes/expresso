@@ -11,7 +11,7 @@
 // then the mean of a small area of the slide, so one bright point of a photo
 // does not fail a text.
 
-import { owner } from "./layout.ts";
+import { owner, unseen, words } from "./layout.ts";
 
 // A color as red, green and blue, each from 0 to 255.
 export type Rgb = readonly [number, number, number];
@@ -387,7 +387,7 @@ function nameOf(element: Element): string {
   if (name !== null) {
     return `the ${name}`;
   }
-  const text = (element.textContent ?? "").replace(/\s+/g, " ").trim();
+  const text = words(element).replace(/\s+/g, " ").trim();
   return `the text “${text.length > 30 ? `${text.slice(0, 30)}…` : text}”`;
 }
 
@@ -417,8 +417,9 @@ function shown(element: Element, slide: Element): number {
 // Return the name of each element of a slide whose text has less than its
 // minimum contrast on the background of the slide. A slide with no
 // `background` option returns no name. A text that does not show, such as a
-// text with a transparent color, and a text on a background of its own, are not
-// in the result. A text with a color that does not resolve is in the result.
+// text with a transparent color, a text that only a screen reader reads, and a
+// text on a background of its own, are not in the result. A text with a color
+// that does not resolve is in the result.
 export function measure(slide: Element): string[] {
   const background = slide.querySelector(":scope > .slide-background");
   const area = slide.getBoundingClientRect();
@@ -450,11 +451,11 @@ export function measure(slide: Element): string[] {
       element === null ||
       (node.textContent ?? "").trim() === "" ||
       background.contains(element) ||
-      element.closest(".slide-hidden-heading") !== null ||
       element.checkVisibility?.({
         opacityProperty: true,
         visibilityProperty: true,
       }) === false ||
+      unseen(element) ||
       covered(element, slide, probe)
     ) {
       continue;
@@ -505,10 +506,9 @@ export function measure(slide: Element): string[] {
       ).data;
       return lowest(color.rgb, pixels, color.alpha) < least;
     });
-    const name = nameOf(element);
-    if (failed && !names.includes(name)) {
-      names.push(name);
+    if (failed) {
+      names.push(nameOf(element));
     }
   }
-  return names;
+  return Array.from(new Set(names));
 }

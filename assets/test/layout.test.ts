@@ -15,6 +15,8 @@ import {
   shows,
   smallest,
   union,
+  unseen,
+  words,
 } from "../src/layout.ts";
 import type { Box, Problem } from "../src/layout.ts";
 
@@ -239,6 +241,115 @@ test("label names the kind and the start of the text", () => {
   assert.equal(label("math", "  s =\n  o + x "), "math “s = o + x”");
   assert.equal(label("diagram", ""), "diagram");
   assert.equal(label("code", "x".repeat(50)), `code “${"x".repeat(40)}…”`);
+});
+
+type Style = Partial<
+  Record<"clipPath" | "overflowX" | "width" | "height", string>
+>;
+
+// An element with the computed style that `unseen` reads, and with texts and
+// elements inside it. `nodes` holds each text node, in the order of the
+// document.
+type Part = {
+  style: Style;
+  parentElement: Part | null;
+  nodes: { textContent: string; parentElement: Part }[];
+  textContent: string;
+  closest: () => null;
+};
+
+function part(style: Style, ...children: (string | Part)[]): Part {
+  const nodes: Part["nodes"] = [];
+  const element: Part = {
+    style: {
+      clipPath: "none",
+      overflowX: "visible",
+      width: "auto",
+      height: "auto",
+      ...style,
+    },
+    parentElement: null,
+    nodes,
+    textContent: "",
+    closest: () => null,
+  };
+  for (const child of children) {
+    if (typeof child === "string") {
+      nodes.push({ textContent: child, parentElement: element });
+    } else {
+      child.parentElement = element;
+      nodes.push(...child.nodes);
+    }
+  }
+  element.textContent = nodes.map((node) => node.textContent).join("");
+  return element;
+}
+
+// Give `getComputedStyle` and a tree walker for the elements of `part`.
+function stubStyles(): void {
+  Object.assign(globalThis, {
+    getComputedStyle: (element: Part) => element.style,
+    NodeFilter: { SHOW_TEXT: 4 },
+    document: {
+      createTreeWalker: ({ nodes }: Part) => {
+        const rest = [...nodes];
+        return { nextNode: () => rest.shift() ?? null };
+      },
+    },
+  });
+}
+
+const as = (element: Part): Element => element as unknown as Element;
+
+// The box of a class of the style sheet for a screen reader. The browser gives
+// a table the width of its cells, and not the width of 1 px.
+const CLIPPED: Style = {
+  clipPath: "inset(50%)",
+  overflowX: "hidden",
+  width: "240px",
+  height: "96px",
+};
+
+// The box of a class of a deck, with no `clip-path`.
+const SMALL: Style = { overflowX: "hidden", width: "1px", height: "1px" };
+
+test("unseen returns true for an element in a box that shows nothing", () => {
+  stubStyles();
+  for (const style of [CLIPPED, SMALL]) {
+    const inside = part({});
+    const list = part(style, inside);
+    part({}, list);
+    assert.equal(unseen(as(list)), true);
+    assert.equal(unseen(as(inside)), true);
+  }
+});
+
+test("unseen returns false for a box that shows a part of its text", () => {
+  stubStyles();
+  for (const style of [
+    {},
+    { overflowX: "hidden", width: "200px", height: "1px" },
+    { overflowX: "hidden", width: "1px", height: "40px" },
+    { width: "1px", height: "1px" },
+    { clipPath: "inset(-16px 50% -16px -16px)" },
+  ]) {
+    assert.equal(unseen(as(part({}, part(style)))), false);
+    assert.equal(unseen(as(part(style))), false);
+  }
+});
+
+test("words leaves out the text for a screen reader", () => {
+  stubStyles();
+  const box = part({}, "Black on white");
+  const list = part(CLIPPED, part({}, "Black on white"));
+  assert.equal(words(as(part({}, box, list))), "Black on white");
+});
+
+test("words returns the text for a screen reader when there is no other text", () => {
+  stubStyles();
+  const list = part(CLIPPED, part({}, "a, to b"));
+  assert.equal(words(as(part({}, part({}, " \n "), list))).trim(), "a, to b");
+  assert.equal(words(as(part({}))), "");
 });
 
 const outside: Problem = {

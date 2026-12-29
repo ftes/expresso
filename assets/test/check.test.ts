@@ -88,15 +88,27 @@ test("describe names the element of a slide, and keeps another selector", () => 
     tagName: "DIV",
     textContent: "  Grey   on grey  ",
     querySelector: () => null,
-    closest: () => area,
+    closest: (selector: string) =>
+      selector.includes(".text-area") ? area : null,
+    parentElement: null,
   };
   const item = { closest: () => null };
-  (globalThis as { document?: unknown }).document = {
-    querySelector: (selector: string) => {
-      if (selector === "[") throw new Error("bad selector");
-      return selector === ".text-area" ? area : selector === "li" ? item : null;
+  const nodes = [{ textContent: area.textContent, parentElement: area }];
+  Object.assign(globalThis, {
+    document: {
+      querySelector: (selector: string) => {
+        if (selector === "[") throw new Error("bad selector");
+        return selector === ".text-area"
+          ? area
+          : selector === "li"
+            ? item
+            : null;
+      },
+      createTreeWalker: () => ({ nextNode: () => nodes.shift() ?? null }),
     },
-  };
+    NodeFilter: { SHOW_TEXT: 4 },
+    getComputedStyle: () => ({ clipPath: "none", overflowX: "visible" }),
+  });
   assert.equal(describe(".text-area"), "the text area “Grey on grey”");
   assert.equal(describe("li"), "li");
   assert.equal(describe(".none"), ".none");

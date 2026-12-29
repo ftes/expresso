@@ -76,9 +76,10 @@ the whole document in these views:
 A problem of axe-core gives the step or the view, the id of the rule and the description of
 the rule. It also gives the name of each element that fails. For an element of a slide, the
 name is its kind and the first 40 characters of its text, such as
-`the text area “Grey on grey”`. The layout check gives the same name. For a different element,
-such as an entry of the menu, the name is the CSS selector of axe-core. The time of each
-animation is zero, so axe-core reads the final color of each element.
+`the text area “Grey on grey”`. The layout check gives [the same name](layout-check.md#report).
+For a different element, such as an entry of the menu, the name is the CSS selector of
+axe-core. The time of each animation is zero, so axe-core reads the final color of each
+element.
 
 The check gives each rule on each element one time, at the first step or view that has it.
 The overview and the handout view hold a copy of each slide, and a copy has the name of its

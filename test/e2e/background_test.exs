@@ -165,6 +165,8 @@ defmodule Expresso.E2E.BackgroundCheckTest do
 
   import ExUnit.CaptureIO
 
+  alias Expresso.Builder
+
   @moduletag :e2e
   @moduletag :tmp_dir
   @moduletag timeout: 300_000
@@ -319,6 +321,16 @@ defmodule Expresso.E2E.BackgroundCheckTest do
     {status, output}
   end
 
+  # The place and the elements of each problem with the rule
+  # `background-contrast`.
+  defp background_problems(output) do
+    for line <- String.split(output, "\n"), line =~ "background-contrast" do
+      [where, rest] = String.split(line, ": background-contrast, ", parts: 2)
+      [_help, elements] = String.split(rest, "a higher dim: ", parts: 2)
+      {String.replace_prefix(where, "  - ", ""), elements}
+    end
+  end
+
   test "--check=a11y names each text with a low contrast on the background of its slide", %{
     tmp_dir: dir
   } do
@@ -326,21 +338,14 @@ defmodule Expresso.E2E.BackgroundCheckTest do
 
     assert status == 1
 
-    problems =
-      for line <- String.split(output, "\n"), line =~ "background-contrast" do
-        [where, rest] = String.split(line, ": background-contrast, ", parts: 2)
-        [_help, elements] = String.split(rest, "a higher dim: ", parts: 2)
-        {String.replace_prefix(where, "  - ", ""), elements}
-      end
-
-    assert problems == [
+    assert background_problems(output) == [
              {"Slide 1 “dark”, step 1",
               "the text “background check deck”, the heading “On a dark photo”"},
              {"Slide 4 “halves”, step 1", "the heading “On the two halves of a photo”"},
              {"Slide 6 “steps”, step 2", "the text area “At step 2”"},
              {"Slide 8 “faint”, step 1", "the text area “Faint”"},
              {"Slide 10 “pale”, step 1", "the text area “Pale”"},
-             {"Slide 11 “ink”, step 1", "the chart “05010015020020242025120180OrdersOrders20…”"}
+             {"Slide 11 “ink”, step 1", "the chart “Orders”"}
            ]
 
     assert output =~
@@ -512,14 +517,149 @@ defmodule Expresso.E2E.BackgroundCheckTest do
   } do
     {_status, output} = check(dir, @faded, :a11y)
 
-    problems =
-      for line <- String.split(output, "\n"), line =~ "background-contrast" do
-        [where, rest] = String.split(line, ": background-contrast, ", parts: 2)
-        [_help, elements] = String.split(rest, "a higher dim: ", parts: 2)
-        {String.replace_prefix(where, "  - ", ""), elements}
-      end
+    assert [{"Slide 1 “filter”, step 2", _}, {"Slide 3 “ancestor”, step 1", _}] =
+             background_problems(output)
+  end
 
-    assert [{"Slide 1 “filter”, step 2", _}, {"Slide 3 “ancestor”, step 1", _}] = problems
+  # The color of each slide is dark, and so is the background. The texts that
+  # the eye sees have a light color or a light box, except in the slides "low",
+  # "beside" and "frames". The list of a tree, the text of a stat, a hidden
+  # caption, and a text with a class of the deck are for a screen reader only,
+  # and they keep the dark color. The class `reader` cuts its box with
+  # `overflow`, and not with a `clip-path`. The tree with frames also holds a
+  # small copy of each frame for paper.
+  @hidden """
+  defmodule BackgroundHiddenDeck do
+    use Expresso
+
+    name ""
+    css ".box { --tree-text: #111111; --tree-box: #ffffff; } " <>
+          ".dark { --tree-text: #222222; --tree-box: transparent; } " <>
+          ".light .stat-value { color: #111111; } " <>
+          ".light :is(.stat-number, .stat-label, th, td), .lit { color: #ffffff; } " <>
+          ".reader { position: absolute; width: 1px; height: 1px; overflow: hidden; }"
+
+    slide "tree" do
+      background color: "#111111"
+      sr_heading false
+
+      tree do
+        title "Tree"
+        node "Black on white", class: "box"
+      end
+    end
+
+    slide "low" do
+      background color: "#111111"
+      sr_heading false
+
+      tree do
+        title "Tree"
+        node "Black on black", class: "dark"
+      end
+    end
+
+    slide "stat" do
+      background color: "#111111"
+      sr_heading false
+
+      stat 42 do
+        label "cups"
+        class "light"
+        count true
+      end
+    end
+
+    slide "caption" do
+      background color: "#111111"
+      sr_heading false
+
+      table do
+        caption "Keys"
+        caption_hidden true
+        class "light"
+        header true
+        row ["Key", "Action"]
+        row ["j", "Next step"]
+      end
+    end
+
+    slide "class" do
+      background color: "#111111"
+      sr_heading false
+
+      text_box do
+        text_area(text: "For a reader", class: "reader")
+        text_area(text: "For the eye", class: "lit")
+      end
+    end
+
+    slide "beside" do
+      background color: "#111111"
+      sr_heading false
+
+      text_box do
+        text_area(text: "For a reader", class: "reader")
+        text_area(text: "Dark")
+      end
+    end
+
+    slide "frames" do
+      background color: "#111111"
+      sr_heading false
+
+      tree do
+        title "Team"
+        class "dark"
+
+        frame "Before" do
+          node "Ana"
+        end
+
+        frame "After" do
+          node "Ben"
+        end
+      end
+    end
+  end
+  """
+
+  test "--check=a11y does not measure a text that only a screen reader reads", %{tmp_dir: dir} do
+    {_status, output} = check(dir, @hidden, :a11y)
+
+    assert background_problems(output) == [
+             {"Slide 2 “low”, step 1", "the tree “Black on black”"},
+             {"Slide 6 “beside”, step 1", "the text area “Dark”"},
+             {"Slide 7 “frames”, step 1", "the tree “AnaBenBeforeAfter”"}
+           ]
+  end
+
+  # An SVG as Graphviz gives it, so the test needs no tool. The names of its
+  # nodes give the list for a screen reader, in the dark color of the slide.
+  defp graph(name, fill) do
+    svg = """
+    <svg viewBox="0 0 200 100"><g id="#{name}" data-graph-kind="node">
+    <text x="20" y="50" font-size="40" style="fill: #{fill}">#{name}</text></g></svg>
+    """
+
+    diagram = struct!(Builder.diagram("graph.dot"), svg: svg, names: [name])
+
+    Builder.slide(name,
+      background: [color: "#111111"],
+      sr_heading: false,
+      elements: [diagram]
+    )
+  end
+
+  test "--check=a11y measures the text of a graph, and not its list for a screen reader", %{
+    tmp_dir: dir
+  } do
+    deck = Builder.deck([graph("light", "#ffffff"), graph("dark", "#222222")], name: "")
+
+    assert {:ok, %{text: output}} =
+             Expresso.Check.check_deck(deck, Path.join(dir, "deck.html"), :a11y)
+
+    assert background_problems(output) == [{"Slide 2 “dark”, step 1", "the diagram “dark”"}]
   end
 
   test "--check=layout does not measure the background", %{tmp_dir: dir} do

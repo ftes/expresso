@@ -277,10 +277,10 @@ These are the reasons for its design:
   for a text on an image or on a gradient. At each step, `measure` in `background.ts`
   draws the layers of the `background` option on a canvas, and it compares the color of
   each text with the pixels behind it. It blends a text color that has an alpha into each
-  pixel, and it skips a transparent text. A text under its minimum is a finding with the rule
-  `background-contrast`. The function does not wait for a promise, because the virtual
-  clock of the browser does not wait for the decode of an image. `docs/slide-backgrounds.md`
-  gives the design.
+  pixel, and it skips a transparent text and a text that only a screen reader reads. A text
+  under its minimum is a finding with the rule `background-contrast`. The function does not
+  wait for a promise, because the virtual clock of the browser does not wait for the decode
+  of an image. `docs/slide-backgrounds.md` gives the design.
 
 ## Export
 
@@ -3566,6 +3566,12 @@ gives what it finds. These are the reasons for its design:
   moves, its box goes past an edge, and its text can stay in the window. The check
   therefore measures the text and the content of each element, such as an `img` or a
   `pre`.
+- **It reads the computed style to find a text for a screen reader.** The style sheet cuts
+  the box of such a text to nothing, such as the list of a tree. `checkVisibility` still
+  returns `true` for it, and its text runs out of the box. The function `unseen` thus reads
+  the `clip-path` and the size of each box around the text. It uses no list of the classes,
+  so it also finds a new class of the style sheet and a class of a deck. The layout check,
+  the measure of the contrast and the name of an element use this one function.
 - **It sets the time of each animation to zero.** The check reads the final place of each
   element at each step. With an animation, the check would read a place during the
   animation.

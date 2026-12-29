@@ -93,6 +93,8 @@ contrast. [The check](check-option.md) with `--check=a11y` measures it in the br
   transparent color, because that text does not show.
 - The check does not measure a text that has a background of its own, such as a code
   element. axe-core measures such a text.
+- The check does not measure a text that only a screen reader reads, such as the list of
+  [a tree](tree-element.md) or of [a graph](diagram-element.md).
 
 The check measures the background at a width of not more than 480 pixels. One point of
 the measure is then the mean of a small area on the slide. Therefore one bright point of a

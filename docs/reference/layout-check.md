@@ -45,9 +45,16 @@ The check measures these elements, and the content of each:
 
 A line or an arrow of [the shape element](shape-element.md) has an `svg` element that covers
 the whole slide. The check therefore measures its `line` element, and not the `svg` element.
-The check measures the `svg` element of [the chart element](chart-element.md). The table of a
-chart is for a screen reader, so the check does not measure it. The check also does not
-measure the text of [a stat](stat-element.md) for a screen reader, for the same reason.
+The check measures the `svg` element of [the chart element](chart-element.md).
+
+The check does not measure a text that only a screen reader reads. These are the examples:
+
+- the table of a chart,
+- the text of [a stat](stat-element.md) for a screen reader,
+- the list of [a tree](tree-element.md) and of [a graph](diagram-element.md),
+- [a hidden caption](table-element.md) of a table,
+- a text with a class of the deck that cuts its box to 1 pixel, or to nothing with
+  `clip-path: inset(50%)`.
 
 The check measures what an element shows, and not its box. A tag of the content shows its
 box. Each other element shows its text and its content, so the check measures the smallest
@@ -129,8 +136,10 @@ the window. It holds:
 - the button `Close`, which removes the report.
 
 The name of an element is its kind and the first 40 characters of its text. An image gives
-its `alt` text, and a diagram gives the `title` of its SVG. For small text and for the slide
-number, a chart gives its title. A tree then gives the `aria-label` of its first list: its
+its `alt` text, a chart gives its title, and a diagram gives the `title` of its SVG. The name
+does not hold a text that only a screen reader reads, except when the element has no other
+text. It also does not hold the small copies of a tree with frames, which show on paper. For
+small text and for the slide number, a tree gives the `aria-label` of its first list: its
 title, and for a tree with frames, also the label of its first frame.
 
 The console of the browser gets one warning for each problem, with the text of its link.

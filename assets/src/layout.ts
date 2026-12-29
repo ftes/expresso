@@ -269,19 +269,24 @@ function named(measured: Element): Element {
   return measured.closest(ELEMENTS) ?? measured;
 }
 
-// The name of an element for the report. An image gives its alt text, and a
-// diagram gives the title of its SVG.
+// The name of an element for the report. An image gives its alt text. A chart
+// gives its title, which its SVG holds in `aria-label`, because the text of the
+// SVG starts with the numbers of an axis. A diagram gives the title of its SVG.
 function name(measured: Element): string {
   const element = named(measured);
   const image = element.querySelector("img");
   if (image !== null) {
     return label(kind(element), image.alt);
   }
+  const chart = element.querySelector(":scope.chart > svg");
+  if (chart !== null) {
+    return label("chart", chart.getAttribute("aria-label") ?? "");
+  }
   const title = element.querySelector("svg > title");
   if (title !== null) {
     return label(kind(element), title.textContent ?? "");
   }
-  return label(kind(element), element.textContent ?? "");
+  return label(kind(element), words(element));
 }
 
 // The name of the element of a slide that holds a node, such as
@@ -292,10 +297,50 @@ export function owner(node: Element): string | null {
   return node.closest(ELEMENTS) === null ? null : name(node);
 }
 
-// The texts for a screen reader. The style sheet hides each from the eye in a
-// box of 1 px, and its text runs out of that box, so the check skips them.
-const SCREEN_READER =
-  ".chart-table, .stat-text, .table-caption-hidden, .tree-list, .graph-list";
+// Tell if only a screen reader reads the text of an element. The style sheet
+// cuts the whole box of such an element, or of an element around it, with a
+// `clip-path`. A class of a deck can also cut a box of 1 px with `overflow`.
+// The function reads the computed style, so a new class needs no change here.
+// The result does not depend on the step or on the view, so each copy of an
+// element has the same name.
+export function unseen(element: Element): boolean {
+  for (
+    let each: Element | null = element;
+    each !== null;
+    each = each.parentElement
+  ) {
+    const style = getComputedStyle(each);
+    if (
+      style.clipPath === "inset(50%)" ||
+      (style.overflowX !== "visible" &&
+        parseFloat(style.width) <= 1 &&
+        parseFloat(style.height) <= 1)
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+// The text of an element for its name. A text for a screen reader is not in the
+// result, because it often repeats the text that the eye sees. The small copies
+// of a tree with frames, for paper, also repeat its text. An element with no
+// other text gives the text for a screen reader, so it keeps a useful name.
+export function words(element: Element): string {
+  const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+  let found = "";
+  for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+    const parent = node.parentElement;
+    if (
+      parent !== null &&
+      parent.closest(".tree-frames") === null &&
+      !unseen(parent)
+    ) {
+      found += node.textContent ?? "";
+    }
+  }
+  return found.trim() === "" ? (element.textContent ?? "") : found;
+}
 
 function shown(element: Element): boolean {
   const style = getComputedStyle(element);
@@ -342,7 +387,7 @@ function texts(element: Element): [Node, Element][] {
       (node.textContent ?? "").trim() !== "" &&
       parent !== null &&
       shown(parent) &&
-      parent.closest(SCREEN_READER) === null
+      !unseen(parent)
     ) {
       found.push([node, parent]);
     }
@@ -670,16 +715,10 @@ function seen(text: Element): boolean {
   return (text.textContent ?? "").trim() !== "" && visible(text);
 }
 
-// The name for the report of the element that holds an SVG. Another tag gets
-// its name from `name`.
-// The name of a chart is its title, which its SVG holds in `aria-label`. A
-// tree gives the `aria-label` of its first list. A diagram gives the title of
-// its SVG.
+// The name for the report of the element that holds an SVG. A tree gives the
+// `aria-label` of its first list. Each other element gets its name from `name`.
 function scaledName(svg: Element): string {
   const parent = svg.parentElement;
-  if (parent?.matches(".chart") === true) {
-    return label("chart", svg.getAttribute("aria-label") ?? "");
-  }
   if (parent?.matches(".tree") === true) {
     const list = parent.querySelector(".tree-list");
     return label("tree", list?.getAttribute("aria-label") ?? "");
