@@ -68,6 +68,12 @@ defmodule Expresso.Presenter.DocumentTest do
              |> Enum.flat_map(&LazyHTML.attribute(&1, "data-step")) ==
                ["1", "3", "2"]
 
+      # The accessibility check reads the number of the slide of a copy.
+      assert menu
+             |> LazyHTML.query("section.menu-thumb")
+             |> Enum.flat_map(&LazyHTML.attribute(&1, "data-slide")) ==
+               ["1", "2", "3"]
+
       assert texts(menu, ".menu-name") ==
                ["slide 1", "slide 2", "slide 3"]
     end

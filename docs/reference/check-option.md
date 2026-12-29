@@ -83,9 +83,18 @@ axe-core. The time of each animation is zero, so axe-core reads the final color 
 element.
 
 The check gives each rule on each element one time, at the first step or view that has it.
-The overview and the handout view hold a copy of each slide, and a copy has the name of its
-element. Therefore a view gives only the elements that no step gave. Two elements with the
-same kind and the same text count as one element.
+Two elements of one slide with the same kind and the same text count as one element. The same
+text on two slides gives two problems, one for each slide.
+
+The menu, the overview and the handout view hold a copy of each slide. A copy counts as the
+element of its slide. Therefore a view gives only the elements that no step gave. A problem of
+a view does not give the number of a slide, and it gives each name one time.
+
+A part of a [template](template-option.md) is not an element of a slide. An example is the name
+of the deck, which the default template writes at the top of each slide. axe-core gives a CSS
+selector for it, and the selector is different on each slide and in each copy. Thus each slide
+and each view with a copy gives a problem. The rule `background-contrast` gives the text and no
+selector, so the same text on each slide gives one problem for the deck.
 
 ### Sizes of the page
 

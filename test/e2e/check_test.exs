@@ -149,6 +149,53 @@ defmodule Expresso.E2E.CheckTest do
     refute output =~ ".low"
   end
 
+  # The same text on two slides, with a low contrast and with an `area` that has
+  # no alternative text. Slide 1 shows it at two steps. The overview, the
+  # handout view and the menu hold a copy of each slide. axe-core reads the
+  # contrast in the first two only, and it reads the `area` in each copy.
+  @same """
+  defmodule SameCheckDeck do
+    use Expresso
+
+    name "same check deck"
+    css ".low { color: #dddddd; background: #ffffff; }"
+
+    text = ~S(A pale text <map name="m"><area href="https://example.com"></map>)
+
+    slide "one" do
+      heading "One"
+      steps 2
+      text_area(text: text, class: "low")
+    end
+
+    slide "two" do
+      heading "Two"
+      text_area(text: text, class: "low")
+    end
+  end
+  """
+
+  test "--check=a11y names the same text on two slides one time for each slide", %{tmp_dir: dir} do
+    {status, output} = check(dir, @same, :a11y)
+
+    assert status == 1
+
+    problems =
+      for "  - " <> line <- String.split(output, "\n"), line =~ "the text area" do
+        [where, rule, _help, element] = String.split(line, ~r/: |, (?=Elem|Active)/)
+        {where, rule, element}
+      end
+
+    assert Enum.sort(problems) == [
+             {"Slide 1 “one”, step 1", "area-alt", "the text area “A pale text”"},
+             {"Slide 1 “one”, step 1", "color-contrast", "the text area “A pale text”"},
+             {"Slide 2 “two”, step 1", "area-alt", "the text area “A pale text”"},
+             {"Slide 2 “two”, step 1", "color-contrast", "the text area “A pale text”"}
+           ]
+
+    assert String.ends_with?(output, "\n4 problems.\n")
+  end
+
   test "--check=a11y gives the error that stops the check, and each problem of the layout",
        %{tmp_dir: dir} do
     # An axe-core whose run rejects.

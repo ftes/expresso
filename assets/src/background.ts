@@ -24,6 +24,10 @@ export type Box = Readonly<{
   height: number;
 }>;
 
+// The name of a text for the report. `owned` tells if the text is in an
+// element of the slide, and not in a part of a template.
+export type Measured = Readonly<{ name: string; owned: boolean }>;
+
 // The most pixels in the width of the canvas.
 export const WIDTH = 480;
 
@@ -380,15 +384,18 @@ function userScale(element: Element, slide: Element): number {
 }
 
 // The name of an element for the report: the name that the layout check
-// gives, or the start of its text for a part of a template, such as a
-// heading.
-function nameOf(element: Element): string {
+// gives, or the start of its text for a part of a template, such as the name
+// of the deck in the title bar.
+function nameOf(element: Element): Measured {
   const name = owner(element);
   if (name !== null) {
-    return `the ${name}`;
+    return { name: `the ${name}`, owned: true };
   }
   const text = words(element).replace(/\s+/g, " ").trim();
-  return `the text “${text.length > 30 ? `${text.slice(0, 30)}…` : text}”`;
+  return {
+    name: `the text “${text.length > 30 ? `${text.slice(0, 30)}…` : text}”`,
+    owned: false,
+  };
 }
 
 // The share of the color of a text that shows: the product of the `opacity`
@@ -414,13 +421,13 @@ function shown(element: Element, slide: Element): number {
   return product;
 }
 
-// Return the name of each element of a slide whose text has less than its
-// minimum contrast on the background of the slide. A slide with no
-// `background` option returns no name. A text that does not show, such as a
-// text with a transparent color, a text that only a screen reader reads, and a
-// text on a background of its own, are not in the result. A text with a color
-// that does not resolve is in the result.
-export function measure(slide: Element): string[] {
+// Return the name of each text of a slide that has less than its minimum
+// contrast on the background of the slide. Two texts of one element have the
+// same name. A slide with no `background` option returns no name. A text that
+// does not show, such as a text with a transparent color, a text that only a
+// screen reader reads, and a text on a background of its own, are not in the
+// result. A text with a color that does not resolve is in the result.
+export function measure(slide: Element): Measured[] {
   const background = slide.querySelector(":scope > .slide-background");
   const area = slide.getBoundingClientRect();
   if (background === null || area.width === 0 || area.height === 0) {
@@ -442,7 +449,7 @@ export function measure(slide: Element): string[] {
   context.fillRect(0, 0, canvas.width, canvas.height);
   draw(context, background, canvas.width, canvas.height, probe);
 
-  const names: string[] = [];
+  const texts: Measured[] = [];
   const range = document.createRange();
   const walker = document.createTreeWalker(slide, NodeFilter.SHOW_TEXT);
   for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
@@ -507,8 +514,8 @@ export function measure(slide: Element): string[] {
       return lowest(color.rgb, pixels, color.alpha) < least;
     });
     if (failed) {
-      names.push(nameOf(element));
+      texts.push(nameOf(element));
     }
   }
-  return Array.from(new Set(names));
+  return texts;
 }

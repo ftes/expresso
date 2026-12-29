@@ -273,6 +273,13 @@ These are the reasons for its design:
   with only the rules of the WCAG tags, or with `color-contrast` only at the later steps
   of a slide, was not faster, because the fixed cost stays. Each of the 80 example decks
   gave the same findings before and after.
+- **A finding knows the slide of its element.** The report gives each rule on each element
+  one time. The name of an element is its kind and the start of its text, so two slides can
+  have two elements with the same name. `first` in `check.ts` thus compares the rule, the name
+  and the number of the slide. A copy of a slide in the menu, in the overview or in the handout
+  view has the number in `data-slide`, so a view gives only the elements that no step gave. An
+  element outside each element of a slide, such as an entry of the menu, has no slide. The
+  check then compares its name only.
 - **The page measures the text on the background of a slide.** axe-core gives no contrast
   for a text on an image or on a gradient. At each step, `measure` in `background.ts`
   draws the layers of the `background` option on a canvas, and it compares the color of

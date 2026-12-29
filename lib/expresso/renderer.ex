@@ -169,7 +169,8 @@ defmodule Expresso.Renderer do
 
   # The menu of the slides and their steps. `m` shows it. A row of a slide
   # holds a small copy of the last step of the slide, and the overlay rules
-  # show that step because the copy is a `section` with `data-step`. A row of
+  # show that step because the copy is a `section` with `data-step`. The
+  # accessibility check reads the number of its slide in `data-slide`. A row of
   # a step holds its number and its label. A slide with one step and no label
   # gets `data-single` on the row of its step, and the style sheet puts that
   # row over the row of the slide. A click on a row runs its
@@ -186,6 +187,7 @@ defmodule Expresso.Renderer do
             li class: "menu-group", role: "none", data_hidden: Expresso.Slide.hidden?(slide) do
               div class: "menu-slide", data_commands: menu_commands(first) do
                 section class: Expresso.Element.classes("menu-thumb", slide.metadata[:class]),
+                        data_slide: slide.metadata.slide_number,
                         data_step: Expresso.Overlay.Render.max_step(slide),
                         aria_hidden: "true",
                         inert: true do

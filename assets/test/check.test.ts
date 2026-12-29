@@ -8,7 +8,7 @@ import {
   first,
   write,
 } from "../src/check.ts";
-import type { Axe, Finding } from "../src/check.ts";
+import type { Axe, Failed, Found } from "../src/check.ts";
 import { HELP } from "../src/background.ts";
 
 // A stub of the parts of the document that the check reads: the style of the
@@ -41,78 +41,162 @@ function stubDocument(): {
   return { properties, appended, body };
 }
 
-const finding = (
-  where: string,
-  rule: string,
-  ...elements: string[]
-): Finding => ({
+const found = (where: string, rule: string, ...elements: Failed[]): Found => ({
   where,
   rule,
   help: "Help",
   elements,
 });
 
-test("first keeps the first finding of each rule on each element", () => {
-  const findings = [
-    finding("Slide 1, step 1", "color-contrast", "the text area “a”"),
-    finding("Slide 1, step 2", "color-contrast", "the text area “a”"),
-    finding("Slide 1, step 2", "color-contrast", "the list “b”"),
-    finding("The menu", "region", "the text area “a”"),
-  ];
-  assert.deepEqual(first(findings), [findings[0], findings[2], findings[3]]);
+// An element of the slide with the number, or an element outside each element
+// of a slide for null.
+const on = (slide: number | null, name: string): Failed => ({ name, slide });
+
+// The place and the names of each finding that `first` keeps.
+const kept = (findings: readonly Found[]): [string, ...string[]][] =>
+  first(findings).map(({ where, elements }) => [where, ...elements]);
+
+test("first keeps the first finding of each rule on each element of a slide", () => {
+  const area = on(1, "the text area “a”");
+  assert.deepEqual(
+    first([
+      found("Slide 1, step 1", "color-contrast", area),
+      found("Slide 1, step 2", "color-contrast", area),
+      found("Slide 1, step 2", "color-contrast", on(1, "the list “b”")),
+      found("The menu", "region", area),
+    ]),
+    [
+      ["Slide 1, step 1", "color-contrast", "the text area “a”"],
+      ["Slide 1, step 2", "color-contrast", "the list “b”"],
+      ["The menu", "region", "the text area “a”"],
+    ].map(([where, rule, name]) => ({
+      where,
+      rule,
+      help: "Help",
+      elements: [name],
+    })),
+  );
+});
+
+test("first keeps the elements with the same name on two slides", () => {
+  assert.deepEqual(
+    kept([
+      found("Slide 1, step 1", "color-contrast", on(1, "the list “a”")),
+      found("Slide 1, step 2", "color-contrast", on(1, "the list “a”")),
+      found("Slide 2, step 1", "color-contrast", on(2, "the list “a”")),
+      found("Slide 2, step 2", "color-contrast", on(2, "the list “a”")),
+    ]),
+    [
+      ["Slide 1, step 1", "the list “a”"],
+      ["Slide 2, step 1", "the list “a”"],
+    ],
+  );
+});
+
+test("first keeps an element outside each element of a slide one time for the deck", () => {
+  assert.deepEqual(
+    kept([
+      found("Slide 1, step 1", "background-contrast", on(null, "the text “d”")),
+      found("Slide 2, step 1", "background-contrast", on(null, "the text “d”")),
+      found("The menu", "region", on(null, "#menu > li")),
+      found("The overview", "region", on(null, "#menu > li")),
+    ]),
+    [
+      ["Slide 1, step 1", "the text “d”"],
+      ["The menu", "#menu > li"],
+    ],
+  );
 });
 
 test("first keeps only the elements of a view that no step gave", () => {
-  const findings = [
-    finding("Slide 1, step 1", "color-contrast", "the text area “a”"),
-    finding(
-      "The overview",
-      "color-contrast",
-      "the text area “a”",
-      "#menu > li",
-    ),
-    finding("The handout view", "color-contrast", "the text area “a”"),
-  ];
-  assert.deepEqual(first(findings), [
-    findings[0],
-    finding("The overview", "color-contrast", "#menu > li"),
-  ]);
+  assert.deepEqual(
+    kept([
+      found("Slide 1, step 1", "color-contrast", on(1, "the list “a”")),
+      found("Slide 2, step 1", "color-contrast", on(2, "the list “b”")),
+      found(
+        "The overview",
+        "color-contrast",
+        on(1, "the list “a”"),
+        on(2, "the list “b”"),
+        on(3, "the list “a”"),
+        on(null, "#menu > li"),
+      ),
+      found("The handout view", "color-contrast", on(3, "the list “a”")),
+    ]),
+    [
+      ["Slide 1, step 1", "the list “a”"],
+      ["Slide 2, step 1", "the list “b”"],
+      ["The overview", "the list “a”", "#menu > li"],
+    ],
+  );
 });
 
-test("describe names the element of a slide, and keeps another selector", () => {
-  const area = {
-    classList: {
-      contains: (name: string) => name === "text-area",
-      0: "text-area",
-    },
-    tagName: "DIV",
-    textContent: "  Grey   on grey  ",
-    querySelector: () => null,
-    closest: (selector: string) =>
-      selector.includes(".text-area") ? area : null,
-    parentElement: null,
+test("first gives one name for the copies of two slides in a view", () => {
+  assert.deepEqual(
+    kept([
+      found(
+        "The overview",
+        "color-contrast",
+        on(1, "the list “a”"),
+        on(2, "the list “a”"),
+      ),
+      found(
+        "The handout view",
+        "color-contrast",
+        on(1, "the list “a”"),
+        on(2, "the list “a”"),
+      ),
+    ]),
+    [["The overview", "the list “a”"]],
+  );
+});
+
+test("describe names the element of a slide and its slide, and keeps another selector", () => {
+  // A text area in a section, or in no section for null.
+  const area = (section: { id: string; dataset: object } | null) => {
+    const element = {
+      classList: {
+        contains: (name: string) => name === "text-area",
+        0: "text-area",
+      },
+      tagName: "DIV",
+      textContent: "  Grey   on grey  ",
+      querySelector: () => null,
+      closest: (selector: string): unknown =>
+        selector.includes(".handout-page") ? section : element,
+      parentElement: null,
+    };
+    return element;
   };
-  const item = { closest: () => null };
-  const nodes = [{ textContent: area.textContent, parentElement: area }];
+  const elements: Record<string, unknown> = {
+    "#slide-12 > .text-area": area({ id: "slide-12", dataset: {} }),
+    ".handout-page > .text-area": area({ id: "", dataset: { slide: "7" } }),
+    ".sources > .text-area": area(null),
+    li: { closest: () => null },
+  };
   Object.assign(globalThis, {
     document: {
       querySelector: (selector: string) => {
         if (selector === "[") throw new Error("bad selector");
-        return selector === ".text-area"
-          ? area
-          : selector === "li"
-            ? item
-            : null;
+        return elements[selector] ?? null;
       },
-      createTreeWalker: () => ({ nextNode: () => nodes.shift() ?? null }),
+      createTreeWalker: (element: { textContent: string }) => {
+        const nodes = [
+          { textContent: element.textContent, parentElement: element },
+        ];
+        return { nextNode: () => nodes.shift() ?? null };
+      },
     },
     NodeFilter: { SHOW_TEXT: 4 },
     getComputedStyle: () => ({ clipPath: "none", overflowX: "visible" }),
   });
-  assert.equal(describe(".text-area"), "the text area “Grey on grey”");
-  assert.equal(describe("li"), "li");
-  assert.equal(describe(".none"), ".none");
-  assert.equal(describe("["), "[");
+  const name = "the text area “Grey on grey”";
+  assert.deepEqual(describe("#slide-12 > .text-area"), { name, slide: 12 });
+  assert.deepEqual(describe(".handout-page > .text-area"), { name, slide: 7 });
+  assert.deepEqual(describe(".sources > .text-area"), { name, slide: null });
+  for (const selector of ["li", ".none", "["]) {
+    assert.deepEqual(describe(selector), { name: selector, slide: null });
+  }
 });
 
 test("detach takes the parts outside the slides out, and puts them back in their places", () => {
@@ -191,7 +275,7 @@ test("accessibility reads the slide of each step, then the document in each view
     (index) => shown.push(`step ${index}`),
     [["The menu", () => shown.push("menu")]],
     axe,
-    (selector) => `the element ${selector}`,
+    (selector) => ({ name: `the element ${selector}`, slide: 2 }),
   );
 
   assert.deepEqual(shown, ["step 0", "step 1", "step 2", "menu"]);
@@ -222,15 +306,21 @@ test("accessibility gives a finding for each step with a text that fails on the 
       { slide: 1, step: 1 },
       { slide: 2, step: 1 },
       { slide: 2, step: 2 },
+      { slide: 3, step: 1 },
     ],
     () => undefined,
     [],
     axe,
-    (selector) => selector,
+    (selector) => ({ name: selector, slide: null }),
     (slide) => {
       measured.push(slide);
       const id = (slide as { id?: string }).id;
-      return id === "slide-2" ? ["the heading “Dark on dark”"] : [];
+      return id === "slide-1"
+        ? []
+        : [
+            { name: "the text “The deck”", owned: false },
+            { name: "the heading “Dark on dark”", owned: true },
+          ];
     },
   );
 
@@ -238,13 +328,21 @@ test("accessibility gives a finding for each step with a text that fails on the 
     { id: "slide-1" },
     { id: "slide-2" },
     { id: "slide-2" },
+    { id: "slide-3" },
   ]);
   // The same element at the next step of the slide gives no second finding.
+  // The same heading on the next slide gives one, and the name of the deck in
+  // the title bar does not.
+  const finding = { rule: "background-contrast", help: HELP };
   assert.deepEqual(findings, [
     {
+      ...finding,
       where: "Slide 2, step 1",
-      rule: "background-contrast",
-      help: HELP,
+      elements: ["the text “The deck”", "the heading “Dark on dark”"],
+    },
+    {
+      ...finding,
+      where: "Slide 3, step 1",
       elements: ["the heading “Dark on dark”"],
     },
   ]);
