@@ -162,8 +162,12 @@ test("describe names the element of a slide and its slide, and keeps another sel
       tagName: "DIV",
       textContent: "  Grey   on grey  ",
       querySelector: () => null,
-      closest: (selector: string): unknown =>
-        selector.includes(".handout-page") ? section : element,
+      // The text area is not in a `style` or in a similar element, so its text
+      // counts for the name.
+      closest: (selector: string): unknown => {
+        if (selector.includes("style")) return null;
+        return selector.includes(".handout-page") ? section : element;
+      },
       parentElement: null,
     };
     return element;
