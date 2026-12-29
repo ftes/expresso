@@ -519,8 +519,14 @@ defmodule Expresso.Renderer do
   # The present view gives `typed: true`. The body then holds each character
   # of an element with `effect :type` in its own `span`, from
   # `Expresso.Overlay.Typewriter.wrap/1`. A page of the handout view and a
-  # copy in the menu do not move, so they keep the text as it is.
+  # copy in the menu do not move, so they keep the text as it is. A toc in such
+  # a copy is no landmark, as `Expresso.Element.Toc.copy/1` tells.
   defp slide_parts(assigns) do
+    assigns =
+      if assigns[:typed],
+        do: assigns,
+        else: Map.update!(assigns, :slide, &Expresso.Element.Toc.copy/1)
+
     body = Expresso.Template.render_slide_template(%{deck: assigns.deck, slide: assigns.slide})
     body = if assigns[:typed], do: typed(body), else: body
 

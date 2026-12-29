@@ -2257,6 +2257,12 @@ this design:
   the toc, so each entry gets `toc-earlier`, `toc-current`, `toc-later` or `toc-none`. The
   class of the `progress` option selects the rules that dim, check or strike, and a deck
   can write rules of its own for the same classes.
+- **A landmark in the present view only.** The `nav` is a landmark with the name
+  "Contents". The overview shows a copy of each slide, and the handout view can show a copy
+  of each step. Two landmarks with one name do not pass axe-core, and the user cannot select
+  one of them by its name. `Expresso.Element.Toc.copy/1` thus makes the toc of a copy a
+  `div` with the role `group` and the same name. A name with the number of the slide is not
+  sufficient, because two pages of the handout view can show one slide.
 - **The metadata holds the section of each slide.** A template reads `:section` and writes
   it in a header. The `meta` option of a slide can still give a value of its own.
 

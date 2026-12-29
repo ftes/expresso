@@ -51,6 +51,34 @@ defmodule Expresso.TocElementTest do
            ]
   end
 
+  # The toc of slide 2 is in a text box. The slide has two steps, so the
+  # handout view has two pages for it.
+  test "a toc is a landmark in the present view, and a group in each copy of its slide" do
+    box = Builder.text_box(elements: [Builder.toc()])
+    later = Builder.text_area(text: "Later", at: 2)
+
+    document =
+      [
+        Builder.slide("contents", elements: [Builder.toc()]),
+        Builder.slide("one", section: "One", elements: [box, later])
+      ]
+      |> Builder.deck(name: "copies")
+      |> document()
+
+    names = fn selector ->
+      document |> LazyHTML.query(selector) |> LazyHTML.attribute("aria-label")
+    end
+
+    assert names.(".screen nav.toc") == ["Contents", "Contents"]
+    assert count(document, ".screen .toc") == 2
+
+    for {copies, number} <- [{".handout", 3}, {"#menu", 2}] do
+      assert names.("#{copies} div.toc[role=group]") == List.duplicate("Contents", number)
+      assert count(document, "#{copies} .toc") == number
+      assert texts(document, "#{copies} .toc > ol > li > a") == List.duplicate("One", number)
+    end
+  end
+
   test "a toc before the first section marks no entry" do
     document = document(deck(1, Builder.toc()))
 

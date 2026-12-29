@@ -87,11 +87,22 @@ keeps the attention of the audience on the newest entry.
 
 ## HTML
 
-The renderer writes a `nav` with the label "Contents" and the classes `toc` and
-`toc-<progress>`, such as `toc-dim-rest`. The `nav` holds an `ol` with one `li` for each
-entry. Each `li` has the class `toc-entry` and one of `toc-earlier`, `toc-current`,
-`toc-later` or `toc-none`. The entry of the current section has
-`aria-current="location"`, so a screen reader names it.
+The root element of a toc has the label "Contents" and the classes `toc` and
+`toc-<progress>`, such as `toc-dim-rest`. Its tag depends on the view:
+
+| View | Root element | For a screen reader |
+| --- | --- | --- |
+| The present view | `nav` | A landmark with the name "Contents". |
+| A page of the handout view, also in the overview and in the speaker view | `div` with `role="group"` | A group with the name "Contents", and no landmark. |
+| The picture of a slide in the menu | `div` with `role="group"` | Nothing, because the picture is `inert`. |
+
+The overview and the handout view can show the toc of more than one slide, and two landmarks
+of one view must not have the same role and the same name. For a rule in the `css` option of the deck, use the class `toc`
+and not the tag. The rule then applies in each view.
+
+The root element holds an `ol` with one `li` for each entry. Each `li` has the class
+`toc-entry` and one of `toc-earlier`, `toc-current`, `toc-later` or `toc-none`. The entry of
+the current section has `aria-current="location"`, so a screen reader names it.
 
 Each title is a link of the [goto option](goto-option.md) with the class `toc-link`. A
 click on it in the present view goes to the first slide of its section, at its first step. The title is text, and not HTML.

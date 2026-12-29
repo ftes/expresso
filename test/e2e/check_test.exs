@@ -501,6 +501,37 @@ defmodule Expresso.E2E.CheckTest do
     assert String.ends_with?(output, "\nNo problems.\n")
   end
 
+  # The overview shows two slides with a toc, and the handout view shows two
+  # pages of slide 1.
+  @toc """
+  defmodule TocCheckDeck do
+    use Expresso
+
+    name "toc check deck"
+    handout :all
+
+    slide "one" do
+      heading "One"
+      section "First"
+      steps 2
+      toc()
+    end
+
+    slide "two" do
+      heading "Two"
+      section "Second"
+      toc()
+    end
+  end
+  """
+
+  test "--check=a11y finds no problem in a deck with a toc on two slides", %{tmp_dir: dir} do
+    {status, output} = check(dir, @toc, :a11y)
+
+    assert {status, output} == {0, output}
+    assert String.ends_with?(output, "\nNo problems.\n")
+  end
+
   test "--check=a11y finds no problem in a good deck", %{tmp_dir: dir} do
     {status, output} = check(dir, @good, :a11y)
 
