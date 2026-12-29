@@ -1879,6 +1879,39 @@ body[data-view="handout"] .chart-frames {
   transition: border-bottom-color var(--dur) var(--ease);
 }
 /*
+ * The bar of the state `highlight` of a row is on the first cell of the row.
+ * A pseudo-element of a `tr` is a child of the `tr` that is not a cell. CSS
+ * puts such a child into an anonymous cell, also with an absolute position.
+ * That cell took the first column, and each cell of the row moved. A row with
+ * a different state, such as `dim`, moved too, because each element with an
+ * `on` entity has the pseudo-element.
+ *
+ * The first cell is the containing block of the bar. WebKit does not make a
+ * `tr` a containing block from its filter or its transform, and the bar then
+ * had the height of the table. The borders collapse, so one half of each line
+ * is outside the containing block, and `inset-block` adds it to the bar. The
+ * cell inherits `--highlight-bar` from the row. The rule of the bar for the
+ * other elements gives the reasons for the other declarations.
+ */
+.table tr[data-el]::before {
+  content: none;
+}
+.table tr[data-el] > :first-child {
+  position: relative;
+}
+.table tr[data-el] > :first-child::before {
+  content: "";
+  position: absolute;
+  inset-block: calc(-0.5 * var(--line-px));
+  inset-inline-start: -0.4rem;
+  width: 0.15rem;
+  background-color: var(--accent);
+  opacity: var(--highlight-bar);
+  pointer-events: none;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+/*
  * The caption of a table names it. With `caption_hidden`, the rule of the
  * hidden texts below hides it from the eye and not from a screen reader.
  */
@@ -2351,7 +2384,8 @@ body[data-view="handout"] .chart-frames {
  * copies it into `--highlight-bar` for the pseudo-element. A line and a token
  * of code have their own bars. A part of a text is in a line of text. A part
  * of a diagram, a part of a formula and a series of a chart are in an SVG or
- * in MathML, where a pseudo-element does not show. These get no bar.
+ * in MathML, where a pseudo-element does not show. These get no bar. The bar
+ * of a row of a table has its own rules, after the rules of `.table`.
  *
  * The marker of an item and the number of a footnote are at the left of the
  * element, so the bar of an item is at the left of the list, and the bar of
@@ -4479,6 +4513,10 @@ body[data-view="handout"][data-print-notes="false"] .notes {
     opacity: var(--line-bar);
   }
   [data-el]:not(.line, .code-token, [data-text-part], svg *, math *)::before {
+    forced-color-adjust: none;
+    background-color: CanvasText;
+  }
+  .table tr[data-el] > :first-child::before {
     forced-color-adjust: none;
     background-color: CanvasText;
   }

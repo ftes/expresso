@@ -161,6 +161,11 @@ different element. The maintainer selected a mark, and not a warning of the comp
 - The bar is a `::before` pseudo-element with an absolute position, so the content of the
   element does not move. The filter and the transform of an element with an identity make
   the element the containing block of the bar.
+- The bar of a row of a table is a pseudo-element of the first cell, and not of the `tr`.
+  CSS puts each child of a `tr` that is not a cell into an anonymous cell, also with an
+  absolute position. In issue #834, that cell took the first column and each cell of a row
+  with an `on` entity moved. The first cell has `position: relative`, because WebKit does
+  not make a `tr` a containing block from its filter or its transform.
 - The compiler registers `--highlight` with no inheritance. The element copies the value
   into `--highlight-bar`, which the pseudo-element reads.
 - The bar is a background color, and not a `box-shadow`. In forced colors, it has the

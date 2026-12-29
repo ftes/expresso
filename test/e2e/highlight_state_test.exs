@@ -29,6 +29,8 @@ defmodule Expresso.E2E.HighlightStateTest do
         row ["j", "The next step"] do
           on 2, state: :highlight
         end
+
+        row ["k", "The step before"]
       end
 
       code "elixir" do
@@ -90,6 +92,10 @@ defmodule Expresso.E2E.HighlightStateTest do
 
   @accent "rgb(52, 101, 164)"
 
+  # A function of JavaScript that returns the element with the bar. The bar of
+  # a row of a table is on its first cell.
+  @owner ~s|((element) => element.matches("tr") ? element.firstElementChild : element)|
+
   # The computed style of the bar of each element, and the size of the bar
   # and of the element.
   defp bars(page, scope, slide) do
@@ -98,7 +104,7 @@ defmodule Expresso.E2E.HighlightStateTest do
     js(page, """
     #{JSON.encode!(selectors)}.map((selector) => {
       const element = document.querySelector(#{JSON.encode!(scope)} + " " + selector);
-      const bar = getComputedStyle(element, "::before");
+      const bar = getComputedStyle(#{@owner}(element), "::before");
       return {
         selector,
         content: bar.content,
@@ -132,8 +138,10 @@ defmodule Expresso.E2E.HighlightStateTest do
   defp wait_for_bars(page, scope, slide) do
     wait_for(page, """
     #{JSON.encode!(Map.fetch!(@elements, slide))}.every((selector) =>
-      getComputedStyle(document.querySelector(#{JSON.encode!(scope)} + " " + selector), "::before")
-        .opacity === "1")
+      getComputedStyle(
+        #{@owner}(document.querySelector(#{JSON.encode!(scope)} + " " + selector)),
+        "::before"
+      ).opacity === "1")
     """)
   end
 
