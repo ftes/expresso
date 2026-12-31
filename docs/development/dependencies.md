@@ -107,8 +107,8 @@ package, because c8 and StrykerJS both need them:
 
 | Package | Version | Reason |
 | --- | --- | --- |
-| `glob` | 14.0.6 | c8 12.0.0 needs `test-exclude` 8.0.0, and `@stryker-mutator/tap-runner` 10.1.1 needs `glob` `~13.0.0`. Each version of that range has GHSA-qxr8-q827-836c, which 14.0.6 corrects. |
-| `minimatch` | 11.0.10 | `test-exclude` 8.0.0 asks for `minimatch` `^10.2.2`, and `@stryker-mutator/core` 10.1.1 asks for `~10.2.4`. Each version of that range has GHSA-g3hv-75wg-m249 and GHSA-c859-jr93-m5j4, which 11.0.8 corrects. |
+| `glob` | 15.0.20 | `test-exclude` 8.0.0, which c8 needs, and `@stryker-mutator/tap-runner` 10.2.0 ask for `glob` 13. The first version without an advisory is 15.0.14, because of GHSA-w4g8-mp59-hhc3. |
+| `minimatch` | 11.0.31 | `test-exclude` 8.0.0 and `@stryker-mutator/core` 10.2.0 ask for `minimatch` 10. The first version without an advisory is 11.0.25, because of GHSA-p9q2-3w37-w9wr. |
 | `qs`, under `typed-rest-client` | 6.16.1 | `typed-rest-client` 2.3.1, which StrykerJS needs, asks for `qs` 6.15.1 exactly. That version has four advisories, for example GHSA-q8mj-m7cp-5q26, which 6.16.1 corrects. |
 
 `npm test` and `npm run mutate` pass with these versions, and c8 counts the same files.
