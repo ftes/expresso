@@ -1,9 +1,8 @@
 defmodule Expresso.E2E.DrawingTest do
-  use Expresso.E2E, async: false
+  use Expresso.E2E, async: true
 
-  alias PlaywrightEx.Page
-
-  # Slide 1 has two steps, and slide 2 has one step.
+  # Slide 1 has two steps, and slide 2 has one step. Slide 3 has an image,
+  # which the browser can drag.
   defmodule Deck do
     use Expresso
 
@@ -21,6 +20,10 @@ defmodule Expresso.E2E.DrawingTest do
       text_box do
         text_area(text: "Two")
       end
+    end
+
+    slide "three" do
+      image "test/fixtures/dot.png", alt: "A dot", width: "30%"
     end
   end
 
@@ -45,14 +48,13 @@ defmodule Expresso.E2E.DrawingTest do
       """)
 
     move = fn {x, y} ->
-      {:ok, _result} =
-        Page.mouse_move(page.guid, timeout: 10_000, x: left + x * width, y: top + y * height)
+      Mouse.move!(Page.mouse(page), left + x * width, top + y * height)
     end
 
     move.(first)
-    {:ok, _result} = Page.mouse_down(page.guid, timeout: 10_000)
+    Mouse.down!(Page.mouse(page))
     Enum.each(rest, move)
-    {:ok, _result} = Page.mouse_up(page.guid, timeout: 10_000)
+    Mouse.up!(Page.mouse(page))
     page
   end
 
@@ -157,18 +159,18 @@ defmodule Expresso.E2E.DrawingTest do
     wait_for(audience, count_js(1))
 
     speaker |> press("j")
-    wait_for(audience, "location.hash === '#1.2'")
+    Expect.to_have_url!(audience, ~r/#1\.2$/)
     assert length(lines(audience)) == 1
     assert length(lines(speaker)) == 1
 
     speaker |> press("j")
-    wait_for(audience, "location.hash === '#2.1'")
+    Expect.to_have_url!(audience, ~r/#2\.1$/)
     wait_for(audience, count_js(0))
     assert lines(speaker) == []
 
     # The drawing does not come back with the slide.
     speaker |> press("k")
-    wait_for(audience, "location.hash === '#1.2'")
+    Expect.to_have_url!(audience, ~r/#1\.2$/)
     assert lines(audience) == []
   end
 
@@ -209,6 +211,27 @@ defmodule Expresso.E2E.DrawingTest do
 
     assert length(lines(audience)) == 1
     assert js(audience, "getSelection().toString()") == ""
+  end
+
+  test "a drag that starts on an image draws each point, and the browser does not drag the image",
+       %{audience: audience} do
+    audience |> press("j") |> press("j") |> press("j")
+    wait_for(audience, "location.hash === '#3.1'")
+
+    [left, top, width, height] =
+      js(audience, """
+      (() => {
+        const box = document.querySelector(".screen img").getBoundingClientRect();
+        return [box.left / innerWidth, box.top / innerHeight, box.width / innerWidth, box.height / innerHeight];
+      })()
+      """)
+
+    middle = top + height / 2
+    points = for part <- 0..9, do: {left + width * (0.2 + part * 0.06), middle}
+    audience |> press("x") |> drag(@screen, points)
+
+    assert [["drawing-pen", path]] = lines(audience)
+    assert length(String.split(path, "L")) == 10
   end
 
   test "the slide shows a cross while the drawing is on", %{audience: audience} do

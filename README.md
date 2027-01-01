@@ -56,7 +56,10 @@ Render it, and open `my_deck.html` in a browser:
 mix expresso my_deck.exs my_deck.html
 ```
 
-![Three steps forward, one step back, a black screen, and the last slide](https://raw.githubusercontent.com/rellen/expresso/media/present-keys.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/present-keys-dark.gif">
+  <img alt="Three steps forward, one step back, a black screen, and the last slide" src="https://raw.githubusercontent.com/rellen/expresso/media/present-keys.gif">
+</picture>
 
 Two more options help while you write a deck:
 
@@ -99,9 +102,10 @@ four types:
 ## Develop
 
 `mix check` runs each check: the compiler, the formatter, Credo, Dialyzer, Sobelow, the
-tests, the browser tests, the binary and its tests. `CONTRIBUTING.md` tells how to send a
-change. `docs/development.md` tells how to get the toolchain, run each check and make a
-binary. `CLAUDE.md` gives the conventions for a commit message and for prose.
+tests, the browser tests and the dependency test. `CONTRIBUTING.md` tells how to send a
+change. `docs/development.md` tells how to get the toolchain and run each check.
+`docs/development/git.md` gives the conventions for a branch and a commit message, and
+`docs/development/prose-style.md` gives the rules for English text.
 
 ## License
 

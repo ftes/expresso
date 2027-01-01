@@ -115,7 +115,7 @@ test("? lists the keys of the overview, and the next key closes only the list", 
   page.press("?");
   const texts = page.keys().map((row) => row.text);
   assert.ok(texts.includes("Select the next slide"));
-  assert.ok(texts.includes("Step 1 of the selected slide"));
+  assert.ok(texts.includes("First step of the selected slide"));
   assert.ok(!texts.includes("Handout view"));
 
   page.press("Enter");

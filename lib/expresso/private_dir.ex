@@ -119,8 +119,8 @@ defmodule Expresso.PrivateDir do
   end
 
   # The name only has to be hard to guess. `File.mkdir/1` and the mode 0700
-  # keep the directory private, so `:rand` is sufficient, and the release
-  # needs no `crypto` application.
+  # keep the directory private, so `:rand` is sufficient, and this function
+  # does not need `crypto`.
   defp random, do: 16 |> :rand.bytes() |> Base.encode32(case: :lower, padding: false)
 
   # The path comes from `create!/3`.

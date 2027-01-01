@@ -44,6 +44,12 @@ defmodule Expresso.Deck do
   the key leaves the hidden slides out. `docs/hidden-slides.md` gives the
   rules of a hidden slide.
 
+  The metadata can also hold `:scale`. The value `:fit` lets the text of a
+  slide grow in a window larger than 1280 by 720 pixels. The renderer then
+  writes `data-scale="fit"` on the `html` element. A deck without the
+  key, or with `:limit`, keeps the limit of 48 pixels for 1rem.
+  `docs/reference/scale-option.md` gives the rules.
+
   The metadata can also hold `:duration`, the length of the talk in minutes.
   The speaker view then shows the time left and the pace. A deck without the
   key, or with `nil`, shows neither.

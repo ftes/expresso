@@ -57,4 +57,16 @@ defmodule Expresso.ThemeTest do
       assert Theme.syntax(:color) == nil
     end
   end
+
+  describe "classes/0" do
+    test "holds each class that the theme uses in a selector" do
+      for name <- ~w(sources note callout slide code chart-c1),
+          do: assert(name in Theme.classes())
+    end
+
+    test "holds no free name, and no word of a comment" do
+      for name <- ~w(dense wide my-sources ts with_more_contrast),
+          do: refute(name in Theme.classes())
+    end
+  end
 end

@@ -45,7 +45,10 @@ end
 Examples.ScatterServices
 ```
 
-![A scatter plot of five services: the services in Europe show first, then the services in the US, then the service in Asia](https://raw.githubusercontent.com/rellen/expresso/media/scatter-services.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/scatter-services-dark.gif">
+  <img alt="A scatter plot of five services: the services in Europe show first, then the services in the US, then the service in Asia" src="https://raw.githubusercontent.com/rellen/expresso/media/scatter-services.gif">
+</picture>
 
 `labels :all` gives each point a label, and each label goes where it covers no other label.
 To give a label to some points only, give their names, such as `labels ["web", "search"]`.
@@ -93,7 +96,10 @@ end
 Examples.ScatterTrend
 ```
 
-![A scatter plot of the tests and the defects of eight modules: the series Core is in focus with its trend line, then the series Edge, then the module cache](https://raw.githubusercontent.com/rellen/expresso/media/scatter-trend.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/scatter-trend-dark.gif">
+  <img alt="A scatter plot of the tests and the defects of eight modules: the series Core is in focus with its trend line, then the series Edge, then the module cache" src="https://raw.githubusercontent.com/rellen/expresso/media/scatter-trend.gif">
+</picture>
 
 A series takes its options in its block, such as `symbol :square`, because the second
 argument of `series` is a list of values.
@@ -145,7 +151,10 @@ end
 Examples.ScatterFrames
 ```
 
-![A bubble chart of six countries that moves from 2000 to 2010 and to 2020: the income and the life expectancy of each country grow](https://raw.githubusercontent.com/rellen/expresso/media/scatter-frames.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/scatter-frames-dark.gif">
+  <img alt="A bubble chart of six countries that moves from 2000 to 2010 and to 2020: the income and the life expectancy of each country grow" src="https://raw.githubusercontent.com/rellen/expresso/media/scatter-frames.gif">
+</picture>
 
 The numbers of the file are approximations, for the example only.
 

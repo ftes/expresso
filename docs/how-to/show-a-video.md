@@ -30,7 +30,10 @@ end
 Examples.Video
 ```
 
-![The video plays in the slide, and the handout view shows the poster and the notes](https://raw.githubusercontent.com/rellen/expresso/media/video.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/video-dark.gif">
+  <img alt="The video plays in the slide, and the handout view shows the poster and the notes" src="https://raw.githubusercontent.com/rellen/expresso/media/video.gif">
+</picture>
 
 ## Make the video file and the poster
 
@@ -81,7 +84,10 @@ end
 Examples.VideoAt
 ```
 
-![Step 1 shows the text, and the video shows and plays at step 2](https://raw.githubusercontent.com/rellen/expresso/media/video-at.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/video-at-dark.gif">
+  <img alt="Step 1 shows the text, and the video shows and plays at step 2" src="https://raw.githubusercontent.com/rellen/expresso/media/video-at.gif">
+</picture>
 
 A black screen, the menu and the overview pause the video, and it continues from the same
 time after them. A move to another slide pauses it, and a move back starts it from the
@@ -111,10 +117,16 @@ end
 Examples.VideoControls
 ```
 
-![The video shows the controls of the browser, with the button of the sound](https://raw.githubusercontent.com/rellen/expresso/media/video-controls.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/video-controls-dark.png">
+  <img alt="The video shows the controls of the browser, with the button of the sound" src="https://raw.githubusercontent.com/rellen/expresso/media/video-controls.png">
+</picture>
 
 The controls take the clicks on the video, so a click on the video does not go to the next
-step. A click on another part of the slide still does.
+step. A click on another part of the slide still does. After a click on the controls, each
+key goes to the presenter again. With only a keyboard, press `Tab` to go to the controls,
+and then press `Space` to play or pause the video. See
+[Controls](../reference/video-element.md#controls).
 
 ## Keep a long video next to the document
 
@@ -141,7 +153,10 @@ end
 Examples.VideoExternal
 ```
 
-![A slide with a heading and a video](https://raw.githubusercontent.com/rellen/expresso/media/video-external.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/video-external-dark.png">
+  <img alt="A slide with a heading and a video" src="https://raw.githubusercontent.com/rellen/expresso/media/video-external.png">
+</picture>
 
 1. Give the command an output file, such as `mix expresso talk.exs talk.html`. The
    standard output has no directory for the file.

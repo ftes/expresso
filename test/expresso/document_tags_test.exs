@@ -99,8 +99,8 @@ defmodule Expresso.DocumentTagsTest do
         use Expresso
 
         name "tagged"
-        description("A talk about tags.")
-        author("Ada Lovelace")
+        description "A talk about tags."
+        author "Ada Lovelace"
 
         slide "one" do
           heading "One"

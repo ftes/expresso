@@ -1,8 +1,6 @@
 defmodule Expresso.E2E.LayoutCheckTest do
   use Expresso.E2E, async: false
 
-  alias PlaywrightEx.{Browser, BrowserContext}
-
   # Slide 2 holds a formula that is wider than the window. A row of MathML
   # does not break, and the text of `mtext` does. Slide 3 holds a line of code
   # that is too long for its box, and the line shows at step 2.
@@ -74,6 +72,37 @@ defmodule Expresso.E2E.LayoutCheckTest do
     assert long =~ ~r/^Slide 3, step 2: \d+ lines? breaks? in the code “const a = 1;/
   end
 
+  # Slide 1 has no formula, so no layout needs the math font at the load. The
+  # check loads each face first, and it measures the formula with its font.
+  test "?check measures a formula with the math font", %{page: page, tmp_dir: tmp_dir} do
+    page = open(page, render(ProblemDeck, tmp_dir) <> "?check")
+    [["#2.1", wide], _long] = report(page)["problems"]
+    [_text, reported, edge] = Regex.run(~r/goes (\d+) px past the (\w+) edge$/, wide)
+
+    js(page, ~s|location.hash = "#2.1"|)
+    wait_for_position(page, "2.1")
+
+    wait_for(page, """
+    document.fonts.status === "loaded" && [...document.fonts].some((face) =>
+      face.family.replaceAll('"', "") === "Latin Modern Math" && face.status === "loaded")
+    """)
+
+    # The check measures the box of each text of the formula.
+    measured =
+      js(page, """
+      (() => {
+        const range = document.createRange();
+        const boxes = [...document.querySelectorAll("#slide-2 .math :is(mi, mo, mn)")]
+          .map((node) => { range.selectNodeContents(node); return range.getBoundingClientRect(); });
+        return #{JSON.encode!(edge)} === "left"
+          ? -Math.min(...boxes.map((box) => box.left))
+          : Math.max(...boxes.map((box) => box.right)) - window.innerWidth;
+      })()
+      """)
+
+    assert_in_delta String.to_integer(reported), measured, 1
+  end
+
   test "?check shows the current step again, and a link of the report goes to its step", %{
     page: page,
     tmp_dir: tmp_dir
@@ -85,7 +114,7 @@ defmodule Expresso.E2E.LayoutCheckTest do
     assert js(page, ~s|document.getElementById("slide-1").style.display|) == "flex"
 
     js(page, ~s|document.querySelector("#layout-check li a").click()|)
-    wait_for(page, ~s|location.hash === "#2.1"|)
+    Expect.to_have_url!(page, ~r/#2\.1$/)
     assert js(page, ~s|document.getElementById("slide-2").style.display|) == "flex"
 
     js(page, ~s|document.querySelector("#layout-check button").click()|)
@@ -126,6 +155,39 @@ defmodule Expresso.E2E.LayoutCheckTest do
     assert stat =~ ~r/^Slide 1, step 1: the stat “.*cups” goes \d+ px past the right edge$/
   end
 
+  # A stat that counts at step 2 of slide 2. Its end value is wider than the
+  # window, and the check must measure that text, not the text "0" of the load.
+  defmodule CountDeck do
+    use Expresso
+
+    slide "one" do
+      heading "One"
+    end
+
+    slide "count" do
+      heading "Count"
+
+      stat 1_000_000_000_000_000 do
+        at from: 2
+        count true
+      end
+    end
+  end
+
+  test "?check measures the end value of a stat that counts", %{page: page, tmp_dir: tmp_dir} do
+    page = open(page, render(CountDeck, tmp_dir) <> "?check#2.1")
+    result = report(page)
+
+    assert [["#2.2", stat]] = result["problems"]
+
+    assert stat =~
+             ~r/^Slide 2, step 2: the stat “1,000,000,000,000,000.*” goes \d+ px past the (left|right) edge$/
+
+    # The check shows step 2.1 again, at which the stat does not show, and the
+    # number counts back to its start value.
+    wait_for(page, ~s|document.querySelector("#slide-2 .stat-count").textContent === "0"|)
+  end
+
   test "?check skips the list of a graph for a screen reader", %{page: page, tmp_dir: tmp_dir} do
     # A node with a long name and no text: its item in the list is wider than
     # the slide, and the SVG itself is small. The SVG is as a tool would give
@@ -148,6 +210,163 @@ defmodule Expresso.E2E.LayoutCheckTest do
 
     list = ~s|document.querySelector("#slide-1 .graph-list").getBoundingClientRect()|
     assert js(page, "#{list}.width") <= 1
+  end
+
+  # A tree with a long label in its box at the right. The box cuts the label
+  # with an ellipsis, and the full text of the label goes past the right edge.
+  defmodule TreeDeck do
+    use Expresso
+
+    slide "tree" do
+      tree do
+        title "Groups"
+
+        node "CEO" do
+          node "Sales"
+          node "Finance"
+          node "Legal"
+          node "Platform Engineering and Developer Productivity Group of the Company"
+        end
+      end
+    end
+  end
+
+  test "?check measures the part of a label that its box cuts with an ellipsis", %{
+    page: page,
+    tmp_dir: tmp_dir
+  } do
+    page = open(page, render(TreeDeck, tmp_dir) <> "?check")
+
+    assert report(page)["problems"] == []
+
+    label = ~s|Array.from(document.querySelectorAll("#slide-1 .tree-label")).at(-1)|
+
+    text =
+      ~s|(() => { const range = document.createRange(); range.selectNodeContents(#{label}); return range.getBoundingClientRect(); })()|
+
+    assert js(page, "#{label}.getBoundingClientRect().right") <= js(page, "innerWidth")
+    assert js(page, "#{text}.right") > js(page, "innerWidth")
+  end
+
+  # A tree of 20 boxes under a heading of two lines. Its SVG scales to the
+  # width of the slide, and the HTML text of its boxes scales with it (issue
+  # #657).
+  defmodule SmallTreeDeck do
+    use Expresso
+
+    slide "team" do
+      heading "The team of the plant, with each person who works on a line of the plant"
+
+      tree do
+        title "The team"
+
+        node "Ana" do
+          for n <- 1..20, do: node("Person #{n}", detail: "Line #{n}")
+        end
+      end
+    end
+  end
+
+  test "?check reports a tree with text that is too small to read", %{
+    page: page,
+    tmp_dir: tmp_dir
+  } do
+    result = page |> open(render(SmallTreeDeck, tmp_dir) <> "?check") |> report()
+
+    assert [["#1.1", small]] = result["problems"]
+
+    assert small =~
+             ~r/^Slide 1, step 1: the text in the tree “The team” is \d+(\.\d)? px, less than 1\/60 of the window height \(12 px\)$/
+  end
+
+  test "?check measures the HTML text in a foreignObject of a diagram", %{
+    page: page,
+    tmp_dir: tmp_dir
+  } do
+    # A formula as HTML in a `foreignObject`, such as Pele gives for a label
+    # with math. The SVG is wide, so its text becomes small.
+    svg = """
+    <svg viewBox="0 0 4000 200"><title>Formula</title>
+    <foreignObject class="pele-math" x="0" y="0" width="4000" height="200">
+    <div xmlns="http://www.w3.org/1999/xhtml" style="font-size: 40px">x + y</div>
+    </foreignObject></svg>
+    """
+
+    diagram = struct!(Expresso.Builder.diagram("graph.d2"), svg: svg)
+
+    deck =
+      Expresso.Builder.deck([Expresso.Builder.slide("formula", elements: [diagram])],
+        name: "formula"
+      )
+
+    result = page |> open(render(deck, tmp_dir) <> "?check") |> report()
+
+    assert [["#1.1", small]] = result["problems"]
+
+    assert small =~
+             ~r/^Slide 1, step 1: the text in the diagram “Formula” is \d+(\.\d)? px, less than 1\/60 of the window height \(12 px\)$/
+  end
+
+  # The name that the check gives to a diagram with each of these SVGs. Each
+  # diagram is on a slide of its own, and its width makes it go past the right
+  # edge.
+  defp diagram_names(page, tmp_dir, svgs) do
+    slides =
+      for {name, svg, names} <- svgs do
+        diagram = struct!(Expresso.Builder.diagram("graph.d2", class: "big"), svg: svg)
+        Expresso.Builder.slide(name, elements: [%{diagram | names: names}])
+      end
+
+    css = ".big, .big > svg { width: 3000px !important; max-width: none !important; }"
+    deck = Expresso.Builder.deck(slides, name: "names", css: css)
+    result = page |> open(render(deck, tmp_dir) <> "?check") |> report()
+
+    for [_link, text] <- result["problems"] do
+      [_text, name] =
+        Regex.run(~r/^Slide \d+, step 1: the (.*) goes \d+ px past the right edge$/, text)
+
+      name
+    end
+  end
+
+  test "?check names a diagram with the text that a person sees", %{page: page, tmp_dir: tmp_dir} do
+    {d2, names} =
+      "test/fixtures/d2/flow.svg" |> File.read!() |> Expresso.Element.Diagram.D2.name()
+
+    {graphviz, nodes} =
+      "test/fixtures/graphviz/flow.svg"
+      |> File.read!()
+      |> Expresso.Element.Diagram.Graphviz.name()
+
+    # A label of two lines, a text with a small digit in it, and three texts
+    # that no person sees: a description, metadata and the title of a part.
+    lines = """
+    <svg viewBox="0 0 100 50"><desc>A drawing</desc><metadata>image/svg+xml</metadata>
+    <g><title>node1</title><text><tspan x="1" y="9">Web</tspan><tspan x="1" y="19">server</tspan></text></g>
+    <text y="40">H<tspan font-size="6">2</tspan>O</text></svg>
+    """
+
+    titled = ~s|<svg viewBox="0 0 100 50"><title>The flow</title><text y="9">Web</text></svg>|
+
+    # No text shows, so the name comes from the list for a screen reader.
+    paths = """
+    <svg viewBox="0 0 100 50"><style>.a { fill: red; }</style>
+    <g id="alpha" data-graph-kind="node"><title>node1</title><path d="M0 0H9V9Z"/></g></svg>
+    """
+
+    assert diagram_names(page, tmp_dir, [
+             {"d2", d2, names},
+             {"graphviz", graphviz, nodes},
+             {"lines", lines, []},
+             {"titled", titled, []},
+             {"paths", paths, ["alpha"]}
+           ]) == [
+             "diagram “App db cache web api replica”",
+             "diagram “App web api db replica”",
+             "diagram “Web server H2O”",
+             "diagram “The flow”",
+             "diagram “alpha”"
+           ]
   end
 
   # A diagram from D2 holds its drawing in an `svg` inside the root `svg`. The
@@ -262,20 +481,11 @@ defmodule Expresso.E2E.LayoutCheckTest do
     assert js(page, "document.body.dataset.layout") == nil
   end
 
+  @tag Test.use(viewport: %{width: 1920, height: 1080})
   test "the talk about Line 4 fits a window of 1920 × 1080", %{
-    browser: browser,
+    page: page,
     tmp_dir: tmp_dir
   } do
-    {:ok, context} =
-      Browser.new_context(browser.guid,
-        timeout: 10_000,
-        viewport: %{width: 1920, height: 1080},
-        reduced_motion: "reduce"
-      )
-
-    on_exit(fn -> BrowserContext.close(context.guid, timeout: 10_000) end)
-    {:ok, page} = BrowserContext.new_page(context.guid, timeout: 10_000)
-
     {value, _bindings} = Code.eval_file("examples/line4/line4.exs")
     result = page |> open(render(value, tmp_dir) <> "?check") |> report()
 
@@ -288,17 +498,7 @@ defmodule Expresso.E2E.LayoutCheckTest do
   @broken "examples/animations/layout_check.exs"
 
   # The size of the GIFs of the guides, of the presenter pages and of the themes.
-  test "each example deck fits a window of 1280 × 720", %{browser: browser, tmp_dir: tmp_dir} do
-    {:ok, context} =
-      Browser.new_context(browser.guid,
-        timeout: 10_000,
-        viewport: %{width: 1280, height: 720},
-        reduced_motion: "reduce"
-      )
-
-    on_exit(fn -> BrowserContext.close(context.guid, timeout: 10_000) end)
-    {:ok, page} = BrowserContext.new_page(context.guid, timeout: 10_000)
-
+  test "each example deck fits a window of 1280 × 720", %{page: page, tmp_dir: tmp_dir} do
     decks = Mix.Tasks.Expresso.Gifs.examples() |> Enum.map(& &1.deck) |> Enum.uniq()
 
     problems =

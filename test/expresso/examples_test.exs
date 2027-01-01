@@ -46,7 +46,7 @@ defmodule Expresso.ExamplesTest do
     shown = shown(File.read!("docs/reference/theme-option.md"))
 
     assert Enum.sort(themes) == Expresso.Palette.Builtin.names()
-    assert shown == of(:themes) |> Enum.map(&Gifs.file/1) |> Enum.sort()
+    assert shown == of(:themes) |> Enum.flat_map(&Gifs.files/1) |> Enum.sort()
   end
 
   test "a how-to guide shows the code of each example deck of the guides, as it is in the file" do
@@ -65,15 +65,43 @@ defmodule Expresso.ExamplesTest do
   end
 
   test "the guides show each file of the guides, the presenter and the themes, and no file that the task does not record" do
-    files = Enum.map(of(:guides) ++ of(:presenter) ++ of(:themes), &Gifs.file/1)
+    files = Enum.flat_map(of(:guides) ++ of(:presenter) ++ of(:themes), &Gifs.files/1)
 
     assert shown(guides()) == Enum.sort(files)
   end
 
   test "the README shows no file that the task does not record" do
-    all = Gifs.examples() |> Enum.map(&Gifs.file/1)
+    all = Gifs.examples() |> Enum.flat_map(&Gifs.files/1)
 
     assert shown(File.read!("README.md")) -- all == []
+  end
+
+  test "an example has the dark color scheme exactly when its deck has no theme of its own" do
+    for example <- Gifs.examples(), example.page != :themes do
+      {:ok, deck} = example.deck |> DeckFiles.eval() |> Expresso.to_deck()
+      own = deck.metadata[:theme] not in [nil, :default]
+
+      assert own != :dark in example.schemes, example.name
+
+      if not own,
+        do: assert(example.theme == [dark: :rose_pine_moon, light: :rose_pine_dawn])
+    end
+  end
+
+  test "a page shows each example with two color schemes in a picture with both files" do
+    two = Gifs.examples() |> Enum.filter(&(:dark in &1.schemes))
+
+    picture = fn light, dark ->
+      ~r{<picture>\n  <source media="\(prefers-color-scheme: dark\)" srcset="#{Regex.escape(@media <> dark)}">\n  <img alt="[^"]+" src="#{Regex.escape(@media <> light)}">\n</picture>}
+    end
+
+    for text <- [guides(), File.read!("README.md")], example <- two do
+      [light, dark] = Gifs.files(example)
+      uses = text |> String.split(@media <> light) |> length() |> Kernel.-(1)
+      pictures = picture.(light, dark) |> Regex.scan(text) |> length()
+
+      assert uses == pictures, "#{light}: each use must be the img of a picture with #{dark}"
+    end
   end
 
   test "the talk about Line 4 renders each of its slides" do

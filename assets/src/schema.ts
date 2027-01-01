@@ -17,6 +17,7 @@ import {
   object,
   oneOf,
   openObject,
+  openPartial,
   partial,
   string,
   tuple,
@@ -330,11 +331,12 @@ export const decodeWrittenProgram: Decoder<WrittenProgram> = /* @__PURE__ */ obj
 export type Kind = string;
 export const decodeKind: Decoder<Kind> = /* @__PURE__ */ string(/^[A-Za-z0-9-]+$/);
 
-// One slide of the deck: the index of its step 1, its number of steps, the
-// transition into it, its number in the talk, or null for a hidden slide, and
-// its name, or null.
+// One slide of the deck: the index of its first entry, the number of its first
+// step (0 or 1), its number of entries, the transition into it, its number in
+// the talk, or null for a hidden slide, and its name, or null.
 export type Slide = Readonly<{
   first: number;
+  first_step: number;
   steps: number;
   transition: Kind;
   number: number | null;
@@ -342,6 +344,7 @@ export type Slide = Readonly<{
 }>;
 export const decodeSlide: Decoder<Slide> = /* @__PURE__ */ object({
   first: /* @__PURE__ */ integer(0),
+  first_step: /* @__PURE__ */ integer(0),
   steps: /* @__PURE__ */ integer(1),
   transition: decodeKind,
   number: /* @__PURE__ */ nullable(/* @__PURE__ */ integer(1)),
@@ -353,7 +356,7 @@ export const decodeSlide: Decoder<Slide> = /* @__PURE__ */ object({
 // the step after it in the talk, or null, and the time of the step in
 // milliseconds, or null for a step that waits for a key.
 export type WrittenEntry = readonly [number, number, number, number, string, number | null, number | null, number | null];
-export const decodeWrittenEntry: Decoder<WrittenEntry> = /* @__PURE__ */ tuple(/* @__PURE__ */ integer(1), /* @__PURE__ */ integer(1), /* @__PURE__ */ number(0, 1), /* @__PURE__ */ number(0, 1), /* @__PURE__ */ string(), /* @__PURE__ */ nullable(/* @__PURE__ */ integer(0)), /* @__PURE__ */ nullable(/* @__PURE__ */ integer(0)), /* @__PURE__ */ nullable(/* @__PURE__ */ integer(1)));
+export const decodeWrittenEntry: Decoder<WrittenEntry> = /* @__PURE__ */ tuple(/* @__PURE__ */ integer(1), /* @__PURE__ */ integer(0), /* @__PURE__ */ number(0, 1), /* @__PURE__ */ number(0, 1), /* @__PURE__ */ string(), /* @__PURE__ */ nullable(/* @__PURE__ */ integer(0)), /* @__PURE__ */ nullable(/* @__PURE__ */ integer(0)), /* @__PURE__ */ nullable(/* @__PURE__ */ integer(1)));
 export type Entry = Readonly<{
   slide: number;
   step: number;
@@ -450,7 +453,7 @@ export const decodeMessage: Decoder<Message> = /* @__PURE__ */ openObject({
   expresso: /* @__PURE__ */ literal("position"),
   slide: /* @__PURE__ */ integer(),
   step: /* @__PURE__ */ integer(),
-  fields: /* @__PURE__ */ partial({
+  fields: /* @__PURE__ */ openPartial({
     index: /* @__PURE__ */ integer(0),
     view: decodeView,
     blank: boolean,
@@ -474,13 +477,44 @@ export const decodeMessage: Decoder<Message> = /* @__PURE__ */ openObject({
   time: /* @__PURE__ */ number(),
 });
 
-// The message that the speaker view sends to the present view after its load.
-// The present view answers with a message of its full state.
+// The message that the speaker view sends to the present view after its load,
+// and the present view to the speaker view after its reload. The other window
+// answers with a message of its state.
 export type Request = Readonly<{
   expresso: "request";
 }>;
 export const decodeRequest: Decoder<Request> = /* @__PURE__ */ openObject({
   expresso: /* @__PURE__ */ literal("request"),
+});
+
+// The message that the present view sends to the speaker view with the size of
+// its window in CSS pixels. The speaker view lays out the current slide at that
+// size, so a part of the slide holds the same content in each window.
+export type Size = Readonly<{
+  expresso: "size";
+  width: number;
+  height: number;
+}>;
+export const decodeSize: Decoder<Size> = /* @__PURE__ */ openObject({
+  expresso: /* @__PURE__ */ literal("size"),
+  width: /* @__PURE__ */ number(1, 100000),
+  height: /* @__PURE__ */ number(1, 100000),
+});
+
+// The message that a window sends after its answer to a request, when the step
+// that shows has a time. `used` is the time in milliseconds that the step used.
+// The window that sent the request then continues the clock of that step.
+export type StepClock = Readonly<{
+  expresso: "clock";
+  slide: number;
+  step: number;
+  used: number;
+}>;
+export const decodeStepClock: Decoder<StepClock> = /* @__PURE__ */ openObject({
+  expresso: /* @__PURE__ */ literal("clock"),
+  slide: /* @__PURE__ */ integer(),
+  step: /* @__PURE__ */ integer(),
+  used: /* @__PURE__ */ number(0, undefined),
 });
 
 // The message that one window of the presenter sends to the other window when
@@ -510,14 +544,17 @@ export const decodeLine: Decoder<Line> = /* @__PURE__ */ object({
 });
 
 // The message that one window of the presenter sends to the other window when
-// the drawing of the current slide changes. `lines` holds each line of the
-// drawing, and an empty list removes the drawing.
+// the drawing of the current slide changes. `slide` is the number of that
+// slide, and the other window drops a message for a different slide. `lines`
+// holds each line of the drawing, and an empty list removes the drawing.
 export type Drawing = Readonly<{
   expresso: "drawing";
+  slide: number;
   lines: readonly Line[];
 }>;
 export const decodeDrawing: Decoder<Drawing> = /* @__PURE__ */ openObject({
   expresso: /* @__PURE__ */ literal("drawing"),
+  slide: /* @__PURE__ */ integer(1),
   lines: /* @__PURE__ */ list(decodeLine),
 });
 
@@ -538,14 +575,19 @@ export const decodeArea: Decoder<Area> = /* @__PURE__ */ object({
 });
 
 // The message that one window of the presenter sends to the other window when
-// the zoom of the current slide changes. `area` is the part of the slide that
-// fills the window, and null shows the full slide.
+// the zoom of the current slide changes. `slide` and `step` give the step that
+// shows, and the other window drops a message for a different step. `area` is
+// the part of the slide that fills the window, and null shows the full slide.
 export type Zoom = Readonly<{
   expresso: "zoom";
+  slide: number;
+  step: number;
   area: Area | null;
 }>;
 export const decodeZoom: Decoder<Zoom> = /* @__PURE__ */ openObject({
   expresso: /* @__PURE__ */ literal("zoom"),
+  slide: /* @__PURE__ */ integer(1),
+  step: /* @__PURE__ */ integer(0),
   area: /* @__PURE__ */ nullable(decodeArea),
 });
 

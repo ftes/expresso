@@ -3,7 +3,7 @@
 Expresso makes one HTML document from a deck of slides. You write the deck in a DSL of
 Elixir, render it with `mix expresso`, and a browser presents the document.
 
-## The shape of a deck
+## Shape of a deck
 
 A deck is a module with `use Expresso`. This is a complete deck file, such as `talk.exs`:
 
@@ -68,10 +68,10 @@ mix expresso talk.exs talk.html --card card.png # the picture of a link preview,
 - `--card` writes a PNG file of 1200 by 630 pixels from slide 1. `--card-slide 2` gives slide 2.
 - When the `card` option of the deck names a file that does not exist, the render stops. Give that path to `--card`.
 
-## The steps of a slide
+## Steps of a slide
 
-An overlay divides a slide into steps. Step 1 is the first step, and the key `j` goes to
-the next step.
+An overlay divides a slide into steps. The key `j` goes to the next step. A slide with a
+`reveal` element opens at step 0, with no child of it. The first child shows at step 1.
 
 ```elixir
 defmodule Steps do
@@ -111,12 +111,21 @@ end
 | `on 3, set: [x: "4rem", y: "0", scale: 1.5, rotate: "-8deg", opacity: 0.3, color: "#c92a2a"]` | A move, a size, a turn, an opacity or a color at step 3. |
 | `effect :fly_up` | How the element shows, such as `:fade`, `:grow`, `:fly_up`, `:wipe`, `:blur` or `:type`. |
 | `auto_reveal true` on a slide | Each element of the slide gets a step of its own. |
+| `reveal_with_slide true` on a slide or in the deck | The first child of `reveal` shows with the slide, with no step 0. The default is `false`. |
 
-- Do not use step 0. The first step is step 1.
+- A slide has a step 0 when a child of `reveal`, or an element of `auto_reveal`, takes step 1.
+  At step 0, only the elements with no steps show, such as the heading.
+- Do not write `pause()` to open a slide with no item. Step 0 does that. There is one
+  exception: a note for the opening only. Put `pause()` in front of the list, and write
+  `at: 1` in the note.
+- Do not write step 0. No option takes it, and `at 0` is an error. An element with no `at`
+  option shows at step 0. `at from: 1` does not.
+- A step number does not change with step 0. The items of a list with `reveal true` take
+  steps 1, 2 and 3.
 - A child shows only at the steps of its parent.
 - Use `reveal true` for a list. Do not give each item its own `at`.
 
-## The elements
+## Elements
 
 | Element | Use | A short form |
 | --- | --- | --- |
@@ -139,6 +148,8 @@ end
 | `audio`, `icon`, `shape`, `spacer`, `footnote`, `toc` | Small parts of a slide | See the reference page of each one. |
 
 - Read `docs/reference/<name>-element.md` before you use an element. Do not guess an option.
+- To style one slide or one element, write `class "dense"` in it and a rule for `.dense` in the
+  `css` option. A class of the theme, such as `note` or `sources`, gives a warning.
 - A chart takes one of 13 kinds, such as `:bar`, `:line`, `:pie`, `:scatter`, `:treemap`,
   `:sankey` and `:waterfall`.
 - A `chart` and a `tree` need a `title` option.
@@ -146,7 +157,7 @@ end
 - Write LaTeX in a sigil with no escape, such as `~S"\frac{a}{b}"`.
 - A `math` element with `tex` and a graph of Mermaid need Node at the render.
 
-## The options of a deck
+## Options of a deck
 
 | Option | Effect |
 | --- | --- |
@@ -156,6 +167,7 @@ end
 | `duration 20` | The length of the talk in minutes, for the speaker view. |
 | `lang "de"` | The language of the text, for a screen reader. |
 | `slide_numbers true` | The number of each slide. |
+| `scale :fit` | The text grows in a window larger than 1280 by 720 pixels. The default is `:limit`. |
 | `css "deck.css"` | A style sheet of your own, after the theme. |
 | `external true` | Keep each image, video and sound file next to the document. |
 | `description "..."`, `url "https://example.com/talk/"`, `card "card.png"` | The tags for a search engine and for a link preview. |
@@ -168,6 +180,11 @@ end
 - `notes "..."` in a slide gives the note of the slide. The text is Markdown.
 - `note "...", at: 2` gives a note for one step.
 - The key `s` opens the speaker view, which shows the notes.
+- `time 35_000` in a slide gives the planned time of each step in milliseconds.
+  `time [20_000, 35_000]` gives one time for each step in sequence. The speaker view then
+  shows if the presenter is behind the plan. The deck needs the `duration` option.
+- `time` does not move the deck. `advance` takes the same values, and it moves the deck to the
+  next step after that time.
 
 ## A deck from data
 
@@ -203,6 +220,10 @@ end
 - Use `rem` or pixels for a length, such as `"4rem"` or `"300px"`. 48 pixels are 1rem.
 - A percentage of a `width` option is a part of the width of the slide.
 - In the `css` option, use `rem` and not pixels. A slide becomes smaller in a small window.
+- A slide has 26.67rem of width and 15rem of height at 1280 by 720 pixels. Design each slide
+  for that size. A larger window gives a slide more room, or larger text with `scale :fit`.
+- With `scale :fit`, give each `image` and each `diagram` a `width`. Without it, the element
+  keeps its natural size, and it is small next to the text of a large window.
 - A length in pixels of a `part` of a `math` element becomes smaller with the slide. A
   length of a `part` of a `diagram` is in the units of its SVG file.
 - On a touch screen, the button of the menu is in the top right corner of the window. Do
@@ -211,7 +232,17 @@ end
 ## Accessibility
 
 - Give each `image` an `alt` option, unless the image is decorative.
-- Give each `diagram` an `alt` option, and each `video`, `audio` and `embed` a `title`.
+- Give each `diagram` of an SVG file an `alt` option. A graph of Graphviz, D2 or Mermaid
+  without `alt` gets a list of its nodes and edges for a screen reader. The title of a
+  Mermaid diagram is the name of the list, so give the diagram a title.
+- The list holds the values of a Mermaid pie, XY chart, quadrant chart, radar chart and
+  user journey. It does not hold the dates of a Gantt chart or the places of a Wardley map,
+  so give these two an `alt` option.
+- Give a `diagram` the option `alt ""` only when it is decorative and holds no link. A screen
+  reader then skips the diagram.
+- Do not give an `alt` option to a graph with a link, such as from the attribute `URL` of
+  Graphviz. Without `alt`, a screen reader reads the link with the text of its node.
+- Give each `video`, `audio` and `embed` a `title`.
 - Do not give a `video` the option `controls true` when the audience can use forced colors.
   Chromium does not show the controls of a video in forced colors.
 - Do not tell a meaning with a color only. Add a word, or a state such as `:alert`.

@@ -5,12 +5,14 @@ deck in a browser. Each topic has a page in `docs/development/`:
 
 | Page | Topic |
 | --- | --- |
+| [Branches, commits and pull requests](development/git.md) | The branch, the pull request, a stack of pull requests and the commit message |
+| [Prose style](development/prose-style.md) | The rules of ASD-STE100 for each commit message, pull request, comment and document, and mannered prose |
 | [The toolchain](development/toolchain.md) | The versions of the tools, on your machine and in a Claude Code session on the web |
-| [The checks](development/checks.md) | Each command of `mix check`, what it needs, and flaky tests |
+| [The checks](development/checks.md) | Each command of `mix check`, what it needs, the warnings that make `mix test` fail, and flaky tests |
 | [The unit tests](development/unit-tests.md) | Property tests, and the HTML of a deck in a unit test |
 | [The browser tests](development/browser-tests.md) | The tests in Chromium, and how to look at a deck in a browser |
 | [The graph tools](development/graph-tools.md) | Graphviz and D2 for the diagrams from the source of a graph, and their tests |
-| [The binary and its tests](development/release.md) | The binary, the dependency test and the release tests |
+| [The dependency test](development/dependency-test.md) | Expresso as a dependency of a Mix project |
 | [The workflow](development/ci.md) | The checks of a pull request on GitHub, and Zig in the workflow |
 | [The dependencies](development/dependencies.md) | The purpose of each dependency, the audit of the dependencies, their updates and the icons |
 | [The presenter script](development/presenter-script.md) | The TypeScript of the presenter: its lint, its schema, its fixtures and the tables of keys |
@@ -72,3 +74,7 @@ documentation:
 - `docs/each-occurrence.md` — the design for each occurrence of a symbol, and its result.
 - `docs/line-rewrites.md` — the design for the next line by a rewrite, and its result.
 - `docs/beta-reductions.md` — the design for each step of a β-reduction, and its progress.
+- `docs/reveal-first-step.md` — the design for a step 0 of a slide, which opens the slide
+  with no child of `reveal` on it. The code contains this design.
+- `docs/demo-themes.md` — the design for the light and the dark pictures of the guides, in
+  Rosé Pine, and for the size of the headings. The code contains this design.

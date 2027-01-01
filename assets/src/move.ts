@@ -14,9 +14,18 @@
 // and the same width, and the module removes it at once.
 //
 // A distance is in the coordinates of the formula: the module divides the
-// distance on the screen by the scale of the slide. A formula that does not
-// show has no size, so the module measures it when it shows. A change of the
-// size of the window, or a font that loads, measures each formula again.
+// distance on the screen by the scale of the slide. It then writes the
+// distance in `rem`, so a different root font size, such as the size of paper,
+// scales the distance with the formula. A formula that does not show has no
+// size, so the module measures it when it shows. The handout of the print
+// does not show on a screen, so the module shows it for a moment, with no
+// visible change, to measure its formulas. A change of the size of the
+// window, or a font that loads, measures each formula again.
+//
+// The module measures all formulas in phases, so the browser makes a fixed
+// number of layouts, not one for each formula. The phases are: put the copies
+// in, read the boxes, write the places of the copies, read the boxes again,
+// and write the custom properties.
 //
 // A copy of a part is its own `math` element with the class `math-copy`, after
 // the formula, out of the flow. Before the measure, the module puts each copy
@@ -61,7 +70,9 @@ const measured = new WeakMap<Element, string>();
 let fonts = 0;
 
 // Measure the moves of each formula that shows and that has a part with
-// `move_to`.
+// `move_to`. The function works in phases, so the browser makes a small
+// number of layouts for all formulas together. A phase only reads, or only
+// writes, for all formulas.
 export function place(): void {
   const key = `${window.innerWidth}x${window.innerHeight}:${fonts}`;
   const formulas = new Set<HTMLElement>();
@@ -71,34 +82,83 @@ export function place(): void {
       formulas.add(math);
     }
   }
-  for (const math of formulas) {
-    if (measured.get(math) !== key && math.getClientRects().length > 0) {
-      measure(math);
+  const todo = [...formulas].filter((math) => measured.get(math) !== key);
+  const shows = (math: HTMLElement): boolean =>
+    math.getClientRects().length > 0;
+  const hidden = todo.filter((math) => !shows(math) && inHandout(math));
+  if (hidden.length === 0) {
+    measure(todo.filter(shows), key);
+    return;
+  }
+  // The style sheet lays out the handout with no visible change.
+  const root = document.documentElement;
+  root.setAttribute("data-measure", "handout");
+  try {
+    measure(todo.filter(shows), key);
+  } finally {
+    root.removeAttribute("data-measure");
+  }
+}
+
+// A formula on a page of the handout, which a screen does not show.
+function inHandout(math: HTMLElement): boolean {
+  return math.closest(".handout") !== null;
+}
+
+// Measure the formulas that show, in phases.
+function measure(pending: readonly HTMLElement[], key: string): void {
+  if (pending.length === 0) {
+    return;
+  }
+  const unit =
+    Number.parseFloat(getComputedStyle(document.documentElement).fontSize) ||
+    16;
+  const widths = pending.map((math) => math.offsetWidth);
+  const copies = pending.map((math, index) => {
+    const copy = math.cloneNode(true) as HTMLElement;
+    copy.classList.add("math-measure");
+    copy.setAttribute("aria-hidden", "true");
+    copy.style.width = `${widths[index]}px`;
+    math.after(copy);
+    return copy;
+  });
+  try {
+    const scales = copies.map(
+      (copy) => copy.getBoundingClientRect().width / copy.offsetWidth,
+    );
+    const measures = pending.flatMap((math, index) => {
+      const scale = scales[index] ?? 0;
+      return scale > 0 ? [{ math, copy: copies[index], scale }] : [];
+    });
+    const plans = measures.flatMap(({ math, copy, scale }) =>
+      plan(math, copy as HTMLElement, scale, unit),
+    );
+    adjust(plans);
+    const moves = measures.flatMap(({ math, copy, scale }) =>
+      read(math, copy as HTMLElement, scale),
+    );
+    for (const { original, target, x, y } of moves) {
+      original.style.setProperty(`--to-x-${target}`, rem(x, unit));
+      original.style.setProperty(`--to-y-${target}`, rem(y, unit));
+    }
+    for (const math of pending) {
       measured.set(math, key);
     }
+  } finally {
+    for (const copy of copies) {
+      copy.remove();
+    }
   }
+}
+
+// A length in pixels as a length in `rem`, with three decimals.
+function rem(pixels: number, unit: number): string {
+  return `${Math.round((pixels / unit) * 1000) / 1000}rem`;
 }
 
 // Measure each formula again at the next `place`, because a font loaded.
 export function forget(): void {
   fonts += 1;
-}
-
-function measure(math: HTMLElement): void {
-  const copy = math.cloneNode(true) as HTMLElement;
-  copy.classList.add("math-measure");
-  copy.setAttribute("aria-hidden", "true");
-  copy.style.width = `${math.offsetWidth}px`;
-  math.after(copy);
-  try {
-    const scale = copy.getBoundingClientRect().width / copy.offsetWidth;
-    if (scale > 0) {
-      putCopies(math, copy, scale);
-      write(math, copy, scale);
-    }
-  } finally {
-    copy.remove();
-  }
 }
 
 // An element inside a copy of a part, but not the copy itself.
@@ -117,10 +177,30 @@ function named(elements: readonly Element[], name: string): Element[] {
 const box = (selected: readonly Element[]): Box | null =>
   union(selected.map((element) => element.getBoundingClientRect()));
 
-// Put each copy of a part on the center of its source, with the width of
-// its source, in the copy of the formula and in the formula.
-function putCopies(math: HTMLElement, copy: HTMLElement, scale: number): void {
+// The copy of a part that needs a place: the copy in the copy of the
+// formula, its twin in the formula, and the measures of the source.
+type Plan = {
+  math: HTMLElement;
+  part: HTMLElement;
+  original: HTMLElement;
+  from: Box;
+  holder: DOMRect;
+  size: DOMRect;
+  ratio: number;
+  scale: number;
+  unit: number;
+};
+
+// Read the data to put each copy of a part on the center of its source. The
+// function writes nothing.
+function plan(
+  math: HTMLElement,
+  copy: HTMLElement,
+  scale: number,
+  unit: number,
+): Plan[] {
   const elements = Array.from(copy.querySelectorAll("*"));
+  const plans: Plan[] = [];
   for (const part of copy.querySelectorAll<HTMLElement>("math.math-copy")) {
     const from = box(named(elements, part.getAttribute("data-copy-of") ?? ""));
     const holder = part.parentElement?.getBoundingClientRect();
@@ -130,22 +210,49 @@ function putCopies(math: HTMLElement, copy: HTMLElement, scale: number): void {
     if (from === null || holder === undefined || original === null) {
       continue;
     }
-    let size = part.getBoundingClientRect();
+    const size = part.getBoundingClientRect();
     const ratio = size.width > 0 ? (from.right - from.left) / size.width : 1;
-    if (Math.abs(ratio - 1) > 0.01) {
-      for (const each of [part, original]) {
-        each.style.fontSize = `${Math.round(ratio * 1000) / 1000}em`;
-      }
-      size = part.getBoundingClientRect();
+    plans.push({
+      math,
+      part,
+      original,
+      from,
+      holder,
+      size,
+      ratio,
+      scale,
+      unit,
+    });
+  }
+  return plans;
+}
+
+// Put each copy of a part on the center of its source, with the width of
+// its source, in the copy of the formula and in the formula. The function
+// writes the font sizes of all plans, reads the sizes again in one layout,
+// and then writes the places.
+function adjust(plans: readonly Plan[]): void {
+  const scaled = plans.filter(({ ratio }) => Math.abs(ratio - 1) > 0.01);
+  for (const { part, original, ratio } of scaled) {
+    // The clone keeps the font size of the last measure.
+    const em = (Number.parseFloat(part.style.fontSize) || 1) * ratio;
+    for (const each of [part, original]) {
+      each.style.fontSize = `${Math.round(em * 1000) / 1000}em`;
     }
+  }
+  for (const each of scaled) {
+    each.size = each.part.getBoundingClientRect();
+  }
+  for (const item of plans) {
+    const { math, part, original, from, holder, size, scale, unit } = item;
     const center = (low: number, high: number): number => (low + high) / 2;
     const left =
       (center(from.left, from.right) - holder.left - size.width / 2) / scale;
     const top =
       (center(from.top, from.bottom) - holder.top - size.height / 2) / scale;
     for (const each of [part, original]) {
-      each.style.left = `${Math.round(left * 100) / 100}px`;
-      each.style.top = `${Math.round(top * 100) / 100}px`;
+      each.style.left = rem(left, unit);
+      each.style.top = rem(top, unit);
     }
     original.setAttribute("data-placed", "");
     cover(math, original);
@@ -165,17 +272,26 @@ function cover(math: HTMLElement, copy: HTMLElement): void {
   }
 }
 
-// Set the custom properties of each part with `move_to`. The elements of one
-// part have the same `data-el`, so the part moves as one: from the center of
-// the box of all its elements to the center of the box of all the elements
-// of the other part.
-function write(math: HTMLElement, copy: HTMLElement, scale: number): void {
+// A custom property of a part with `move_to`.
+type Property = {
+  original: HTMLElement | SVGElement;
+  target: string;
+  x: number;
+  y: number;
+};
+
+// Read the custom properties of each part with `move_to`. The elements of
+// one part have the same `data-el`, so the part moves as one: from the
+// center of the box of all its elements to the center of the box of all the
+// elements of the other part. The function writes nothing.
+function read(math: HTMLElement, copy: HTMLElement, scale: number): Property[] {
   const elements = Array.from(copy.querySelectorAll("*"));
   const parts = new Map<string, Element[]>();
   for (const element of copy.querySelectorAll("[data-move-to]")) {
     const el = element.getAttribute("data-el") ?? "";
     parts.set(el, [...(parts.get(el) ?? []), element]);
   }
+  const moves: Property[] = [];
   for (const [el, part] of parts) {
     const from = box(part);
     const targets = (part[0]?.getAttribute("data-move-to") ?? "").split(" ");
@@ -191,9 +307,9 @@ function write(math: HTMLElement, copy: HTMLElement, scale: number): void {
       }
       const { x, y } = distance(from, to, scale);
       for (const original of originals) {
-        original.style.setProperty(`--to-x-${target}`, `${x}px`);
-        original.style.setProperty(`--to-y-${target}`, `${y}px`);
+        moves.push({ original, target, x, y });
       }
     }
   }
+  return moves;
 }

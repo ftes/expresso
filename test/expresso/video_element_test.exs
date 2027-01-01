@@ -74,7 +74,10 @@ defmodule Expresso.Element.VideoTest do
       assert [poster] = first |> LazyHTML.query("img.embed-fallback") |> Enum.to_list()
       assert LazyHTML.attribute(poster, "alt") == ["A clip"]
       assert ["data:image/png;base64," <> _data] = LazyHTML.attribute(poster, "src")
-      assert LazyHTML.attribute(first, "style") == ["--embed-width: 60vw; --embed-aspect: 4/3"]
+
+      assert LazyHTML.attribute(first, "style") == [
+               "--embed-width: calc(60 * var(--vw)); --embed-aspect: 4/3"
+             ]
     end
 
     test "gives the controls and no loop to a video with those options" do

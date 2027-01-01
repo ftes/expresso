@@ -15,7 +15,8 @@ import type { Entry, Slide, WrittenDeck } from "./schema.ts";
 
 // `Entry` is one step of the deck. `fraction` is the part of the talk before
 // the step, from 0 to 1, and the progress bar shows it. `done` is the part of
-// the steps before the step, and it is less than 1. `position` is the text of
+// the steps before the step, or the planned end of the step in a deck with the
+// option `time`. `speaker.ts` makes the pace from it. `position` is the text of
 // the speaker view, such as `Slide 4 of 13, step 2 of 3`. `previous` and
 // `next` are the index of the step before it and of the step after it in the
 // talk, or null at an end of the talk. They skip each hidden slide.
@@ -48,7 +49,7 @@ export function fromWritten({ steps, slides, duration_ms }: WrittenDeck): Deck {
 
 // Read the JSON text of the list.
 export function parse(text: string): Deck {
-  return fromWritten(JSON.parse(text));
+  return fromWritten(JSON.parse(text) as WrittenDeck);
 }
 
 // The index of a slide and a step in `steps`, or undefined for a slide or a
@@ -62,10 +63,10 @@ export function indexOf(
   if (found === undefined || !Number.isInteger(step)) {
     return undefined;
   }
-  if (step < 1 || step > found.steps) {
+  if (step < found.first_step || step >= found.first_step + found.steps) {
     return undefined;
   }
-  return found.first + step - 1;
+  return found.first + step - found.first_step;
 }
 
 // The index of the step that is a number of steps of the talk after a step,
@@ -85,7 +86,7 @@ export function move(
   return at;
 }
 
-// The index of step 1 of the slide of the talk with a number, or undefined. A
+// The index of the first step of the slide of the talk with a number, or undefined. A
 // hidden slide has no number.
 export function indexOfNumber(deck: Deck, number: number): number | undefined {
   return deck.slides.find((slide) => slide.number === number)?.first;

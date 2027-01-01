@@ -130,7 +130,7 @@ defmodule Expresso.Presenter.ProgramTest do
       assert data["state"]["selected"] == 1
 
       assert Enum.map(data["modes"], & &1["name"]) ==
-               ~w(blank help overview menu present speaker handout)
+               ~w(help blank overview menu present speaker handout)
     end
 
     test "puts the events with the same commands in one pair" do

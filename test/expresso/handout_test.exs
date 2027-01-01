@@ -84,9 +84,12 @@ defmodule Expresso.HandoutTest do
     end
 
     test "rejects a term of no form" do
-      for term <- [[], 0, "2", [:all], [2, :first]] do
+      for term <- [[], 0, [from: 0], "2", [:all], [2, :first]] do
         assert {:error, message} = Handout.new(term), inspect(term)
         assert message =~ "the handout option must be :all, :last, or the steps of the slide"
+
+        assert message =~
+                 "Step numbers start at 1, because the handout view has no page for step 0"
       end
     end
   end

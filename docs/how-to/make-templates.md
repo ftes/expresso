@@ -46,7 +46,7 @@ such as `heading`.
 The class `slide-body` gives your template the padding at the sides of the built-in
 template. A rule of the `css` option can then style the parts of your template.
 
-## The complete deck
+## Complete deck
 
 This deck shows the part of the talk in the header. Its slide template puts the heading at
 the left, with a bar in the accent color. The title slide keeps the built-in slide
@@ -122,4 +122,7 @@ end
 Examples.TemplateSection
 ```
 
-![The header shows the name of the deck, then the part of each slide, and the heading of each part is at the left](https://raw.githubusercontent.com/rellen/expresso/media/template-section.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/template-section-dark.gif">
+  <img alt="The header shows the name of the deck, then the part of each slide, and the heading of each part is at the left" src="https://raw.githubusercontent.com/rellen/expresso/media/template-section.gif">
+</picture>

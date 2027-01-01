@@ -1,5 +1,5 @@
 defmodule Expresso.E2E.RehearsalTest do
-  use Expresso.E2E, async: false
+  use Expresso.E2E, async: true
 
   # Three slides. The slide "intro" has two steps, and each step has a time
   # of 5 seconds from the `advance` option.
@@ -151,6 +151,71 @@ defmodule Expresso.E2E.RehearsalTest do
 
     speaker |> press("j") |> press("e")
     wait_for(speaker, @open)
+
+    speaker |> click(5, 5)
+    wait_for(speaker, "!#{@open}")
+    assert position(speaker) == "1.2"
+  end
+
+  # An older Chromium closes the table at `pointerup` of a touch tap. The click
+  # of the tap then has the element under the finger as its target, and not the
+  # dialog. The test makes the same events in the same order.
+  test "a tap that closes the table does not change the step", context do
+    {_audience, speaker} = windows(context, "?rehearse")
+
+    speaker |> press("j") |> press("e")
+    wait_for(speaker, @open)
+
+    js(speaker, """
+    (() => {
+      const dialog = document.getElementById("times");
+      const press = (type, target) =>
+        target.dispatchEvent(
+          new PointerEvent(type, { bubbles: true, clientX: 5, clientY: 5 }),
+        );
+      press("pointerdown", dialog);
+      dialog.close();
+      const under = document.elementFromPoint(5, 5);
+      under.dispatchEvent(
+        new MouseEvent("click", {
+          bubbles: true,
+          button: 0,
+          clientX: 5,
+          clientY: 5,
+        }),
+      );
+    })()
+    """)
+
+    assert position(speaker) == "1.2"
+
+    # The next click, with no press on the table, changes the step again.
+    speaker |> press("j")
+    wait_for_position(speaker, "2.1")
+  end
+
+  # A browser with no `closedby` does not close the dialog, so the script
+  # closes it. A click on the padding of the dialog also has the dialog as its
+  # target, and it does not close the table.
+  test "with no closedby, a click outside the table closes it, and a click on its padding does not",
+       context do
+    {_audience, speaker} = windows(context, "?rehearse")
+
+    js(speaker, "document.getElementById('times').removeAttribute('closedby')")
+    speaker |> press("j") |> press("e")
+    wait_for(speaker, @open)
+
+    [x, y] =
+      js(speaker, """
+      (() => {
+        const box = document.getElementById("times").getBoundingClientRect();
+        return [box.left + box.width / 2, box.top + 4];
+      })()
+      """)
+
+    assert js(speaker, "document.elementFromPoint(#{x}, #{y}).id") == "times"
+    speaker |> click(x, y)
+    assert js(speaker, @open)
 
     speaker |> click(5, 5)
     wait_for(speaker, "!#{@open}")

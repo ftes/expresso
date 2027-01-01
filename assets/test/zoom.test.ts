@@ -4,16 +4,21 @@ import {
   around,
   areaOf,
   FACTOR,
+  fits,
   isZoom,
   LIMIT,
   MARGIN,
   message,
+  nearestIn,
   scaleOf,
+  shown,
   target,
+  within,
   zoomable,
   zooming,
 } from "../src/zoom.ts";
 import type { State } from "../src/state.ts";
+import { deckOf } from "./decks.ts";
 
 const state: State = {
   index: 0,
@@ -173,22 +178,99 @@ test("scaleOf gives a scale from 1 to the limit", () => {
   });
 });
 
-test("message returns the message of an area, and of the full slide", () => {
-  const area = { x: 0.25, y: 0.25, width: 0.5, height: 0.5 };
+test("shown returns the part of the slide that the window shows", () => {
+  assert.deepEqual(shown(null), { x: 0, y: 0, width: 1, height: 1 });
+  assert.deepEqual(shown({ x: 0.25, y: 0.25, width: 0.5, height: 0.5 }), {
+    x: 0.25,
+    y: 0.25,
+    width: 0.5,
+    height: 0.5,
+  });
+  // The area of a wide element fills the window in its width, and the window
+  // shows more of the slide above and below it.
+  assert.deepEqual(shown({ x: 0.5, y: 0.4, width: 0.5, height: 0.2 }), {
+    x: 0.5,
+    y: 0.25,
+    width: 0.5,
+    height: 0.5,
+  });
+  // The area of a small element gets the scale 4 around its center.
+  assert.deepEqual(shown({ x: 0.45, y: 0.45, width: 0.1, height: 0.1 }), {
+    x: 0.375,
+    y: 0.375,
+    width: 0.25,
+    height: 0.25,
+  });
+});
 
-  assert.deepEqual(message(area), { expresso: "zoom", area });
-  assert.deepEqual(message(null), { expresso: "zoom", area: null });
+test("within tells if a place is in an area, with its edges", () => {
+  const area = { x: 0.25, y: 0.5, width: 0.5, height: 0.25 };
+
+  assert.equal(within({ x: 0.5, y: 0.6 }, area), true);
+  assert.equal(within({ x: 0.25, y: 0.5 }, area), true);
+  assert.equal(within({ x: 0.75, y: 0.75 }, area), true);
+  assert.equal(within({ x: 0.2, y: 0.6 }, area), false);
+  assert.equal(within({ x: 0.8, y: 0.6 }, area), false);
+  assert.equal(within({ x: 0.5, y: 0.4 }, area), false);
+  assert.equal(within({ x: 0.5, y: 0.9 }, area), false);
+});
+
+test("nearestIn keeps a place in an area, and moves a place outside it to its edge", () => {
+  const area = { x: 0.25, y: 0.5, width: 0.5, height: 0.25 };
+
+  assert.deepEqual(nearestIn({ x: 0.5, y: 0.6 }, area), { x: 0.5, y: 0.6 });
+  assert.deepEqual(nearestIn({ x: 0, y: 0.6 }, area), { x: 0.25, y: 0.6 });
+  assert.deepEqual(nearestIn({ x: 1, y: 1 }, area), { x: 0.75, y: 0.75 });
+  assert.deepEqual(nearestIn({ x: 0.5, y: 0 }, area), { x: 0.5, y: 0.5 });
+});
+
+test("message returns the message of an area, and of the full slide, at the step of the entry", () => {
+  const area = { x: 0.25, y: 0.25, width: 0.5, height: 0.5 };
+  const entry = deckOf([1, 2]).steps[2];
+
+  assert.deepEqual(message(area, entry), {
+    expresso: "zoom",
+    slide: 2,
+    step: 2,
+    area,
+  });
+  assert.deepEqual(message(null, entry), {
+    expresso: "zoom",
+    slide: 2,
+    step: 2,
+    area: null,
+  });
+});
+
+test("fits takes a message for the step of the entry only", () => {
+  const deck = deckOf([1, 2]);
+  const zoom = message(null, deck.steps[1]);
+
+  assert.equal(fits(zoom, deck.steps[1]), true);
+  assert.equal(fits(zoom, deck.steps[2]), false);
+  assert.equal(fits(zoom, deck.steps[0]), false);
+  assert.equal(fits(zoom, undefined), false);
 });
 
 test("isZoom takes a message of the zoom, and refuses each other value", () => {
   const area = { x: 0.25, y: 0.25, width: 0.5, height: 0.5 };
+  const at = { slide: 1, step: 0 };
 
-  assert.equal(isZoom(message(area)), true);
-  assert.equal(isZoom(message(null)), true);
-  assert.equal(isZoom({ expresso: "zoom", area, other: 1 }), true);
-  assert.equal(isZoom({ expresso: "zoom" }), false);
-  assert.equal(isZoom({ expresso: "zoom", area: { ...area, x: 2 } }), false);
-  assert.equal(isZoom({ expresso: "zoom", area: { x: 0, y: 0 } }), false);
+  assert.equal(isZoom(message(area, undefined)), true);
+  assert.equal(isZoom(message(null, undefined)), true);
+  assert.equal(isZoom({ expresso: "zoom", ...at, area, other: 1 }), true);
+  assert.equal(isZoom({ expresso: "zoom", ...at }), false);
+  assert.equal(isZoom({ expresso: "zoom", area }), false);
+  assert.equal(isZoom({ expresso: "zoom", slide: 1, area }), false);
+  assert.equal(isZoom({ expresso: "zoom", ...at, step: -1, area }), false);
+  assert.equal(
+    isZoom({ expresso: "zoom", ...at, area: { ...area, x: 2 } }),
+    false,
+  );
+  assert.equal(
+    isZoom({ expresso: "zoom", ...at, area: { x: 0, y: 0 } }),
+    false,
+  );
   assert.equal(isZoom({ expresso: "pointer", x: 0, y: 0 }), false);
   assert.equal(isZoom(null), false);
 });

@@ -57,6 +57,8 @@ defmodule Expresso.Presenter.Schema do
     * `{:open_object, fields}` - an object with these keys. It can have other
       keys, and the decoder does not return them.
     * `{:partial, fields}` - an object with some of these keys and no other key.
+    * `{:open_partial, fields}` - an object with some of these keys. It can have
+      other keys, and the decoder does not return them.
     * `{:union, types}` - a value of one of the types.
     * `{:ref, name}` - the form of `types/0` with that name.
   """
@@ -74,6 +76,7 @@ defmodule Expresso.Presenter.Schema do
           | {:object, [{atom(), type()}]}
           | {:open_object, [{atom(), type()}]}
           | {:partial, [{atom(), type()}]}
+          | {:open_partial, [{atom(), type()}]}
           | {:record, [{atom(), type()}]}
           | {:union, [type()]}
           | {:ref, atom()}
@@ -229,9 +232,10 @@ defmodule Expresso.Presenter.Schema do
        "The kind of the transition into a slide: a built-in kind, or a transition of the CSS of the deck.",
        {:string, "^[A-Za-z0-9-]+$"}},
       {:slide,
-       "One slide of the deck: the index of its step 1, its number of steps, the transition into it, its number in the talk, or null for a hidden slide, and its name, or null.",
+       "One slide of the deck: the index of its first entry, the number of its first step (0 or 1), its number of entries, the transition into it, its number in the talk, or null for a hidden slide, and its name, or null.",
        {:object,
         first: {:integer, 0},
+        first_step: {:integer, 0},
         steps: {:integer, 1},
         transition: {:ref, :kind},
         number: {:nullable, {:integer, 1}},
@@ -241,7 +245,7 @@ defmodule Expresso.Presenter.Schema do
        {:record,
         [
           slide: {:integer, 1},
-          step: {:integer, 1},
+          step: {:integer, 0},
           fraction: {:number, 0, 1},
           done: {:number, 0, 1},
           position: :string,
@@ -276,12 +280,23 @@ defmodule Expresso.Presenter.Schema do
         expresso: {:literal, "position"},
         slide: {:integer, nil},
         step: {:integer, nil},
-        fields: {:partial, for({field, kind} <- @fields, do: {field, kind(kind)})},
+        fields: {:open_partial, for({field, kind} <- @fields, do: {field, kind(kind)})},
         scheme: {:ref, :scheme},
         time: {:number, nil, nil}}},
       {:request,
-       "The message that the speaker view sends to the present view after its load. The present view answers with a message of its full state.",
+       "The message that the speaker view sends to the present view after its load, and the present view to the speaker view after its reload. The other window answers with a message of its state.",
        {:open_object, expresso: {:literal, "request"}}},
+      {:size,
+       "The message that the present view sends to the speaker view with the size of its window in CSS pixels. The speaker view lays out the current slide at that size, so a part of the slide holds the same content in each window.",
+       {:open_object,
+        expresso: {:literal, "size"}, width: {:number, 1, 100_000}, height: {:number, 1, 100_000}}},
+      {:step_clock,
+       "The message that a window sends after its answer to a request, when the step that shows has a time. `used` is the time in milliseconds that the step used. The window that sent the request then continues the clock of that step.",
+       {:open_object,
+        expresso: {:literal, "clock"},
+        slide: {:integer, nil},
+        step: {:integer, nil},
+        used: {:number, 0, nil}}},
       {:pointer,
        "The message that one window of the presenter sends to the other window when the laser pointer moves. `x` and `y` are the place of the dot as a part of the width and of the height of the slide, from 0 to 1. Each is null when the pointer is not on the slide.",
        {:open_object,
@@ -294,15 +309,20 @@ defmodule Expresso.Presenter.Schema do
         tool: {:enum, ["pen", "highlighter"]},
         points: {:list, {:tuple, [{:number, 0, 1}, {:number, 0, 1}]}}}},
       {:drawing,
-       "The message that one window of the presenter sends to the other window when the drawing of the current slide changes. `lines` holds each line of the drawing, and an empty list removes the drawing.",
-       {:open_object, expresso: {:literal, "drawing"}, lines: {:list, {:ref, :line}}}},
+       "The message that one window of the presenter sends to the other window when the drawing of the current slide changes. `slide` is the number of that slide, and the other window drops a message for a different slide. `lines` holds each line of the drawing, and an empty list removes the drawing.",
+       {:open_object,
+        expresso: {:literal, "drawing"}, slide: {:integer, 1}, lines: {:list, {:ref, :line}}}},
       {:area,
        "A rectangle on a slide: the place of its top left corner, its width and its height, each as a part of the width or of the height of the slide, from 0 to 1.",
        {:object,
         x: {:number, 0, 1}, y: {:number, 0, 1}, width: {:number, 0, 1}, height: {:number, 0, 1}}},
       {:zoom,
-       "The message that one window of the presenter sends to the other window when the zoom of the current slide changes. `area` is the part of the slide that fills the window, and null shows the full slide.",
-       {:open_object, expresso: {:literal, "zoom"}, area: {:nullable, {:ref, :area}}}},
+       "The message that one window of the presenter sends to the other window when the zoom of the current slide changes. `slide` and `step` give the step that shows, and the other window drops a message for a different step. `area` is the part of the slide that fills the window, and null shows the full slide.",
+       {:open_object,
+        expresso: {:literal, "zoom"},
+        slide: {:integer, 1},
+        step: {:integer, 0},
+        area: {:nullable, {:ref, :area}}}},
       {:element_kind, "A kind of element: the class of its root tag, and its name.",
        {:tuple, [:string, :string]}}
     ]

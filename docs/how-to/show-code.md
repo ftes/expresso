@@ -22,7 +22,7 @@ Use the sigil `~S`, so `#{name}` stays text and Elixir does not run it.
 
 The compiler gives a warning for a language that no lexer registers, such as `"elixr"`,
 and the code then shows with no colors. The warning lists the languages that have a lexer.
-For the list, see [the languages](../reference/code-element.md#the-languages).
+For the list, see [the languages](../reference/code-element.md#languages).
 
 ## Show lines of a file
 
@@ -175,7 +175,10 @@ end
 Examples.CodeTextGroups
 ```
 
-![The first line of the function is in focus, then the two lines that count and reply](https://raw.githubusercontent.com/rellen/expresso/media/code-text-groups.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/code-text-groups-dark.gif">
+  <img alt="The first line of the function is in focus, then the two lines that count and reply" src="https://raw.githubusercontent.com/rellen/expresso/media/code-text-groups.gif">
+</picture>
 
 Each text must be in the excerpt one time, or the compiler gives an error. One option can
 hold groups by their text and groups by their numbers, such as `[1, [from: "next = "]]`.
@@ -224,7 +227,10 @@ end
 Examples.CodeWholeFirst
 ```
 
-![The whole function shows at step 1, then line 13 and line 14 are in focus](https://raw.githubusercontent.com/rellen/expresso/media/code-whole-first.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/code-whole-first-dark.gif">
+  <img alt="The whole function shows at step 1, then line 13 and line 14 are in focus" src="https://raw.githubusercontent.com/rellen/expresso/media/code-whole-first.gif">
+</picture>
 
 ## Show each line during a question
 
@@ -261,13 +267,16 @@ end
 Examples.CodeUndim
 ```
 
-![The dimmed lines show in full color after d, and the next step dims them again](https://raw.githubusercontent.com/rellen/expresso/media/code-undim.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/code-undim-dark.gif">
+  <img alt="The dimmed lines show in full color after d, and the next step dims them again" src="https://raw.githubusercontent.com/rellen/expresso/media/code-undim.gif">
+</picture>
 
 ## Show a configuration file
 
 Give the name of the file's language, such as `"toml"`, `"yaml"` or `"nix"`. Expresso has
 lexers for many such languages, and for the languages of programs. For each name, see
-[the languages](../reference/code-element.md#the-languages).
+[the languages](../reference/code-element.md#languages).
 
 A document in Org, reStructuredText, LaTeX or Typst works in the same way. Its lexer colors
 the headings, the markup, the commands and the comments.
@@ -303,7 +312,10 @@ end
 Examples.CodeConfig
 ```
 
-![The table of the server is in focus, then the table of the database](https://raw.githubusercontent.com/rellen/expresso/media/code-config.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/code-config-dark.gif">
+  <img alt="The table of the server is in focus, then the table of the database" src="https://raw.githubusercontent.com/rellen/expresso/media/code-config.gif">
+</picture>
 
 ## Put the code into a window
 
@@ -349,7 +361,10 @@ end
 Examples.CodeWindow
 ```
 
-![Lines of a file in a window with three colored dots and the name of the file, with one function and then the next in focus, then the output of mix test in a terminal window](https://raw.githubusercontent.com/rellen/expresso/media/code-window.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/code-window-dark.gif">
+  <img alt="Lines of a file in a window with three colored dots and the name of the file, with one function and then the next in focus, then the output of mix test in a terminal window" src="https://raw.githubusercontent.com/rellen/expresso/media/code-window.gif">
+</picture>
 
 The two windows are code elements on neighbor slides, so the window moves from one slide to
 the next. An image and an embed take the same options. See
@@ -397,7 +412,10 @@ end
 Examples.CodeLongLines
 ```
 
-![A function with no comments at the ends of its lines, and a long line that breaks with its second part indented](https://raw.githubusercontent.com/rellen/expresso/media/code-long-lines.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/code-long-lines-dark.png">
+  <img alt="A function with no comments at the ends of its lines, and a long line that breaks with its second part indented" src="https://raw.githubusercontent.com/rellen/expresso/media/code-long-lines.png">
+</picture>
 
 `?check` does not report a line of a code element with `wrap`, because the line breaks
 intentionally. Give a smaller font with [the class option](../reference/class-option.md) when

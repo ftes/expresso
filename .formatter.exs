@@ -1,8 +1,10 @@
 # Used by "mix format"
 
 # `mix spark.formatter --extensions Expresso.Extension,Expresso.Presenter.Extension`
-# manages this list. Run it after a change to an entity or an option of a DSL. The formatter then adds no
-# parentheses to a call of the DSL. It removes none either, so write a call
+# writes this list. No other command writes it, so run this command after a
+# change to an entity or an option of a DSL. `test/expresso/formatter_test.exs`
+# fails when the list does not agree with the DSLs. The formatter adds no
+# parentheses to a call in the list. It removes none either, so write a call
 # without them.
 spark_locals_without_parens = [
   advance: 1,
@@ -15,6 +17,7 @@ spark_locals_without_parens = [
   attribute: 3,
   audio: 1,
   audio: 2,
+  author: 1,
   auto_reveal: 1,
   background: 1,
   bar: 1,
@@ -27,6 +30,7 @@ spark_locals_without_parens = [
   caption: 1,
   caption_hidden: 1,
   captions: 1,
+  card: 1,
   categories: 1,
   category_label: 1,
   chart: 1,
@@ -53,6 +57,7 @@ spark_locals_without_parens = [
   decimals: 1,
   delimiter: 1,
   depth: 1,
+  description: 1,
   detail: 1,
   diagram: 0,
   diagram: 1,
@@ -74,6 +79,7 @@ spark_locals_without_parens = [
   event: 4,
   external: 1,
   fallback: 1,
+  favicon: 1,
   fields: 1,
   fill: 1,
   flag: 1,
@@ -172,14 +178,17 @@ spark_locals_without_parens = [
   replace: 1,
   reset: 1,
   reveal: 1,
+  reveal_with_slide: 1,
   rewrite: 0,
   rewrite: 1,
   rewrite: 2,
+  robots: 1,
   root: 1,
   row: 1,
   row: 2,
   row_header: 1,
   rule: 1,
+  scale: 1,
   scroll: 1,
   section: 1,
   separator: 1,
@@ -225,6 +234,7 @@ spark_locals_without_parens = [
   text_box: 1,
   theme: 1,
   thumbnail: 1,
+  time: 1,
   title: 1,
   to: 1,
   toc: 0,
@@ -235,6 +245,7 @@ spark_locals_without_parens = [
   tree: 0,
   tree: 1,
   trend: 1,
+  url: 1,
   value: 1,
   value_format: 1,
   value_label: 1,

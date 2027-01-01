@@ -1,18 +1,18 @@
-# The export
+# Export
 
 This document gives the design for the export of a deck from the command line: a PDF, and
 a PNG file of each slide. The code contains this design. Issue #407 asked for it. The
-document records ten decisions, and each is settled. Its last section, "The result", tells
+document records ten decisions, and each is settled. Its last section, "Result", tells
 what changed during the work.
 
-## The problem
+## Problem
 
 A PDF of a deck came from the print dialog of the browser. The author opened the deck,
 pressed `p`, selected the steps with `a`, and printed. A build cannot do these steps, so a
 workflow could not publish the slides of a talk. Slidev and Marp export a PDF and pictures
 from the command line.
 
-## The plan
+## Plan
 
 1. `Expresso.CommandLine` reads `--pdf`, `--png` and their options, and it calls
    `Expresso.Export.run/3`.
@@ -24,7 +24,7 @@ from the command line.
 4. For each PNG file, the browser opens the present view at one step, and it takes a
    picture of the window.
 
-## The decisions
+## Decisions
 
 Each decision is settled.
 
@@ -69,7 +69,7 @@ Each decision is settled.
     no part of a file, and the export gives one line for each file to the standard
     output, so a build log shows the number of pages.
 
-## The result
+## Result
 
 The code follows the plan, with these changes:
 
@@ -87,7 +87,9 @@ The code follows the plan, with these changes:
 5. **The job `binary` of the workflow installs a browser.** One test of `test/release/`
    exports a deck with the binary. The binary gets a new home directory for each run, so
    the test gives it the path of the browser. The job runs on x86_64 and on aarch64, so
-   the key of the cache of the browser holds the architecture of the runner.
+   the key of the cache of the browser holds the architecture of the runner. A later
+   change, for pull request #738, removes the binary, the job `binary` and the tests of
+   `test/release/`.
 
 A later fix, for issue #602, makes a large image fit its page in the handout form. On
 paper, Chrome divides the pages into sheets, and it then does not give the body of a slide
@@ -126,7 +128,43 @@ error.
 `docs/reference/export-options.md` gives the options, and `docs/how-to/export-a-deck.md`
 gives the steps.
 
-## The limits
+A later change added `Expresso.Export.export_deck/4`, which exports a deck that the
+caller already has. `Expresso.write!/2` calls it, so a script for `Mix.install/2` can
+write its PDF, its PNG files and its card with no command line.
+
+A later fix, for issue #782, stops the browsers of an export that fails. Before the fix, an
+error of one picture stopped the tasks of the other pictures, but their browsers continued
+to run. A stopped task cannot stop its browser, and a program does not stop when its port
+closes. `Expresso.Check.Browser.command/4` now starts a small `sh` process with each
+browser. That process reads a pipe from the port. When the pipe closes, the process stops
+the browser and the child processes of the browser. The pipe closes in these cases:
+
+- The browser ended, or its time ended.
+- The calling process stopped, such as the task of a picture after an error.
+- The VM stopped, such as after Ctrl-C.
+
+The error of a picture now names the slide and the step.
+
+A later change, for issue #789, adds the deck option `scale :fit`. A page of `--pdf` in the
+form `slides` then has the font size of a window with the size of the page. The picture of
+`--png` has the same font size. Without the option, the page has 48 pixels for 1rem at each size, as before.
+Decision 20 of `docs/small-windows.md` gives the reason.
+
+A later fix, for issue #806, reports the error of a picture at once. Before the fix, the
+export read the results in the order of the slides. When the browser of slide 1 did not
+end and the browser of slide 2 failed, the export waited 120 seconds, and it then reported
+slide 1. The export now reads each result when its browser ends:
+
+- The first error stops the export and the other browsers. When several pictures fail, the
+  export reports only the picture that failed first, and its slide can be a later slide.
+- The export writes the PNG files in the order of the slides, as before.
+- The export runs at most one browser for each scheduler of the VM at the same time. Each
+  other picture starts only when a browser ends.
+
+The card and the PDF come before the pictures, one after the other. Thus an error of the
+card or of the PDF does not wait for a picture.
+
+## Limits
 
 - A deck with a light and a dark variant of its theme gives the light variant.
 - The export takes one size. A second size needs a second command.

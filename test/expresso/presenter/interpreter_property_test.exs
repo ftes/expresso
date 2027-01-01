@@ -1,7 +1,8 @@
 defmodule Expresso.Presenter.InterpreterPropertyTest do
-  # This module holds the properties of `assets/test/state_property.test.ts`, for
-  # the model in Elixir. The properties of `accepts`, `stamp`, `side` and `swipe`
-  # stay in TypeScript only, because the model does not hold that code.
+  # This module holds the properties of the Elixir interpreter.
+  # `assets/test/interpreter_property.test.ts` runs some of them on the TypeScript
+  # interpreter. The properties of `accepts`, `stamp`, `side` and `swipe` stay in
+  # TypeScript only, because the model does not hold that code.
   use ExUnit.Case, async: true
   use ExUnitProperties
 
@@ -146,7 +147,7 @@ defmodule Expresso.Presenter.InterpreterPropertyTest do
       read = run(program, state, {:hash, hash})
 
       inside =
-        case Regex.run(~r/^#(\d+)(?:\.(\d+))?$/, hash) do
+        case Regex.run(~r/^#(\d+)(?:\.(\d+))?\z/, hash) do
           [_all, slide] -> {String.to_integer(slide), 1}
           [_all, slide, step] -> {String.to_integer(slide), String.to_integer(step)}
           nil -> nil

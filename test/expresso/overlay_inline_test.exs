@@ -50,6 +50,7 @@ defmodule Expresso.Overlay.InlineTest do
       for text <- ["", "0", "two", "2..4", "-2", "2,,3", "+2", "2-+", "1.5", "2 3"] do
         assert {:error, message} = Inline.spec(text)
         assert message =~ "is not the steps of a part of a text", text
+        assert message =~ "Give a step of 1 or more", text
       end
     end
 

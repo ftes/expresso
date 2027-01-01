@@ -25,7 +25,8 @@ defmodule Expresso.Handout do
   defstruct overlay: nil, last: false
 
   @forms "the handout option must be :all, :last, or the steps of the slide, " <>
-           "such as 3, 2..4, [2, 5], [from: 3] or [2, :last]"
+           "such as 3, 2..4, [2, 5], [from: 3] or [2, :last]. " <>
+           "Step numbers start at 1, because the handout view has no page for step 0"
 
   @doc """
   Make a selection from the value of a `handout` option

@@ -1,5 +1,5 @@
 defmodule Expresso.E2E.AdvanceTest do
-  use Expresso.E2E, async: false
+  use Expresso.E2E, async: true
 
   # Each step has 4 seconds. Slide 1 waits for a key, slide 2 has two steps,
   # and the one step of slide 3 has 2 seconds. The step after the last step
@@ -178,7 +178,7 @@ defmodule Expresso.E2E.AdvanceTest do
     wait_for(speaker, left_js("Next step in 0:03"))
 
     speaker |> press("a")
-    wait_for(audience, "document.body.dataset.paused === 'true'")
+    audience |> Page.locator("body") |> Expect.to_have_attribute!("data-paused", "true")
     wait_for(speaker, left_js("Clock stopped, 0:03 to the next step"))
 
     # The step waits while the clock is stopped.
@@ -189,7 +189,7 @@ defmodule Expresso.E2E.AdvanceTest do
 
     # The step continues its time after the start of the clock.
     audience |> press("a")
-    wait_for(speaker, "document.body.dataset.paused === undefined")
+    speaker |> Page.locator("body") |> Expect.not_to_have_attribute!("data-paused")
     wait_for(speaker, left_js("Next step in 0:03"))
 
     fix_clock(context.context, @start + 62_900)
@@ -198,6 +198,37 @@ defmodule Expresso.E2E.AdvanceTest do
 
     fix_clock(context.context, @start + 63_000)
     wait_for_position(audience, "2.2")
+  end
+
+  test "a reload of the present view continues the clock of the step", context do
+    {audience, speaker} = windows(context)
+
+    speaker |> press("j")
+    wait_for_position(audience, "2.1")
+    fix_clock(context.context, @start + 3_000)
+    wait_for(speaker, left_js("Next step in 0:01"))
+
+    # The fixed clock of Playwright replaces the functions of `performance`, so
+    # the page cannot find that its load is a reload. The script gives the
+    # entry that the browser has.
+    Playwright.BrowserContext.add_init_script!(
+      context.context,
+      "performance.getEntriesByType = () => [{ type: 'reload' }]"
+    )
+
+    reload(audience)
+
+    # The reload does not change the time left, and the present view does not
+    # move before the end of the 4 seconds.
+    fix_clock(context.context, @start + 3_900)
+    Process.sleep(@looks)
+    assert position(audience) == "2.1"
+    assert left(speaker) == "Next step in 0:01"
+
+    fix_clock(context.context, @start + 4_000)
+    wait_for_position(audience, "2.2")
+    wait_for_position(speaker, "2.2")
+    wait_for(speaker, left_js("Next step in 0:04"))
   end
 
   test "a step does not end while a video of its slide plays", %{
@@ -248,7 +279,7 @@ defmodule Expresso.E2E.AdvanceTest do
     tmp_dir: tmp_dir
   } do
     audience = open(page, render(FastDeck, tmp_dir, "fast") <> "?check")
-    wait_for(audience, "document.body.dataset.check === 'done'")
+    audience |> Page.locator("body") |> Expect.to_have_attribute!("data-check", "done")
 
     fix_clock(context, @start + 60_000)
     Process.sleep(@looks)

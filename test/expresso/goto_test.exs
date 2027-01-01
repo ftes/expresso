@@ -67,8 +67,8 @@ defmodule Expresso.GotoTest do
   end
 
   describe "new/1" do
-    test "takes a slide, and a step with the default 1" do
-      assert Goto.new(slide: 3) == {:ok, %Goto{slide: 3, step: 1}}
+    test "takes a slide, and a step with no default" do
+      assert Goto.new(slide: 3) == {:ok, %Goto{slide: 3, step: nil}}
     end
 
     test "takes the name of a slide" do
@@ -94,7 +94,7 @@ defmodule Expresso.GotoTest do
     test "puts the text of a text area into a link with the address and the commands of its step" do
       [link] = links(".text-area a.goto")
 
-      assert LazyHTML.attribute(link, "href") == ["#3.1"]
+      assert LazyHTML.attribute(link, "href") == ["#3"]
       assert LazyHTML.attribute(link, "data-link") == ["0"]
       assert commands(link) == [["goto", 3]]
       assert LazyHTML.text(link) =~ "The summary"
@@ -111,7 +111,7 @@ defmodule Expresso.GotoTest do
     test "puts the text of an item into a link, and the nested list stays outside the link" do
       [link, _by_name] = links(".item a.goto")
 
-      assert LazyHTML.attribute(link, "href") == ["#2.1"]
+      assert LazyHTML.attribute(link, "href") == ["#2"]
       assert LazyHTML.text(link) =~ "Details"
       refute LazyHTML.text(link) =~ "Inside"
       assert links(".item .item") |> Enum.map_join(&LazyHTML.text/1) =~ "Inside"
@@ -120,7 +120,7 @@ defmodule Expresso.GotoTest do
     test "gives a link by name the address and the commands of the slide with that name" do
       [_details, link] = links(".item a.goto")
 
-      assert LazyHTML.attribute(link, "href") == ["#3.1"]
+      assert LazyHTML.attribute(link, "href") == ["#3"]
       assert commands(link) == [["goto", 3]]
     end
 
@@ -277,7 +277,7 @@ defmodule Expresso.GotoTest do
         |> screen("a.goto")
         |> Enum.to_list()
 
-      assert LazyHTML.attribute(link, "href") == ["#2.1"]
+      assert LazyHTML.attribute(link, "href") == ["#2"]
 
       assert_raise Spark.Error.DslError, ~r/no slide has that name/, fn ->
         deck([slide("one", elements: [text_area(text: "Next", goto: [slide: "three"])])])
@@ -328,6 +328,57 @@ defmodule Expresso.GotoTest do
       rows = Definition.presenter() |> Help.rows() |> Keyword.fetch!(:present)
 
       assert {"Click or tap a link", "The slide and the step of the link"} in rows
+    end
+  end
+
+  # Slide 2 has the steps 0 to 2, so it has the indexes 1, 2 and 3.
+  describe "a target with a step 0" do
+    alias Expresso.Builder
+
+    defp zero_deck(goto) do
+      [
+        Builder.slide("one", elements: [Builder.text_area(text: "Link", goto: goto)]),
+        Builder.slide("two",
+          elements: [
+            Builder.list(
+              reveal: true,
+              elements: [Builder.item("A"), Builder.item("B")]
+            )
+          ]
+        ),
+        Builder.slide("three")
+      ]
+      |> Builder.deck(name: "zero")
+    end
+
+    defp link(goto) do
+      doc = goto |> zero_deck() |> document()
+      [link] = doc |> LazyHTML.query(".screen a.goto") |> Enum.to_list()
+
+      commands =
+        doc |> LazyHTML.query("#expresso-links") |> LazyHTML.text() |> JSON.decode!() |> hd()
+
+      {LazyHTML.attribute(link, "href"), commands}
+    end
+
+    test "a link with no step goes to the first step, which is step 0" do
+      assert link(slide: 2) == {["#2"], [["goto", 1]]}
+      assert link(slide: "two") == {["#2"], [["goto", 1]]}
+    end
+
+    test "a link with a step goes to that step" do
+      assert link(slide: 2, step: 1) == {["#2.1"], [["goto", 2]]}
+      assert link(slide: 2, step: 2) == {["#2.2"], [["goto", 3]]}
+    end
+
+    test "a link to a slide after it counts each entry of the slide" do
+      assert link(slide: 3) == {["#3"], [["goto", 4]]}
+    end
+
+    test "a step past the maximum is an error, and a step 0 is not allowed" do
+      assert {:error, _message} = Goto.new(slide: 2, step: 0)
+
+      assert_raise Spark.Error.DslError, ~r/step 3/, fn -> zero_deck(slide: 2, step: 3) end
     end
   end
 end

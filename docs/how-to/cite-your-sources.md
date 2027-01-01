@@ -30,7 +30,10 @@ end
 Examples.Footnote
 ```
 
-![A claim with a mark 1, and footnote 1 at the bottom of the slide](https://raw.githubusercontent.com/rellen/expresso/media/footnote.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/footnote-dark.png">
+  <img alt="A claim with a mark 1, and footnote 1 at the bottom of the slide" src="https://raw.githubusercontent.com/rellen/expresso/media/footnote.png">
+</picture>
 
 ## Show a footnote at the step of its text
 
@@ -59,7 +62,10 @@ end
 Examples.FootnoteAt
 ```
 
-![The second item and its footnote show together at step 2](https://raw.githubusercontent.com/rellen/expresso/media/footnote-at.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/footnote-at-dark.gif">
+  <img alt="The second item and its footnote show together at step 2" src="https://raw.githubusercontent.com/rellen/expresso/media/footnote-at.gif">
+</picture>
 
 ## Give the audience a list of the sources
 
@@ -99,4 +105,7 @@ end
 Examples.FootnoteSources
 ```
 
-![The two pages of the slides, then the page of the sources](https://raw.githubusercontent.com/rellen/expresso/media/footnote-sources.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/footnote-sources-dark.png">
+  <img alt="The two pages of the slides, then the page of the sources" src="https://raw.githubusercontent.com/rellen/expresso/media/footnote-sources.png">
+</picture>

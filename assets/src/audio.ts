@@ -3,7 +3,7 @@
 //
 // A sound plays with its volume, so the browser plays it only after the
 // first key or click of the presenter in the document. A sound of the first
-// slide therefore starts at the first key.
+// slide therefore starts at the first key that does not hide it.
 
 import { player } from "./media.ts";
 

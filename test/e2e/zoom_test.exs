@@ -1,7 +1,5 @@
 defmodule Expresso.E2E.ZoomTest do
-  use Expresso.E2E, async: false
-
-  alias PlaywrightEx.{Browser, BrowserContext, Page}
+  use Expresso.E2E, async: true
 
   # Slide 1 has two steps, with a code element and a text box. Slide 2 has
   # one step.
@@ -69,7 +67,21 @@ defmodule Expresso.E2E.ZoomTest do
   defp alt_click_at(page, {x, y}), do: alt_click(page, x, y)
   defp click_at(page, {x, y}), do: click(page, x, y)
 
-  # The scale and the move that the script wrote for the style sheet, or nil
+  # A move of the mouse to a point, and a drag from a point to a point.
+  defp mouse_move(page, {x, y}) do
+    page |> Page.mouse() |> Mouse.move!(x, y)
+    page
+  end
+
+  defp drag(page, from, to) do
+    mouse_move(page, from)
+    page |> Page.mouse() |> Mouse.down!()
+    mouse_move(page, to)
+    page |> Page.mouse() |> Mouse.up!()
+    page
+  end
+
+  # The scale and the move that the script wrote for the style sheet, or `nil`
   # for the full slide.
   defp zoom(page) do
     js(page, """
@@ -133,7 +145,7 @@ defmodule Expresso.E2E.ZoomTest do
     assert left <= 0 and top <= 0 and left + width >= 1280 and top + height >= 720
 
     # The body does not scroll to the part of the slide outside the window.
-    {:ok, _result} = Page.mouse_move(audience.guid, timeout: 10_000, x: 640, y: 360)
+    Mouse.move!(Page.mouse(audience), 640, 360)
 
     assert js(audience, """
            (() => {
@@ -167,6 +179,47 @@ defmodule Expresso.E2E.ZoomTest do
              "getComputedStyle(document.querySelector(#{JSON.encode!(@current)})).clipPath"
            ) =~
              "inset("
+  end
+
+  test "the speaker view takes no point and shows no line outside the cut of the page", %{
+    speaker: speaker
+  } do
+    [left, top, width, height] = box(speaker, @current)
+    point = fn x, y -> {left + x * width, top + y * height} end
+    paths = ~s|document.querySelectorAll("#drawing path").length|
+
+    speaker |> press("x")
+    drag(speaker, point.(0.1, 0.5), point.(0.9, 0.5))
+    wait_for(speaker, "#{paths} === 1")
+
+    # The corner of the slide is outside each element, so the zoom shows the
+    # top left quarter of the slide.
+    speaker |> alt_click_at(point.(0.02, 0.02))
+    wait_for(speaker, @zoomed)
+    assert zoom(speaker) == [2, 0, 0]
+
+    # This point is in the box of the page after the transform, and outside
+    # the cut, which keeps the box of the page before the transform.
+    outside = point.(1.05, 0.5)
+    assert elem(outside, 0) < js(speaker, "innerWidth")
+
+    # The layer of the drawing gets the cut of the page, so the part of the
+    # line outside the cut does not show.
+    clip = &js(speaker, "getComputedStyle(document.querySelector(#{JSON.encode!(&1)})).clipPath")
+    assert clip.("#drawing") =~ "inset("
+    assert clip.("#drawing") == clip.(@current)
+
+    drag(speaker, outside, point.(0.25, 0.25))
+    assert js(speaker, paths) == 1
+
+    speaker |> alt_click_at(outside)
+    assert zoom(speaker) == [2, 0, 0]
+
+    speaker |> press("l")
+    mouse_move(speaker, point.(0.25, 0.25))
+    wait_for(speaker, ~s|document.getElementById("laser").hasAttribute("data-shown")|)
+    mouse_move(speaker, outside)
+    wait_for(speaker, ~s|!document.getElementById("laser").hasAttribute("data-shown")|)
   end
 
   test "the next click with the Alt key shows the full slide", %{
@@ -204,7 +257,7 @@ defmodule Expresso.E2E.ZoomTest do
     wait_for(audience, @zoomed)
 
     speaker |> press("j")
-    wait_for(audience, "location.hash === '#1.2'")
+    Expect.to_have_url!(audience, ~r/#1\.2$/)
 
     assert zoom(audience) == nil
     assert zoom(speaker) == nil
@@ -276,13 +329,99 @@ defmodule Expresso.E2E.ZoomTest do
       end
     end
 
-    audience |> open(render(Later, tmp_dir, "later"))
+    audience |> open(render(Later, tmp_dir, "later")) |> press("j")
+    wait_for_position(audience, "1.1")
     audience |> alt_click_at(center(audience, "#{@screen} .list li"))
     wait_for(audience, @zoomed)
 
     # The word of the first item is small, so the scale is the limit. The
     # text of the second item does not show, and it gives no box.
     assert zoom(audience) |> hd() == 4
+  end
+
+  # The box that holds the elements of the selectors in a window, in pixels.
+  defp union(page, selectors) do
+    js(page, """
+    (() => {
+      const boxes = #{JSON.encode!(selectors)}
+        .flatMap((selector) => Array.from(document.querySelectorAll(selector)))
+        .map((element) => element.getBoundingClientRect());
+      const left = Math.min(...boxes.map((box) => box.left));
+      const top = Math.min(...boxes.map((box) => box.top));
+      const right = Math.max(...boxes.map((box) => box.right));
+      const bottom = Math.max(...boxes.map((box) => box.bottom));
+      return [left, top, right - left, bottom - top];
+    })()
+    """)
+  end
+
+  # Zoom to the element under the first selector. The visible parts, which
+  # the other selectors give, must be at the center of the window. With the
+  # margin of the area, they fill most of the window in one direction.
+  defp assert_frames(page, click, visible) do
+    page |> alt_click_at(center(page, "#{@screen} #{click}"))
+    wait_for(page, @zoomed)
+
+    [left, top, width, height] = union(page, Enum.map(visible, &"#{@screen} #{&1}"))
+    assert_in_delta left + width / 2, 640, 2
+    assert_in_delta top + height / 2, 360, 2
+    assert width > 0.8 * 1280 or height > 0.8 * 720
+  end
+
+  test "the text of a stat for a screen reader gives no part of the area", %{
+    audience: audience,
+    tmp_dir: tmp_dir
+  } do
+    defmodule Stat do
+      use Expresso
+
+      name "stat deck"
+
+      slide "one" do
+        stat 42 do
+          suffix "%"
+          label "orders"
+        end
+      end
+    end
+
+    audience |> open(render(Stat, tmp_dir, "stat"))
+    assert_frames(audience, ".stat-number", [".stat-value > [aria-hidden]", ".stat-label"])
+  end
+
+  test "the outline of a tree for a screen reader gives no part of the area", %{
+    audience: audience,
+    tmp_dir: tmp_dir
+  } do
+    defmodule Tree do
+      use Expresso
+
+      name "tree deck"
+
+      slide "one" do
+        tree do
+          title "The team"
+          # A full width gives a scale less than 1.25.
+          width "500px"
+          box [[width: 80, height: 40], [width: 60, height: 40]]
+
+          node "A" do
+            node "B"
+            node "C"
+            node "D"
+            node "E"
+            node "F"
+            node "G"
+            node "H"
+            node "I"
+            node "J"
+          end
+        end
+      end
+    end
+
+    audience |> open(render(Tree, tmp_dir, "tree"))
+    assert_frames(audience, ".tree svg", [".tree svg"])
   end
 
   test "z turns on a zoom where a click with no key zooms", %{
@@ -293,7 +432,7 @@ defmodule Expresso.E2E.ZoomTest do
     assert cursor.() == "auto"
 
     audience |> press("z")
-    wait_for(speaker, "document.body.dataset.zoom === 'true'")
+    speaker |> Page.locator("body") |> Expect.to_have_attribute!("data-zoom", "true")
     assert cursor.() == "zoom-in"
 
     audience |> click_at(center(audience, "#{@screen} .code"))
@@ -352,8 +491,8 @@ defmodule Expresso.E2E.ZoomTest do
     speaker |> press("l")
 
     {x, y} = center(speaker, "#{@current} .code")
-    {:ok, _result} = Page.mouse_move(speaker.guid, timeout: 10_000, x: x, y: y)
-    wait_for(audience, ~s|document.getElementById("laser").hasAttribute("data-shown")|)
+    Mouse.move!(Page.mouse(speaker), x, y)
+    audience |> Page.locator("#laser") |> Expect.to_have_attribute!("data-shown")
 
     # The dot of the present view is on the center of its code element.
     {code_x, code_y} = center(audience, "#{@screen} .code")
@@ -364,10 +503,10 @@ defmodule Expresso.E2E.ZoomTest do
 
   test "the drawing stays on its part of the slide through a zoom", %{audience: audience} do
     audience |> press("x")
-    {:ok, _result} = Page.mouse_move(audience.guid, timeout: 10_000, x: 320, y: 360)
-    {:ok, _result} = Page.mouse_down(audience.guid, timeout: 10_000)
-    {:ok, _result} = Page.mouse_move(audience.guid, timeout: 10_000, x: 960, y: 360)
-    {:ok, _result} = Page.mouse_up(audience.guid, timeout: 10_000)
+    Mouse.move!(Page.mouse(audience), 320, 360)
+    Mouse.down!(Page.mouse(audience))
+    Mouse.move!(Page.mouse(audience), 960, 360)
+    Mouse.up!(Page.mouse(audience))
     wait_for(audience, ~s|document.querySelectorAll("#drawing path").length === 1|)
 
     # A click with the Alt key draws no dot. The heading is outside each
@@ -385,16 +524,10 @@ defmodule Expresso.E2E.ZoomTest do
   end
 
   describe "with motion" do
+    # The setup of the module opens the two windows in the page, so the
+    # window with motion has its own context.
     setup %{browser: browser, tmp_dir: tmp_dir} do
-      {:ok, context} =
-        Browser.new_context(browser.guid,
-          timeout: 10_000,
-          viewport: %{width: 1280, height: 720},
-          reduced_motion: "no-preference"
-        )
-
-      {:ok, page} = BrowserContext.new_page(context.guid, timeout: 10_000)
-      on_exit(fn -> BrowserContext.close(context.guid, timeout: 10_000) end)
+      page = new_page(browser, reduced_motion: :no_preference)
       %{moving: open(page, render(Deck, tmp_dir, "moving"))}
     end
 
@@ -434,10 +567,10 @@ defmodule Expresso.E2E.ZoomTest do
 
     test "the drawing follows the slide to the end of the change", %{moving: moving} do
       moving |> press("x")
-      {:ok, _result} = Page.mouse_move(moving.guid, timeout: 10_000, x: 320, y: 360)
-      {:ok, _result} = Page.mouse_down(moving.guid, timeout: 10_000)
-      {:ok, _result} = Page.mouse_move(moving.guid, timeout: 10_000, x: 960, y: 360)
-      {:ok, _result} = Page.mouse_up(moving.guid, timeout: 10_000)
+      Mouse.move!(Page.mouse(moving), 320, 360)
+      Mouse.down!(Page.mouse(moving))
+      Mouse.move!(Page.mouse(moving), 960, 360)
+      Mouse.up!(Page.mouse(moving))
 
       moving |> alt_click_at(center(moving, ".screen h1"))
 

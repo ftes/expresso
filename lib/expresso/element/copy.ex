@@ -182,9 +182,11 @@ defmodule Expresso.Element.Copy do
   end
 
   # Before its first step, a copy of a copy waits at the target of its
-  # source, so it fades in there.
-  defp wait(%Part{copy_start: start}, first) when is_binary(start) and first > 1,
-    do: [%On{steps: Enum.to_list(1..(first - 1)), move_to: start}]
+  # source, so it fades in there. The wait also covers step 0, which a slide
+  # with a child of `reveal` has. No slide with a first step of 1 has step 0,
+  # and the rule for it never matches.
+  defp wait(%Part{copy_start: start}, first) when is_binary(start),
+    do: [%On{steps: Enum.to_list(0..(first - 1)), move_to: start}]
 
   defp wait(_part, _first), do: []
 end

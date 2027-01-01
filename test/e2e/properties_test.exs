@@ -1,5 +1,5 @@
 defmodule Expresso.E2E.PropertiesTest do
-  use Expresso.E2E, async: false
+  use Expresso.E2E, async: true
 
   # One slide. The box grows, turns, changes color and fades at step 2. The
   # items of the list show at step 1 and at step 2, and the first item dims at
@@ -71,6 +71,9 @@ defmodule Expresso.E2E.PropertiesTest do
   test "the box keeps its style before the step, and the first item shows in full", %{
     page: page
   } do
+    # The slide opens at step 0, and one key shows the first item.
+    page |> press("j")
+
     assert styles(page) == %{
              "transform" => "matrix(1, 0, 0, 1, 0, 0)",
              "filter" => "blur(0px) opacity(1)",
@@ -80,7 +83,7 @@ defmodule Expresso.E2E.PropertiesTest do
   end
 
   test "the set keys change the box at the step", %{page: page} do
-    page |> press("j")
+    page |> keys(["j", "j"])
     style = styles(page)
 
     # A turn of 90 degrees and a scale of 1.5 give this matrix.
@@ -100,7 +103,7 @@ defmodule Expresso.E2E.PropertiesTest do
     [r, g, b] =
       for <<pair::binary-2 <- String.trim_leading(dimmed, "#")>>, do: String.to_integer(pair, 16)
 
-    page |> press("j")
+    page |> keys(["j", "j"])
 
     assert styles(page)["items"] == [
              ["blur(0px) opacity(1)", "rgb(#{r}, #{g}, #{b})"],

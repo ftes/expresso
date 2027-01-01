@@ -47,9 +47,25 @@ function near(
   return null;
 }
 
-// A deck with the number of steps of each slide, in slide order. A hidden
-// slide is not a part of the talk, as in `Expresso.Steps`.
-export function deckOf(counts: readonly number[], options: Options = {}): Deck {
+// The count of a slide in the key of a fixture deck: a number `3` for the
+// steps 1 to 3, or `0-3` for the steps 0 to 3.
+export type Count = number | string;
+
+// The first step and the number of entries of a slide.
+export function span(count: Count): { firstStep: number; entries: number } {
+  const match = /^(\d+)-(\d+)$/.exec(String(count));
+  if (match === null) {
+    return { firstStep: 1, entries: Number(count) };
+  }
+  const firstStep = Number(match[1]);
+  return { firstStep, entries: Number(match[2]) - firstStep + 1 };
+}
+
+// A deck with the count of each slide, in slide order. A hidden slide is not
+// a part of the talk, as in `Expresso.Steps`.
+export function deckOf(given: readonly Count[], options: Options = {}): Deck {
+  const spans = given.map(span);
+  const counts = spans.map((each) => each.entries);
   const hidden = (index: number) =>
     options.hidden?.includes(index + 1) ?? false;
   const shown = counts.filter((_count, index) => !hidden(index));
@@ -77,7 +93,9 @@ export function deckOf(counts: readonly number[], options: Options = {}): Deck {
           ? `Hidden slide before slide 1 of ${count}`
           : `Hidden slide after slide ${number} of ${count}`
       : `Slide ${number + 1} of ${count}`;
-    for (let step = 1; step <= steps_of_slide; step++) {
+    const firstStep = spans[index]?.firstStep ?? 1;
+    const lastStep = firstStep + steps_of_slide - 1;
+    for (let step = firstStep; step <= lastStep; step++) {
       const place = hidden(index) ? Math.max(before - 1, 0) : before;
       steps.push({
         slide: index + 1,
@@ -85,9 +103,7 @@ export function deckOf(counts: readonly number[], options: Options = {}): Deck {
         fraction: total > 1 ? round(place / (total - 1)) : 0,
         done: total > 0 ? round(place / total) : 0,
         position:
-          steps_of_slide > 1
-            ? `${slide}, step ${step} of ${steps_of_slide}`
-            : slide,
+          steps_of_slide > 1 ? `${slide}, step ${step} of ${lastStep}` : slide,
         previous: near(places, steps.length, -1),
         next: near(places, steps.length, 1) ?? again,
         advance: options.advance?.[index] ?? null,
@@ -101,6 +117,7 @@ export function deckOf(counts: readonly number[], options: Options = {}): Deck {
   const slides = counts.map((steps_of_slide, index) => {
     const slide = {
       first,
+      first_step: spans[index]?.firstStep ?? 1,
       steps: steps_of_slide,
       transition: options.kinds?.[index] ?? "fade",
       number: hidden(index) ? null : ++talk,

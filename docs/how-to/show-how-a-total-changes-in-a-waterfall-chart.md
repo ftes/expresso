@@ -39,9 +39,43 @@ end
 Examples.WaterfallCash
 ```
 
-![A waterfall chart of the cash in 2025: the start and the two totals show first, then each change grows from the column before it, and the totals grow with it](https://raw.githubusercontent.com/rellen/expresso/media/waterfall-cash.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/waterfall-cash-dark.gif">
+  <img alt="A waterfall chart of the cash in 2025: the start and the two totals show first, then each change grows from the column before it, and the totals grow with it" src="https://raw.githubusercontent.com/rellen/expresso/media/waterfall-cash.gif">
+</picture>
 
 To show each later total only when its last change shows, write `totals :complete`.
+
+## Show the heading before the chart
+
+A chart with no `at` option shows when its slide opens. To open the slide with its heading
+only, write `at from: 2` in the chart. The chart then shows at step 2 with its start and its
+totals, and each change shows at its own step after it:
+
+```elixir
+slide "cash" do
+  heading "Where the cash went"
+
+  chart :waterfall do
+    title "Cash in 2025, in thousands of dollars"
+    categories ["Start", "Sales", "Services", "End"]
+    series "Cash", [50, 40, 30, :total]
+    at from: 2
+    reveal true
+  end
+end
+```
+
+| Step | The slide shows |
+| --- | --- |
+| 1 | The heading |
+| 2 | The chart, with the start and the total |
+| 3 | The change of the sales |
+| 4 | The change of the services |
+
+`pause()` in front of the chart does not do this. It adds 1 to the counter of the slide, but
+the chart has no `at` option, so it still shows when the slide opens. For each form of the
+`at` option, see [the overlay options](../reference/overlay-options.md).
 
 ## Compare a plan with the actual result
 
@@ -80,7 +114,10 @@ end
 Examples.WaterfallBudget
 ```
 
-![A horizontal waterfall chart of a budget from 800 to 1000: the two new engineers are in focus, then the plan and the actual spend](https://raw.githubusercontent.com/rellen/expresso/media/waterfall-budget.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/waterfall-budget-dark.gif">
+  <img alt="A horizontal waterfall chart of a budget from 800 to 1000: the two new engineers are in focus, then the plan and the actual spend" src="https://raw.githubusercontent.com/rellen/expresso/media/waterfall-budget.gif">
+</picture>
 
 ## Move the chart from one year to the next
 
@@ -124,7 +161,10 @@ end
 Examples.WaterfallYears
 ```
 
-![A waterfall chart that moves from 2024 to 2025: each column moves to its new place, and the totals count to their new values](https://raw.githubusercontent.com/rellen/expresso/media/waterfall-years.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/waterfall-years-dark.gif">
+  <img alt="A waterfall chart that moves from 2024 to 2025: each column moves to its new place, and the totals count to their new values" src="https://raw.githubusercontent.com/rellen/expresso/media/waterfall-years.gif">
+</picture>
 
 At the step of each later frame, each column moves to its place in that frame, and the
 totals count to their new values. Each frame has its totals at the same categories.

@@ -97,6 +97,14 @@ defmodule Expresso.Element.ColumnsTest do
                ["--column-width: 30%; --column-grow: 0"]
     end
 
+    # A percentage is a part of the `columns` element. A viewport unit is a
+    # part of the window of the slide, also in the speaker view.
+    test "writes a width in vw as a part of the slide" do
+      %{overlay: overlay} = Column.get_assigns(Builder.column(width: "30vw"))
+
+      assert overlay == [{"style", "--column-width: calc(30 * var(--vw)); --column-grow: 0"}]
+    end
+
     test "writes the overlay attributes on a column", %{document: document} do
       assert document |> LazyHTML.query("#slide-1 .column") |> LazyHTML.attribute("data-on") ==
                ["1"]

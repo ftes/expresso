@@ -14,39 +14,102 @@ defmodule Expresso.Element.Diagram.Pele.Xychart do
   the same order. The element without a `data-id` at the index `n`, from 0,
   then takes the name of the series at the index `n` in that order. The bars
   and the points of a series show with their series.
+
+  The values of a series are the names of the axes, and then each category with
+  its value, such as `Orders by Month, jan: 30, feb: 60`. The label of a series
+  without a title is `Bars` or `Line`. The number of the series comes after it
+  when the chart has more than one series of that type.
   """
 
   @behaviour Expresso.Element.Diagram.Pele.Plan
 
+  alias Expresso.Element.Chart.Plot
   alias Expresso.Element.Diagram.Pele.Plan
 
   @impl Plan
   def plan(model) do
-    {names, _counts} =
-      Enum.map_reduce(model["plots"] || [], %{}, fn plot, counts ->
-        number = Map.get(counts, plot["type"], 0) + 1
-        name = if plot["title"] in [nil, ""], do: "#{plot["type"]}#{number}"
-        {name, Map.put(counts, plot["type"], number)}
+    plots = model["plots"] || []
+    totals = Enum.frequencies_by(plots, & &1["type"])
+
+    # Pele draws each bar series before each line series. The number of a
+    # series counts only the series of its type, so the sort does not change it.
+    {series, _counts} =
+      plots
+      |> Enum.sort_by(&(&1["type"] != "bar"))
+      |> Enum.map_reduce(%{}, fn %{"type" => type} = plot, counts ->
+        counts = Map.update(counts, type, 1, &(&1 + 1))
+        {series(plot, counts[type], totals[type], model), counts}
       end)
 
-    # Only the series without a title have no `data-id`. Pele draws each bar
-    # series before each line series.
-    untitled =
-      (model["plots"] || [])
-      |> Enum.zip(names)
-      |> Enum.reject(fn {_plot, name} -> is_nil(name) end)
-      |> Enum.sort_by(fn {plot, _name} -> plot["type"] != "bar" end)
-      |> Enum.map(&elem(&1, 1))
+    # Only the series without a title have no `data-id`. The first of two
+    # series with one title keeps the marks.
+    {untitled, titled} = Enum.split_with(series, & &1.untitled?)
+    titled = titled |> Enum.reverse() |> Map.new(&{&1.name, &1.marks})
 
     fn
-      nil, classes, count -> series(classes, Enum.at(untitled, count))
-      data_id, classes, _count -> series(classes, data_id)
+      nil, classes, count ->
+        case Enum.at(untitled, count) do
+          nil -> {nil, []}
+          %{name: name, marks: marks} -> part(classes, name, marks)
+        end
+
+      data_id, classes, _count ->
+        part(classes, data_id, Map.get(titled, data_id, Plan.node()))
     end
   end
 
-  defp series(classes, name) when is_binary(name) do
-    if "pele-series" in classes, do: {name, Plan.node()}, else: {name, []}
+  defp part(classes, name, marks),
+    do: if("pele-series" in classes, do: {name, marks}, else: {name, []})
+
+  defp series(%{"type" => type, "title" => title} = plot, number, total, model) do
+    untitled? = title in [nil, ""]
+    word = if type == "bar", do: "Bars", else: "Line"
+
+    label =
+      cond do
+        not untitled? -> title
+        total == 1 -> word
+        true -> "#{word} #{number}"
+      end
+
+    %{
+      name: if(untitled?, do: "#{type}#{number}", else: title),
+      untitled?: untitled?,
+      marks: Plan.node() |> Plan.label(label) |> Plan.value(values(plot, model))
+    }
   end
 
-  defp series(_classes, nil), do: {nil, []}
+  # The names of the axes, and then each category with its value. A series can
+  # have fewer values than the axis has categories.
+  defp values(plot, model) do
+    labels = plot["pointLabels"] || []
+
+    points =
+      for {[category, value], index} <- Enum.with_index(plot["data"] || []), value != nil do
+        entry = category |> category(model["xAxis"]) |> Plan.entry(value)
+        label = Enum.at(labels, index)
+        if label in [nil, ""], do: entry, else: "#{entry} (#{label})"
+      end
+
+    Enum.join(axes(model["xAxis"]["title"], model["yAxis"]["title"]) ++ points, ", ")
+  end
+
+  defp axes(x, y) when x in [nil, ""] and y in [nil, ""], do: []
+  defp axes(x, y) when x in [nil, ""], do: [y]
+  defp axes(x, y) when y in [nil, ""], do: ["by #{x}"]
+  defp axes(x, y), do: ["#{y} by #{x}"]
+
+  # Pele calculates each category of an axis with a range, such as
+  # `4.666666666666666`. Six digits are enough for a listener.
+  defp category(category, %{"type" => "linear"}) do
+    case Float.parse(category) do
+      {number, ""} when number != trunc(number) ->
+        number |> :erlang.float_to_binary(scientific: 5) |> String.to_float() |> Plot.label()
+
+      _other ->
+        category
+    end
+  end
+
+  defp category(category, _axis), do: category
 end

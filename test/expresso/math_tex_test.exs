@@ -5,18 +5,6 @@ defmodule Expresso.Element.MathTexTest do
   alias Expresso.Element.Math.Tex
 
   describe "the copy of Temml" do
-    test "has the version of package.json, its license and the type module" do
-      package = "package.json" |> File.read!() |> JSON.decode!()
-      assert package["devDependencies"]["temml"] == Tex.version()
-
-      assert File.read!("priv/temml/LICENSE") =~ "MIT License"
-
-      assert File.read!("priv/temml/package.json") |> JSON.decode!() |> Map.fetch!("type") ==
-               "module"
-
-      assert File.exists?(Tex.script())
-    end
-
     test "the tool is Node, and a missing Node names the formulas of the deck" do
       assert %{program: "node", variable: "EXPRESSO_NODE"} = Tex.tool()
 

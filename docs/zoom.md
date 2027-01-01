@@ -1,18 +1,18 @@
-# The zoom
+# Zoom
 
 This document gives the design for the zoom of the presenter: a part of a slide that
 fills the window during the talk. The code contains this design. Issue #399 asked for it.
-The document records ten decisions, and each is settled. Its last section, "The result",
+The document records ten decisions, and each is settled. Its last section, "Result",
 tells what changed during the work.
 
-## The problem
+## Problem
 
 A slide with much detail is hard to read from the back of a room. A question can ask
 about a detail that the slide shows small, such as one line of a block of code or one row
 of a table. reveal.js zooms to an element at a click with the Alt key, and PowerPoint has
 a zoom in the slide show. Expresso had no zoom.
 
-## The plan
+## Plan
 
 1. A click with the Alt key on a slide finds the element under the mouse. `main.ts`
    makes an area from the box of its content, and `zoom.ts` makes the scale and the move
@@ -23,7 +23,7 @@ a zoom in the slide show. Expresso had no zoom.
 4. The presenter program gets the field `zoom` of the state. The key `z` changes it, and
    a click with no key then zooms. The key `Esc` calls the built-in function `zoom_out`.
 
-## The decisions
+## Decisions
 
 Each decision is settled.
 
@@ -37,7 +37,9 @@ Each decision is settled.
    or tap zooms.
 3. **An area is a part of the slide, from 0 to 1.** This is the rule of the laser pointer
    and of the drawing. The two windows can have different sizes, and the same part of the
-   slide then fills each one.
+   slide then fills each one. The speaker view lays out its page at the size of the
+   present window, so an area made from an element box holds that element in each window.
+   Decision 5 of `docs/laser-pointer.md` gives the rule.
 4. **The message holds the area, and not the transform.** Each window makes the scale
    from the area. A transform in pixels is correct in one window only.
 5. **The transform is on the element that holds the slide.** That element is the present
@@ -62,7 +64,7 @@ Each decision is settled.
     each time, so it reads no change. The transform uses the speed and the easing of the
     theme, and a reader who asks for reduced motion gets no change in progress.
 
-## The result
+## Result
 
 The code follows the plan, with these changes:
 
@@ -70,7 +72,8 @@ The code follows the plan, with these changes:
    or a text box takes the full width of the slide, and its text can be much smaller. The
    box of the element then gives a scale near 1. `elementBox` in `dom.ts` returns the box
    that holds each line of text, each picture and each table of the element. A text of a
-   later step does not show, so it gives no box.
+   later step does not show, so it gives no box. A text for a screen reader, such as the
+   whole value of a `stat` or the outline of a `tree`, also gives no box.
 2. **An element that gives a scale less than 1.25 zooms around the point.** A sentence
    that takes the width of the slide cannot be larger. The click then zooms by the factor
    2, so each click has an effect.
@@ -85,17 +88,31 @@ The code follows the plan, with these changes:
    transition.
 5. **The drawing follows the slide at each frame of the transition.** The layer of the
    drawing is on the box of the slide. `main.ts` puts the layer on the box again at each
-   animation frame from `transitionrun` to `transitionend`.
+   animation frame from `transitionrun` to `transitionend`. The frames also stop in a
+   view with no slide, such as the handout view. That view hides the slide and cancels
+   the transition (issue #651).
 6. **A press with the Alt key draws no line.** While the drawing is on, a click with the
    Alt key zooms, and it added a dot to the drawing.
 7. **The recorder of the GIFs clicks with the Alt key.** The action `{:alt_click, x, y}`
    clicks at a part of the window, and the recorder then takes the frames of the
    transition.
+8. **The laser pointer, the drawing and the zoom use only the part of the slide that
+   shows.** In the speaker view, the box of the page after the transform is larger than
+   the cut, and it covers the notes and the page of the next step. Issue #641 found that a
+   point on the notes moved the dot, started a line and showed the full slide again.
+   `shown` in `zoom.ts` returns the part of the slide that shows, and `main.ts` takes no
+   place outside it. A drag past an edge of that part continues along the edge. The
+   layer of the drawing gets the cut of the page, so a line from before the zoom does
+   not cover the notes.
+9. **The message holds the slide and the step.** Issue #667 found this defect. A window
+   applied each message `zoom` to the step that it showed. A message that the other window
+   sent before a change of the step came after that change, and the window showed a zoom
+   on the new step. A window now drops a message for a different step.
 
-`docs/reference/presenter.md` has the section "The zoom", and
+`docs/reference/presenter.md` has the section "Zoom", and
 `docs/how-to/present-a-deck.md` has the section "Zoom into a part of a slide".
 
-## The limits
+## Limits
 
 - In full screen, the browser uses `Esc` to leave full screen, and the script does not
   get the key. Click with the Alt key again, or press `z`.

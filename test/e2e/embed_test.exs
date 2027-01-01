@@ -1,5 +1,5 @@
 defmodule Expresso.E2E.EmbedTest do
-  use Expresso.E2E, async: false
+  use Expresso.E2E, async: true
 
   # Slide 1 holds a local page that counts, with a fallback image. Slide 2
   # holds an address. The test makes no request to the network: it reads the
@@ -31,7 +31,7 @@ defmodule Expresso.E2E.EmbedTest do
     name "named deck"
 
     slide "local" do
-      heading "Line 4: a factory in one file"
+      heading "Line 4: a factory in one file, with its machines, its orders and its plan"
 
       embed "test/fixtures/page.html" do
         title "A page that counts"
@@ -71,6 +71,25 @@ defmodule Expresso.E2E.EmbedTest do
     """)
   end
 
+  for parameter <- ["?check", "?noembeds"] do
+    test "#{parameter} in the address loads no page, so the fallback stays", %{
+      page: page,
+      tmp_dir: tmp_dir
+    } do
+      page = open(page, render(Deck, tmp_dir) <> unquote(parameter) <> "#1.1")
+
+      # Wait until the document loaded, then look at each frame.
+      wait_for(page, ~s|document.readyState === "complete"|)
+      press(page, "j")
+      wait_for(page, ~s|location.hash.startsWith("#2")|)
+
+      assert page |> frames() |> Enum.filter(&(&1["src"] || &1["srcdoc"])) == []
+
+      assert js(page, ~s|document.querySelector(".screen #slide-1 .embed-fallback").hidden|) ==
+               false
+    end
+  end
+
   test "the present view loads each page one time, when its slide shows", %{
     page: page,
     tmp_dir: tmp_dir
@@ -82,7 +101,7 @@ defmodule Expresso.E2E.EmbedTest do
       ~s|document.querySelector(".screen iframe[data-embed='0']").hasAttribute("srcdoc")|
     )
 
-    loaded = page |> frames() |> Enum.filter(&(&1["src"] || &1["srcdoc"]))
+    loaded = page |> frames() |> Enum.filter(&(&1["src"] != nil or &1["srcdoc"]))
     assert loaded == [%{"present" => true, "src" => nil, "srcdoc" => true}]
 
     # The page runs its script, and the fallback hides after the load. The

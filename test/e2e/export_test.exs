@@ -176,6 +176,21 @@ defmodule Expresso.E2E.ExportTest do
     end
   end
 
+  describe "export_deck/4" do
+    test "exports a deck struct, and writes its HTML to the output file",
+         %{tmp_dir: dir} = context do
+      {:ok, deck} = Expresso.load_file(context.input)
+      output = Path.join(dir, "deck.html")
+      options = %{Export.defaults() | pdf: context.pdf}
+
+      assert Export.export_deck(deck, output, options) ==
+               {:ok, ["Wrote #{context.pdf}: 3 pages."]}
+
+      assert "<!DOCTYPE html>" <> _html = File.read!(output)
+      assert context.pdf |> File.read!() |> Export.pages() == 3
+    end
+  end
+
   # Tell if a PDF fills an area with the background color of the theme
   # `tomorrow_night`. The browser writes the content of each page with Flate,
   # and the color is three numbers in front of the operator `rg`.
@@ -226,6 +241,23 @@ defmodule Expresso.E2E.ExportTest do
   LargeImageDeck
   """
 
+  describe "Expresso.write!/2" do
+    test "writes the HTML and the PDF, and prints the line of the export",
+         %{tmp_dir: dir} = context do
+      {:ok, deck} = Expresso.load_file(context.input)
+      output = Path.join(dir, "deck.html")
+
+      printed =
+        capture_io(fn ->
+          assert Expresso.write!(deck, output: output, pdf: context.pdf) == output
+        end)
+
+      assert printed == "Wrote #{context.pdf}: 3 pages.\n"
+      assert "<!DOCTYPE html>" <> _html = File.read!(output)
+      assert context.pdf |> File.read!() |> Export.pages() == 3
+    end
+  end
+
   describe "--pdf-pages handout with a large image" do
     test "each page holds the whole image of its step", %{tmp_dir: dir} = context do
       input = Path.join(dir, "large.exs")
@@ -253,6 +285,51 @@ defmodule Expresso.E2E.ExportTest do
         assert x0 >= margin and y0 >= margin
         assert x1 <= 841.92 - margin and y1 <= 594.96 - margin
       end
+    end
+  end
+
+  # The two decks differ in the option `scale` only.
+  defp scaled_image_deck(scale) do
+    """
+    defmodule ScaledImageDeck#{scale} do
+      use Expresso
+      root __DIR__
+      scale #{inspect(scale)}
+
+      slide "one" do
+        heading "One"
+        image "photo.png", alt: "One", width: "300px"
+      end
+    end
+
+    ScaledImageDeck#{scale}
+    """
+  end
+
+  describe "the scale option of the deck" do
+    # 1 px is 0.75 points.
+    test "a page of --pdf follows its size with scale :fit only", %{tmp_dir: dir} = context do
+      File.write!(Path.join(dir, "photo.png"), solid_png(400, 300))
+
+      box = fn scale, {width, height} ->
+        input = Path.join(dir, "scaled.exs")
+        File.write!(input, scaled_image_deck(scale))
+        options = %{Export.defaults() | pdf: context.pdf, size: {width, height}}
+        assert {:ok, [_line]} = Export.export(input, nil, options)
+        [[{x0, y0, x1, y1}]] = image_boxes(context.pdf)
+        # The width of the image in pixels, and its box as parts of the page.
+        {(x1 - x0) / 0.75, [x0 / width, y0 / height, x1 / width, y1 / height]}
+      end
+
+      {small, expected} = box.(:fit, {1280, 720})
+      {large, parts} = box.(:fit, {2560, 1440})
+
+      assert_in_delta small, 300, 2
+      assert_in_delta large, 600, 2
+      for {a, b} <- Enum.zip(expected, parts), do: assert_in_delta(a, b, 0.004)
+
+      {limit, _parts} = box.(:limit, {2560, 1440})
+      assert_in_delta limit, 300, 2
     end
   end
 

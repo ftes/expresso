@@ -15,7 +15,7 @@ defmodule Expresso.Watch.Files do
       change is found.
     * An old file gets no digest, so a digest that is removed is not a change.
 
-  The section "The watch mode" of `docs/architecture.md` tells why the watch
+  The section "Watch mode" of `docs/architecture.md` tells why the watch
   mode reads the file system, and not the events of the operating system.
   """
 
@@ -74,7 +74,7 @@ defmodule Expresso.Watch.Files do
   # sobelow_skip ["Traversal.FileModule"]
   defp digest(path) do
     case File.read(path) do
-      # The release holds the `crypto` application, and
+      # The application of Expresso needs the `crypto` application, and
       # `Expresso.Element.Diagram.Cache` also uses SHA-256.
       {:ok, bytes} -> :crypto.hash(:sha256, bytes)
       {:error, _reason} -> nil

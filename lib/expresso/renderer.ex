@@ -169,7 +169,8 @@ defmodule Expresso.Renderer do
 
   # The menu of the slides and their steps. `m` shows it. A row of a slide
   # holds a small copy of the last step of the slide, and the overlay rules
-  # show that step because the copy is a `section` with `data-step`. A row of
+  # show that step because the copy is a `section` with `data-step`. The
+  # accessibility check reads the number of its slide in `data-slide`. A row of
   # a step holds its number and its label. A slide with one step and no label
   # gets `data-single` on the row of its step, and the style sheet puts that
   # row over the row of the slide. A click on a row runs its
@@ -181,11 +182,13 @@ defmodule Expresso.Renderer do
         ol role: "listbox", aria_label: "Slides and steps", tabindex: "0" do
           for {slide, %{first: first, steps: steps}} <-
                 Enum.zip(@deck.slides, Expresso.Steps.slides(@deck)),
+              first_step = Expresso.Overlay.Render.first_step(slide),
               labels = slide.metadata[:labels] || %{} do
             li class: "menu-group", role: "none", data_hidden: Expresso.Slide.hidden?(slide) do
               div class: "menu-slide", data_commands: menu_commands(first) do
                 section class: Expresso.Element.classes("menu-thumb", slide.metadata[:class]),
-                        data_step: steps,
+                        data_slide: slide.metadata.slide_number,
+                        data_step: Expresso.Overlay.Render.max_step(slide),
                         aria_hidden: "true",
                         inert: true do
                   c(&slide_parts/1, deck: @deck, slide: slide)
@@ -216,17 +219,17 @@ defmodule Expresso.Renderer do
               ol class: "menu-steps",
                  role: "group",
                  aria_labelledby: "menu-name-#{slide.metadata.slide_number}" do
-                for step <- 1..steps//1 do
+                for step <- Expresso.Overlay.Render.steps(slide) do
                   li class: "menu-step",
-                     id: "menu-step-#{first + step - 1}",
+                     id: "menu-step-#{first + step - first_step}",
                      role: "option",
                      aria_selected: "false",
                      aria_labelledby:
                        (steps == 1 and labels[step] == nil) &&
                          "menu-name-#{slide.metadata.slide_number}",
-                     data_index: first + step - 1,
+                     data_index: first + step - first_step,
                      data_single: steps == 1 and labels[step] == nil,
-                     data_commands: menu_commands(first + step - 1) do
+                     data_commands: menu_commands(first + step - first_step) do
                     span class: "menu-number" do
                       span class: "menu-hidden" do
                         "Step "
@@ -389,8 +392,13 @@ defmodule Expresso.Renderer do
 
     position =
       case step do
-        {step, max} when max > 1 -> "#{position}, step #{step} of #{max}"
-        _single -> position
+        {step, max} ->
+          if Expresso.Overlay.Render.first_step(slide) < max,
+            do: "#{position}, step #{step} of #{max}",
+            else: position
+
+        _single ->
+          position
       end
 
     case slide.metadata[:heading] || slide.name do
@@ -412,11 +420,20 @@ defmodule Expresso.Renderer do
 
   # The value of `data-morph` on a slide: the morph of the slide, else the
   # morph of the deck. A deck from the imperative API can have no metadata,
-  # and it then morphs. The presenter reads the value of the slide with the
-  # higher number, as it does for a transition.
+  # and it then morphs. The presenter reads the value of the slide that gives
+  # the kind of the transition.
   defp morph(deck, slide) do
     value = slide.metadata[:morph] || (deck.metadata || %{})[:morph] || :auto
     Atom.to_string(value)
+  end
+
+  # The value of `data-scale` on the `html` element. Only `scale :fit` writes
+  # it, and the style sheet then removes the limit of the text of a slide.
+  defp scale(deck) do
+    case deck.metadata do
+      %{scale: :fit} -> "fit"
+      _other -> nil
+    end
   end
 
   # The value of `data-progress` on the `body`. A deck from the imperative API
@@ -451,12 +468,27 @@ defmodule Expresso.Renderer do
     end
   end
 
+  # The longest number of the deck, such as "12 / 12", for a slide that shows a
+  # number, or nil. The style sheet keeps a space of its width beside the
+  # footnotes, so the space is the same on each slide.
+  defp longest_number(deck, slide) do
+    if slide_number(deck, slide) do
+      total = Expresso.Deck.talk_length(deck)
+      "#{total} / #{total}"
+    end
+  end
+
   # The value of `data-omit` on a page of the handout view. A page of a hidden
   # slide gets "hidden", and the key `a` does not show it. The deck option
   # `handout_hidden true` gives a hidden slide the pages of its handout option.
+  # The page of step 0 also gets "hidden", because paper and the exports have
+  # no step 0, also with the key `a` and with `--pdf-steps all`.
   defp omit(deck, slide, step, printed) do
     cond do
       Expresso.Slide.hidden?(slide) and (deck.metadata || %{})[:handout_hidden] != true ->
+        "hidden"
+
+      step == 0 ->
         "hidden"
 
       step not in printed ->
@@ -489,8 +521,14 @@ defmodule Expresso.Renderer do
   # The present view gives `typed: true`. The body then holds each character
   # of an element with `effect :type` in its own `span`, from
   # `Expresso.Overlay.Typewriter.wrap/1`. A page of the handout view and a
-  # copy in the menu do not move, so they keep the text as it is.
+  # copy in the menu do not move, so they keep the text as it is. A toc in such
+  # a copy is no landmark, as `Expresso.Element.Toc.copy/1` tells.
   defp slide_parts(assigns) do
+    assigns =
+      if assigns[:typed],
+        do: assigns,
+        else: Map.update!(assigns, :slide, &Expresso.Element.Toc.copy/1)
+
     body = Expresso.Template.render_slide_template(%{deck: assigns.deck, slide: assigns.slide})
     body = if assigns[:typed], do: typed(body), else: body
 
@@ -527,7 +565,7 @@ defmodule Expresso.Renderer do
 
       # The footnotes of the slide go under the slide template, so each
       # template gets them. `Expresso.Element.Footnote` gives the reasons.
-      c(&footnotes/1, footnotes: Footnote.of_slide(@slide))
+      c(&footnotes/1, footnotes: Footnote.of_slide(@slide), deck: @deck, slide: @slide)
 
       # The shapes of the slide go into one layer over the whole slide.
       # `Expresso.Element.Shape` gives the reasons.
@@ -639,7 +677,7 @@ defmodule Expresso.Renderer do
   defp footnotes(assigns) do
     temple do
       if @footnotes != [] do
-        ol class: "footnotes" do
+        ol class: "footnotes", data_longest_number: longest_number(@deck, @slide) do
           for footnote <- @footnotes do
             c(&Footnote.render/1,
               rest!: Expresso.Element.assigns(footnote)
@@ -811,6 +849,10 @@ defmodule Expresso.Renderer do
           end
         end
 
+        # The script writes the number of matches here for a screen reader.
+        # It is in the dialog, because `showModal` makes the rest inert.
+        p id: "help-status", role: "status", class: "help-hidden"
+
         p class: "help-footer" do
           kbd(do: "Esc")
           " closes the list."
@@ -974,7 +1016,7 @@ defmodule Expresso.Renderer do
       # The language of the document, from the `lang` option of the deck. A
       # screen reader reads the attribute, and it selects a voice from the
       # value.
-      html lang: lang(@deck), data_variants: two_variants?(@deck) do
+      html lang: lang(@deck), data_variants: two_variants?(@deck), data_scale: scale(@deck) do
         head do
           # The encoding goes in front of each other element of the head. A
           # browser reads the first 1024 bytes of a document for it. Without
@@ -1044,7 +1086,7 @@ defmodule Expresso.Renderer do
                         role: "group",
                         aria_roledescription: "slide",
                         aria_label: slide_label(@deck, slide, nil),
-                        data_step: 1,
+                        data_step: Expresso.Overlay.Render.first_step(slide),
                         data_max_step: Expresso.Overlay.Render.max_step(slide),
                         data_morph: morph(@deck, slide),
                         style:
@@ -1064,22 +1106,23 @@ defmodule Expresso.Renderer do
               # and the overview shows it with a mark. `omit/4` tells when the
               # handout view and paper leave it out. That page also holds the name of its slide
               # with no step in `data-overview-label`, because Enter in the
-              # overview goes to step 1. The script tells a screen reader that
+              # overview goes to the first step. The script tells a screen reader that
               # name when the overview selects the slide. `data-index` is the
               # index of the step in the list of the steps, and the speaker view
               # marks pages by it.
-              for {slide, %{first: first}} <- Enum.zip(@deck.slides, Expresso.Steps.slides(@deck)),
+              for {slide, %{first: first, first_step: first_step}} <-
+                    Enum.zip(@deck.slides, Expresso.Steps.slides(@deck)),
                   printed <- [Expresso.Handout.printed(@deck, slide)],
                   notes <- [Expresso.Notes.of_slide(slide)],
                   max = Expresso.Overlay.Render.max_step(slide),
-                  step <- 1..max//1 do
+                  step <- Expresso.Overlay.Render.steps(slide) do
                 section class: Expresso.Element.classes("handout-page", slide.metadata[:class]),
                         role: "group",
                         aria_roledescription: "slide",
                         aria_label: slide_label(@deck, slide, {step, max}),
                         data_step: step,
                         data_slide: slide.metadata.slide_number,
-                        data_index: first + step - 1,
+                        data_index: first + step - first_step,
                         data_omit: omit(@deck, slide, step, printed),
                         data_hidden: Expresso.Slide.hidden?(slide),
                         data_thumbnail: step == max,

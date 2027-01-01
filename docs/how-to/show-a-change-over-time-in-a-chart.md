@@ -45,7 +45,10 @@ end
 Examples.ChartFrames
 ```
 
-![The bars of four regions move from 2023 to 2024 and to 2025, East moves to the front, and each number counts to its new value](https://raw.githubusercontent.com/rellen/expresso/media/chart-frames.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/chart-frames-dark.gif">
+  <img alt="The bars of four regions move from 2023 to 2024 and to 2025, East moves to the front, and each number counts to its new value" src="https://raw.githubusercontent.com/rellen/expresso/media/chart-frames.gif">
+</picture>
 
 Each frame holds the same series, with the same names in the same order. Only the series of
 the first frame take the overlay options, such as `at`. Therefore `reveal true` shows each
@@ -90,7 +93,10 @@ end
 Examples.ChartFramesCsv
 ```
 
-![The lines of the web and of the shop move from 2024 to 2025, and the web grows](https://raw.githubusercontent.com/rellen/expresso/media/chart-frames-csv.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/chart-frames-csv-dark.gif">
+  <img alt="The lines of the web and of the shop move from 2024 to 2025, and the web grows" src="https://raw.githubusercontent.com/rellen/expresso/media/chart-frames-csv.gif">
+</picture>
 
 The axis holds each value of each frame, so it does not change from frame to frame. Therefore
 a change of a line is a change of its value.
@@ -120,7 +126,10 @@ end
 Examples.ChartGrow
 ```
 
-![The pie opens clockwise from the top at step 2](https://raw.githubusercontent.com/rellen/expresso/media/chart-grow.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/chart-grow-dark.gif">
+  <img alt="The pie opens clockwise from the top at step 2" src="https://raw.githubusercontent.com/rellen/expresso/media/chart-grow.gif">
+</picture>
 
 The effect needs a step at which the chart shows, such as `at 2`. A series with the effect
 `:grow` and `reveal true` grows at its own step.

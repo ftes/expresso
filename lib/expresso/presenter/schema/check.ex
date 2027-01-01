@@ -77,16 +77,16 @@ defmodule Expresso.Presenter.Schema.Check do
   end
 
   defp valid?(value, {kind, fields}, path)
-       when is_map(value) and kind in [:object, :open_object, :partial] do
+       when is_map(value) and kind in [:object, :open_object, :partial, :open_partial] do
     keys = Enum.map(fields, fn {key, _type} -> Atom.to_string(key) end)
     extra = Map.keys(value) -- keys
     missing = keys -- Map.keys(value)
 
     cond do
-      kind != :open_object and extra != [] ->
+      kind in [:object, :partial] and extra != [] ->
         throw({:invalid, "#{path}.#{hd(extra)}", "no such key"})
 
-      kind != :partial and missing != [] ->
+      kind in [:object, :open_object] and missing != [] ->
         throw({:invalid, "#{path}.#{hd(missing)}", "a value"})
 
       true ->

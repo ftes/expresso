@@ -185,20 +185,6 @@ defmodule Expresso.Element.DiagramMermaidTest do
     end
   end
 
-  describe "the copy of Pele" do
-    test "has the version of package.json, its license and the type module" do
-      package = "package.json" |> File.read!() |> JSON.decode!()
-      assert package["devDependencies"]["pele"] == Pele.version()
-
-      assert File.read!("priv/pele/LICENSE") =~ "MIT License"
-
-      assert File.read!("priv/pele/package.json") |> JSON.decode!() |> Map.fetch!("type") ==
-               "module"
-
-      assert File.exists?(Pele.script())
-    end
-  end
-
   describe "with Pele" do
     @describetag :mermaid
 
@@ -212,6 +198,27 @@ defmodule Expresso.Element.DiagramMermaidTest do
       svg = [diagram] |> one_slide() |> document() |> screen(".diagram > svg")
 
       assert count(svg, ~s(g[id^="a->b-"][data-graph-kind="edge"])) == 1
+    end
+
+    test "the title of a diagram is the name of its list, and accTitle comes before the title" do
+      name = fn source ->
+        [Builder.diagram(source: source, lang: :mermaid)]
+        |> one_slide()
+        |> document()
+        |> screen(".graph-list")
+        |> LazyHTML.attribute("aria-label")
+      end
+
+      long = String.duplicate("a long title of a pie ", 12) |> String.trim()
+      flowchart = "flowchart LR\n  a --> b"
+
+      assert name.(flowchart) == ["Graph"]
+      assert name.("---\ntitle: The flow\n---\n" <> flowchart) == ["The flow"]
+      assert name.("pie title #{long}\n  \"A\" : 1") == [long]
+
+      assert name.("pie title Time\n  accTitle: Time of a talk\n  \"A\" : 1") == [
+               "Time of a talk"
+             ]
     end
 
     test "Pele measures each text with the widths of the theme font" do
@@ -237,6 +244,24 @@ defmodule Expresso.Element.DiagramMermaidTest do
 
       assert_raise ArgumentError, ~r/Node did not draw the diagram "bad.mmd".*Parse error/s, fn ->
         Pele.draw!("flowchart LR\n  a --> ", "bad.mmd")
+      end
+    end
+
+    @tag :tmp_dir
+    test "a source with no diagram stops the render with the name of the source", %{tmp_dir: dir} do
+      src = Path.join(dir, "empty.mmd")
+
+      for source <- ["", " \n\n", "%% a comment\n"] do
+        File.write!(src, source)
+
+        for {diagram, name} <- [
+              {Builder.diagram(src), src},
+              {Builder.diagram(source: source, lang: :mermaid), "mermaid source"}
+            ] do
+          error = assert_raise ArgumentError, fn -> Diagram.text(diagram) end
+          assert error.message =~ ~s(Node did not draw the diagram "#{name}")
+          assert error.message =~ "No diagram type detected"
+        end
       end
     end
   end

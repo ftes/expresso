@@ -7,7 +7,8 @@ option, see [The chart element](../reference/chart-element.md).
 ## Draw a bar chart and show each series at a step
 
 Write a `chart` element with the kind `:bar`, a `title`, the `categories` and a `series`
-for each set of numbers. The `reveal` option shows each series at its own step:
+for each set of numbers. The `reveal` option shows each series at its own step. The slide opens
+at step 0 with the axes and no series:
 
 ```elixir
 defmodule Examples.Chart do
@@ -29,7 +30,10 @@ end
 Examples.Chart
 ```
 
-![The bars of the orders show at step 1, and the bars of the returns show at step 2](https://raw.githubusercontent.com/rellen/expresso/media/chart.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/chart-dark.gif">
+  <img alt="The bars of the orders show at step 1, and the bars of the returns show at step 2" src="https://raw.githubusercontent.com/rellen/expresso/media/chart.gif">
+</picture>
 
 The `title` names the chart for a screen reader. The document also holds a table of the
 values for a screen reader.
@@ -73,7 +77,10 @@ end
 Examples.ChartLine
 ```
 
-![The line of the web shows first, then the phone and the shop, and the earlier lines dim](https://raw.githubusercontent.com/rellen/expresso/media/chart-line.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/chart-line-dark.gif">
+  <img alt="The line of the web shows first, then the phone and the shop, and the earlier lines dim" src="https://raw.githubusercontent.com/rellen/expresso/media/chart-line.gif">
+</picture>
 
 ## Name the axes
 
@@ -101,7 +108,10 @@ end
 Examples.ChartLabels
 ```
 
-![A line chart with "Visitors" beside the axis of the values and "Month" under the months](https://raw.githubusercontent.com/rellen/expresso/media/chart-labels.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/chart-labels-dark.png">
+  <img alt="A line chart with &quot;Visitors&quot; beside the axis of the values and &quot;Month&quot; under the months" src="https://raw.githubusercontent.com/rellen/expresso/media/chart-labels.png">
+</picture>
 
 A chart with `categories` in the deck has no name for them. Give the `category_label`
 option, such as `category_label "Year"`. The option also replaces the heading of a file. A
@@ -142,7 +152,10 @@ end
 Examples.ChartTsv
 ```
 
-![A bar chart of the orders and the returns at four plants](https://raw.githubusercontent.com/rellen/expresso/media/chart-tsv.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/chart-tsv-dark.png">
+  <img alt="A bar chart of the orders and the returns at four plants" src="https://raw.githubusercontent.com/rellen/expresso/media/chart-tsv.png">
+</picture>
 
 A spreadsheet puts a cell in double quotes when the cell holds the delimiter. The chart reads
 these quotes, so a CSV file can hold the same table:
@@ -189,7 +202,10 @@ end
 Examples.ChartPie
 ```
 
-![A pie of four slices, with the name and the part in percent of each slice](https://raw.githubusercontent.com/rellen/expresso/media/chart-pie.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/chart-pie-dark.png">
+  <img alt="A pie of four slices, with the name and the part in percent of each slice" src="https://raw.githubusercontent.com/rellen/expresso/media/chart-pie.png">
+</picture>
 
 A pie shows parts of one whole. To compare values that are close, use a bar chart. The audience
 compares the lengths of bars better than the angles of slices.

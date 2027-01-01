@@ -7,8 +7,7 @@ defmodule Expresso do
   functions of `Expresso.Builder`. The two paths use the same transformers and
   verifiers. `to_deck/1` accepts the value of either path.
 
-  `main/2` is the entry point of the command `mix expresso <input> [output]` and
-  of the binary that Burrito makes.
+  `main/2` is the entry point of the command `mix expresso <input> [output]`.
 
   `docs/architecture.md` gives the render pipeline, the templates and the
   elements.
@@ -73,7 +72,7 @@ defmodule Expresso do
     given =
       [:template, :slide_template, :root, :dim_contrast, :dim_graphic_opacity, :window] ++
         [:handout_hidden, :background, :advance, :loop, :external, :description, :author] ++
-        [:url, :card, :favicon, :robots]
+        [:url, :card, :favicon, :robots, :scale]
 
     metadata =
       Enum.reduce(given, metadata, fn key, metadata ->
@@ -109,6 +108,186 @@ defmodule Expresso do
   end
 
   def to_deck(_value), do: {:error, unknown_input_message()}
+
+  @doc """
+  Make a deck from the value of an input script, or raise an error
+
+  The function accepts the same values as `to_deck/1`. For a value that is not a
+  deck, it raises an `ArgumentError` with the message of `to_deck/1`.
+  """
+  @spec to_deck!(term()) :: Expresso.Deck.t()
+  def to_deck!(input), do: input |> to_deck() |> Shoddy.Result.unwrap!(& &1)
+
+  @doc """
+  Render a deck to an HTML file, and return the path of the file
+
+  `input` takes the same values as `to_deck/1`. A script that declares a deck can
+  call `write!(MyDeck)` as its last line, such as a script for `Mix.install/2`.
+
+  Without the `:output` option, the file goes next to the `.exs` file that
+  declares the module, with the extension `.html`. A deck struct, or a module
+  from a different source, such as IEx or a `.ex` file, needs the `:output`
+  option. A file of an element with `external true` goes into a directory next
+  to the HTML file, as with `mix expresso`.
+
+  With `:pdf`, `:png` or `:card`, the function also exports the deck, as
+  `mix expresso --pdf` does, and it prints a line for each export. With `:check`,
+  the function checks the deck, as `mix expresso --check` does, and it prints the
+  report. `:check` does not go with `:pdf`, `:png` or `:card`. The function does not
+  run the script again, so a script can call it with each option.
+
+  A relative path in `:output`, `:pdf`, `:png` or `:card` goes from the current directory.
+  The default HTML file goes next to the `.exs` file. In a script, use
+  `Path.join(__DIR__, "deck.pdf")` to put a file next to the script.
+
+  The function raises an `ArgumentError` for a bad option. It raises a
+  `RuntimeError` when it cannot write a file, when an export fails, or when the
+  report of the check has a problem.
+
+  ## Options
+
+    * `:output` - the path of the HTML file.
+    * `:pdf` - the path of a PDF, as `--pdf`.
+    * `:pdf_pages` - `:slides` or `:handout`, as `--pdf-pages`. The default is `:slides`.
+    * `:pdf_steps` - `:selected` or `:all`, as `--pdf-steps`. The default is `:selected`.
+    * `:pdf_paper` - `:a4` or `:letter`, as `--pdf-paper`. The default is `:a4`.
+    * `:png` - the directory of the PNG files, as `--png`.
+    * `:png_steps` - `:last` or `:all`, as `--png-steps`. The default is `:last`.
+    * `:card` - the path of the picture of a link preview, as `--card`.
+    * `:card_slide` - the number of the slide of the card, as `--card-slide`. The
+      default is 1.
+    * `:size` - the size of the page as `{width, height}` in pixels, as `--size`. The
+      default is `{1920, 1080}`.
+    * `:check` - the level of the check, as `--check`: `:basic`, `:layout`, `:a11y` or
+      `:browser`.
+  """
+  @spec write!(term(), keyword()) :: Path.t()
+  def write!(input, options \\ []) do
+    defaults = Expresso.Export.defaults()
+    options = Keyword.validate!(options, [:output, check: nil] ++ Map.to_list(defaults))
+    validate_choices!(options)
+    export = Map.new(Keyword.take(options, Map.keys(defaults)))
+    exports? = Enum.any?([export.pdf, export.png, export.card])
+
+    if options[:check] && exports? do
+      raise ArgumentError, ":check does not go with :pdf, :png or :card"
+    end
+
+    deck = to_deck!(input)
+    output = options[:output] || default_output!(input)
+
+    cond do
+      exports? ->
+        export!(deck, output, export)
+
+      options[:check] ->
+        check!(deck, output, options[:check], if(export.size, do: [export.size], else: []))
+
+      true ->
+        write_html!(deck, output)
+    end
+
+    output
+  end
+
+  # The values that each option of `write!/2` with a choice takes.
+  @choices [
+    pdf_pages: [:slides, :handout],
+    pdf_steps: [:selected, :all],
+    pdf_paper: [:a4, :letter],
+    png_steps: [:last, :all],
+    check: [nil, :basic, :layout, :a11y, :browser]
+  ]
+
+  defp validate_choices!(options) do
+    for {key, values} <- @choices, options[key] not in values do
+      raise ArgumentError,
+            "#{inspect(key)} takes one of #{inspect(values)}, not #{inspect(options[key])}"
+    end
+
+    validate_card_slide!(options[:card_slide])
+    validate_size!(options[:size])
+  end
+
+  defp validate_card_slide!(slide) when is_integer(slide) and slide > 0, do: :ok
+
+  defp validate_card_slide!(slide) do
+    raise ArgumentError, ":card_slide takes a positive integer, not #{inspect(slide)}"
+  end
+
+  defp validate_size!(nil), do: :ok
+
+  defp validate_size!({width, height} = size) do
+    limits = Expresso.CommandLine.size_limits()
+
+    if is_integer(width) and is_integer(height) and width in limits and height in limits do
+      :ok
+    else
+      invalid_size!(size)
+    end
+  end
+
+  defp validate_size!(size), do: invalid_size!(size)
+
+  defp invalid_size!(size) do
+    limits = Expresso.CommandLine.size_limits()
+
+    raise ArgumentError,
+          ":size takes nil or a tuple {width, height} of integers from #{limits.first} " <>
+            "to #{limits.last}, not #{inspect(size)}"
+  end
+
+  defp write_html!(deck, output) do
+    directory = Expresso.MediaFiles.directory(output)
+
+    {html, files} =
+      Expresso.MediaFiles.collect(directory, fn -> Expresso.Deck.render(deck) end)
+
+    with :ok <- write_file(html, output),
+         :ok <- Expresso.MediaFiles.write(files, output) do
+      :ok
+    else
+      {:error, message} -> raise message
+    end
+  end
+
+  defp export!(deck, output, export) do
+    case Expresso.Export.export_deck(deck, output, export) do
+      {:ok, lines} -> Enum.each(lines, &IO.puts/1)
+      {:error, message} -> raise message
+    end
+  end
+
+  defp check!(deck, output, level, sizes) do
+    case Expresso.Check.check_deck(deck, output, level, sizes) do
+      {:ok, %{text: text, problems: 0}} ->
+        IO.write(text)
+
+      {:ok, %{text: text}} ->
+        IO.write(text)
+        raise "The check of #{output} found problems. The report gives each problem."
+
+      {:error, message} ->
+        raise message
+    end
+  end
+
+  defp default_output!({:module, module, _binary, _result}), do: default_output!(module)
+
+  defp default_output!(module) when is_atom(module) do
+    source = to_string(module.module_info(:compile)[:source])
+
+    if Path.extname(source) == ".exs" and File.regular?(source) do
+      Path.rootname(source) <> ".html"
+    else
+      raise ArgumentError,
+            "#{inspect(module)} does not come from an .exs file. Give the :output option."
+    end
+  end
+
+  defp default_output!(%Expresso.Deck{}) do
+    raise ArgumentError, "A deck struct has no .exs file. Give the :output option."
+  end
 
   defp dsl_module?(module) do
     Code.ensure_loaded?(module) and function_exported?(module, :spark_is, 0) and
@@ -249,7 +428,9 @@ defmodule Expresso do
 
   defp output(rendered, "-"), do: output(rendered, nil)
 
-  defp output(rendered, output_path) do
+  defp output(rendered, output_path), do: write_file(rendered, output_path)
+
+  defp write_file(rendered, output_path) do
     case write_to_file(rendered, output_path) do
       :ok -> :ok
       {:error, reason} -> {:error, "Couldn't write output file: #{:file.format_error(reason)}"}
@@ -264,9 +445,7 @@ defmodule Expresso do
   # In `mix expresso`, OTP logs "Writer crashed (epipe)" when the reader of the
   # standard output stops. The default handler of the logger then fails to
   # write to the standard output, and it writes a second message. This filter
-  # drops that one report, so a closed standard output gives no message. The
-  # binary does not come here for a closed pipe: `Expresso.SignalHandler` tells
-  # why.
+  # drops that one report, so a closed standard output gives no message.
   defp ignore_closed_stdout_report do
     filter = {&__MODULE__.closed_stdout_filter/2, []}
 

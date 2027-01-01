@@ -9,7 +9,8 @@ defmodule Expresso.Presenter.Verifier do
       `Expresso.Presenter.Definition`, or a value has the wrong type.
     * The option `sync`, the option `reset` or the option `match` of a mode
       names an unknown field. The option `sync` or the option `reset` names
-      `index`.
+      `index` or `view`. Each window sets `view` from its address, and a
+      synchronized or a reset `view` makes the speaker view a present view.
     * Two modes have the same name.
     * A command is not a command of `Expresso.Presenter.Definition`, or it sets
       a field to a value of the wrong type.
@@ -43,6 +44,9 @@ defmodule Expresso.Presenter.Verifier do
   # from `assets/src/schema.ts`.
   @fields Map.new(Schema.fields())
   @builtins Schema.builtins()
+
+  # The fields that the options `sync` and `reset` cannot name.
+  @local [:index, :view]
 
   @doc """
   Make sure of the definition of a presenter
@@ -100,16 +104,17 @@ defmodule Expresso.Presenter.Verifier do
   end
 
   # A message always holds the slide and the step, and a change of the step
-  # is the event of `reset`. Thus neither option can hold `index`.
+  # is the event of `reset`. Thus neither option can hold `index`. Each window
+  # sets `view` from its address, so neither option can hold `view`.
   defp fields(option, fields) do
-    case {Enum.reject(fields, &Map.has_key?(@fields, &1)), :index in fields} do
-      {[], false} ->
+    case {Enum.reject(fields, &Map.has_key?(@fields, &1)), Enum.find(fields, &(&1 in @local))} do
+      {[], nil} ->
         :ok
 
-      {[], true} ->
-        {:error, "the option #{option} cannot name the field index"}
+      {[], field} ->
+        {:error, "the option #{option} cannot name the field #{field}"}
 
-      {unknown, _index} ->
+      {unknown, _field} ->
         {:error, "the option #{option} names the unknown fields #{inspect(unknown)}"}
     end
   end

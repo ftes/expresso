@@ -21,16 +21,19 @@ function list() {
     "o close the overview",
   ]);
   const field = { value: "" };
+  const status = { textContent: "" };
   const dialog = {
     attributes,
     field,
+    status,
     present,
     overview,
     toggleAttribute: (name: string, on: boolean) => {
       if (on) attributes.add(name);
       else attributes.delete(name);
     },
-    querySelector: () => field,
+    querySelector: (selector: string) =>
+      selector === "#help-status" ? status : field,
     querySelectorAll: (selector: string) =>
       selector === "li[data-words]"
         ? [...present.rows, ...overview.rows]
@@ -65,4 +68,19 @@ test("search with an empty text shows each row again", () => {
   const rows = [...dialog.present.rows, ...dialog.overview.rows];
   assert.ok(rows.every((row) => !row.hidden));
   assert.equal(dialog.attributes.has("data-searching"), false);
+});
+
+test("search writes the number of matches into the live region, and an empty text clears it", () => {
+  const dialog = list();
+  search(dialog as unknown as HTMLElement, "next");
+  assert.equal(dialog.status.textContent, "2 keys match the search.");
+
+  search(dialog as unknown as HTMLElement, "overview");
+  assert.equal(dialog.status.textContent, "1 key matches the search.");
+
+  search(dialog as unknown as HTMLElement, "zzz");
+  assert.equal(dialog.status.textContent, "No key matches the search.");
+
+  search(dialog as unknown as HTMLElement, "");
+  assert.equal(dialog.status.textContent, "");
 });

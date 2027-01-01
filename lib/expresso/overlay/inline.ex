@@ -184,7 +184,7 @@ defmodule Expresso.Overlay.Inline do
       [{:next, :max}]
 
       iex> Expresso.Overlay.Inline.spec("two")
-      {:error, "\\"two\\" is not the steps of a part of a text. Give a step, such as \\"2\\", \\"2-4\\", \\"2-\\", \\"+\\" or \\"+-\\", or a list of them with commas"}
+      {:error, "\\"two\\" is not the steps of a part of a text. Give a step of 1 or more, such as \\"2\\", \\"2-4\\", \\"2-\\", \\"+\\" or \\"+-\\", or a list of them with commas"}
   """
   @spec spec(String.t()) :: {:ok, Overlay.t()} | {:error, String.t()}
   def spec(text) do
@@ -192,8 +192,8 @@ defmodule Expresso.Overlay.Inline do
 
     if items == [] or :error in items do
       {:error,
-       "#{inspect(text)} is not the steps of a part of a text. Give a step, such as " <>
-         "\"2\", \"2-4\", \"2-\", \"+\" or \"+-\", or a list of them with commas"}
+       "#{inspect(text)} is not the steps of a part of a text. Give a step of 1 or more, " <>
+         "such as \"2\", \"2-4\", \"2-\", \"+\" or \"+-\", or a list of them with commas"}
     else
       Overlay.new(items)
     end

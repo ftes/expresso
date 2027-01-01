@@ -1,5 +1,6 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "unicorn", "oxc", "import"],
   "options": {
     "typeAware": true
   },
@@ -20,8 +21,73 @@
       }
     ],
     "typescript/no-misused-promises": "error",
-    "typescript/await-thenable": "error"
+    "typescript/await-thenable": "error",
+    "typescript/only-throw-error": "error",
+    "typescript/prefer-promise-reject-errors": "error",
+    "typescript/switch-exhaustiveness-check": [
+      "error",
+      { "considerDefaultExhaustiveForUnions": true }
+    ],
+    "import/no-cycle": "error"
   },
+  "overrides": [
+    {
+      "files": ["assets/src/**"],
+      "rules": {
+        "typescript/no-unsafe-argument": "error",
+        "typescript/no-unsafe-assignment": "error",
+        "typescript/no-unsafe-call": "error",
+        "typescript/no-unsafe-member-access": "error",
+        "typescript/no-unsafe-return": "error",
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["*", "!./*"],
+                "message": "The bundle imports only the modules of assets/src."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "assets/src/state.ts",
+        "assets/src/interpreter.ts",
+        "assets/src/deck.ts",
+        "assets/src/program.ts",
+        "assets/src/decode.ts",
+        "assets/src/speaker.ts",
+        "assets/src/advance.ts",
+        "assets/src/rehearse.ts"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["*", "!./*", "./dom.ts", "./main.ts"],
+                "message": "A module of the state does not import the code of the document."
+              }
+            ]
+          }
+        ],
+        "no-restricted-globals": [
+          "error",
+          "document",
+          "window",
+          "location",
+          "history",
+          "navigator",
+          "localStorage",
+          "sessionStorage"
+        ]
+      }
+    }
+  ],
   "ignorePatterns": [
     "assets/src/schema.ts",
     "assets/test/fixtures/**",

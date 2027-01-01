@@ -1,10 +1,10 @@
-# The presenter
+# Presenter
 
 This page describes each view of the presenter, its keys, and the parts of the address.
 The HTML document holds the presenter, so a browser needs no other file to present the
 deck. For the steps of a talk, see [Present a deck](../how-to/present-a-deck.md).
 
-## The views
+## Views
 
 | View | Opens with | Shows |
 | --- | --- | --- |
@@ -17,7 +17,7 @@ deck. For the steps of a talk, see [Present a deck](../how-to/present-a-deck.md)
 `?` or `/` opens the search of the keys in each view. The keys of the current view come
 first, in groups. The keys of each other view are in a closed section below them.
 
-## The present view
+## Present view
 
 The present view knows these keys:
 
@@ -28,9 +28,9 @@ The present view knows these keys:
 | `j`, `→`, `↓`, `Page Down`, `Space` | Next step, or the first step of the next slide |
 | `k`, `←`, `↑`, `Page Up` | Previous step, or the last step of the previous slide |
 | `Home` | First slide |
-| `End` | Step 1 of the last slide |
+| `End` | First step of the last slide |
 | 0 to 9 | Type a slide number |
-| `Enter` | Step 1 of the slide that you typed |
+| `Enter` | First step of the slide that you typed |
 | `a` | Stop or start the clock of the steps, in the two windows. A step with a time of the advance option goes to the next step only while the clock runs. |
 | `o` | Overview of the slides. Only this window shows it. |
 | `m` | Menu of the slides and their steps. Only this window shows it. |
@@ -56,7 +56,25 @@ The present view knows these keys:
 <!-- /keys -->
 
 To go to a slide, type its number. Then press `Enter`. For example, `1` `2` `Enter` goes to
-slide 12. The number shows in the top right corner until `Enter`.
+slide 12. The number shows in the top right corner until `Enter`. A modifier key or a lock
+key alone, such as `Shift` or `Caps Lock`, does not remove the number, and it does not close
+a black screen. Thus you can type each digit with `Shift`, as on a French keyboard.
+
+A letter key works with Caps Lock on and with `Shift`. It also works on a keyboard layout of
+another script, such as Cyrillic or Greek: the key at the place of `B` then gives the same
+result as `b`. A Latin layout with another arrangement, such as Dvorak, keeps the letters that it
+sends.
+
+A key that you hold sends the same key again and again. Only a key that moves repeats: the
+keys of the next step and the previous step, and the keys that move in the overview and in
+the menu. Each other key works once for each press. Thus a held `b` shows the black screen
+and keeps it, and a held `f` does not switch the full screen on and off. A held key does not
+close a black screen or the list of keys.
+
+The controls of a sound or of a video use some of these keys. After you go to the controls
+with `Tab`, `Space`, `Enter` and the arrow keys go to the controls. After a click or a tap on
+the controls, each key goes to the presenter. See
+[Controls](audio-element.md#controls) in the reference of the `audio` element.
 
 A slide with `hidden true` is not a part of the talk. The keys above skip it, and the
 numbers count only the slides of the talk. The overview, the menu and a link go to it. See
@@ -64,22 +82,28 @@ numbers count only the slides of the talk. The overview, the menu and a link go 
 
 A presentation remote sends `Page Down` and `Page Up`, so it works with the deck.
 
-![Three steps forward, one step back, a black screen, and the last slide](https://raw.githubusercontent.com/rellen/expresso/media/present-keys.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/present-keys-dark.gif">
+  <img alt="Three steps forward, one step back, a black screen, and the last slide" src="https://raw.githubusercontent.com/rellen/expresso/media/present-keys.gif">
+</picture>
 
-### The mouse and the touch screen
+### Mouse and touch screen
 
 A click or a tap on the right two thirds of the window goes to the next step. A click or a
 tap on the left third goes to the previous step. On a touch screen, swipe left for the next
-step. Swipe right for the previous step. A click on a link of the `goto` option goes to its
-slide and step. A click on another link goes to the link.
+step. Swipe right for the previous step. A swipe does not change the step when it starts
+on a button, a form field, a video or an audio element. The same rule applies to a link,
+but not to a link of the `goto` option. A click on a link of the `goto` option goes to its
+slide and step. A click on another link goes to the link. While the laser pointer or the
+drawing is on, a click on a link does not go to the link.
 
 On a touch screen, the present view also shows the button of the menu in its top right
-corner. See [The button of the menu](#the-button-of-the-menu).
+corner. See [The button of the menu](#button-of-the-menu).
 
-## The overview
+## Overview
 
 The overview shows each slide at its last step, in a grid that fits the window. A hidden
-slide has a dashed outline and a lower opacity. In the speaker view, only the speaker
+slide has a dashed outline and the label "Hidden". In the speaker view, only the speaker
 window shows the overview. The overview knows these keys:
 
 <!-- keys overview -->
@@ -93,19 +117,24 @@ window shows the overview. The overview knows these keys:
 | `↑` | Select the slide above |
 | `Home` | Select the first slide |
 | `End` | Select the last slide |
-| `Enter` | Step 1 of the selected slide |
-| Click or tap a slide | Step 1 of that slide |
+| `Enter` | First step of the selected slide |
+| Click or tap a slide | First step of that slide |
 | `o`, `Esc` | Close the overview. The step does not change. |
 
 <!-- /keys -->
 
-![The overview opens, the selection moves two slides, and Enter goes to that slide](https://raw.githubusercontent.com/rellen/expresso/media/present-overview.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/present-overview-dark.gif">
+  <img alt="The overview opens, the selection moves two slides, and Enter goes to that slide" src="https://raw.githubusercontent.com/rellen/expresso/media/present-overview.gif">
+</picture>
 
-## The menu
+## Menu
 
 The menu lists each slide with a small picture of its last step, and the steps of each
 slide under it. A step shows its number and its label. See [Step labels](step-labels.md).
-A hidden slide shows a dash in the place of its number.
+A hidden slide shows a dash in the place of its number, and the label "Hidden" at the end
+of its row. A slide with a step 0 has a row for it, with the text "Step 0". See
+[Step 0](#step-0).
 
 `m` opens the menu with the cursor at the current step, and the step of the audience
 changes only at `Enter` or at a click. In the speaker view, only the speaker window shows
@@ -124,9 +153,12 @@ the menu. The menu knows these keys:
 
 <!-- /keys -->
 
-![The menu opens, the cursor moves two steps, and Enter goes to that step](https://raw.githubusercontent.com/rellen/expresso/media/present-menu.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/present-menu-dark.gif">
+  <img alt="The menu opens, the cursor moves two steps, and Enter goes to that step" src="https://raw.githubusercontent.com/rellen/expresso/media/present-menu.gif">
+</picture>
 
-### The button of the menu
+### Button of the menu
 
 A phone or a tablet has no key `m`, so the present view shows a button with three lines in
 its top right corner. A tap on the button does what `m` does: it opens the menu, and a
@@ -141,12 +173,15 @@ second tap closes it. Tap a step or a slide in the menu to go to it.
   in its top right corner. This rule is for a talk from a phone or a tablet.
 - Its size is 43.2 by 43.2 CSS pixels in each window.
 
-## The speaker view
+## Speaker view
 
 The speaker view shows the current step, the next step, the notes of the current step,
 the position and a timer. The notes are the `notes` option of the slide and each `note` of
 the step, with their Markdown. See [The note element](note-element.md). The position ends
-with the label of the step, when the slide gives one.
+with the label of the step, when the slide gives one. At step 0 of the second of three
+slides, the position reads "Slide 2 of 3, step 0 of 3". The second number is the largest
+step number of the slide, and a slide with one step has no step text. A note with no `at`
+option shows at step 0, and a note with `at 1` does not.
 
 The keys operate in either window, and the two windows show the same step. `b` in the speaker
 view gives a black screen to the audience, and `w` gives a white screen. A white screen
@@ -160,9 +195,9 @@ closes it. The speaker view knows these keys:
 | `j`, `→`, `↓`, `Page Down`, `Space` | Next step, or the first step of the next slide |
 | `k`, `←`, `↑`, `Page Up` | Previous step, or the last step of the previous slide |
 | `Home` | First slide |
-| `End` | Step 1 of the last slide |
+| `End` | First step of the last slide |
 | 0 to 9 | Type a slide number |
-| `Enter` | Step 1 of the slide that you typed |
+| `Enter` | First step of the slide that you typed |
 | `a` | Stop or start the clock of the steps, in the two windows. A step with a time of the advance option goes to the next step only while the clock runs. |
 | `o` | Overview of the slides. Only this window shows it. |
 | `m` | Menu of the slides and their steps. Only this window shows it. |
@@ -186,22 +221,34 @@ closes it. The speaker view knows these keys:
 <!-- /keys -->
 
 The timer starts at the first change of the step after the speaker view opens. A second `s`
-shows the open speaker view again, and its timer continues.
+shows the open speaker view again, and its timer continues. This is also true after a reload
+of the present view.
 
-### The time of the talk
+### Time of the talk
 
 The `duration` option of the deck gives the length of the talk in minutes. The speaker view
 then shows the time left under the timer. The time left turns amber when the presenter is
-more than one minute behind, and red after the end of the time.
+behind, and red after the end of the time.
 
-Each step gets the same part of the time. The presenter is behind when the presenter used
-more time than the steps before the current step get.
+Each step gets the same part of the time. The presenter is behind when the timer is after the
+start of the current step, plus the slack. The **slack** is one tenth of the length of the
+talk, and one minute at most. A talk of 5 minutes has a slack of 30 seconds, and a talk of 10
+minutes or more has a slack of one minute.
 
-![The timer runs, the time left turns amber behind the pace, and red after the end](https://raw.githubusercontent.com/rellen/expresso/media/present-pace.gif)
+The `time` option of a slide gives the planned time of each of its steps, such as
+`time 35_000`. The other steps then share the rest of the time in equal parts. In a deck with
+the option on one slide or more, the presenter is behind when the timer is after the planned
+end of the current step, plus the slack. See [the time option](time-option.md).
 
-## The handout view
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/present-pace-dark.gif">
+  <img alt="The timer runs, the time left turns amber behind the pace, and red after the end" src="https://raw.githubusercontent.com/rellen/expresso/media/present-pace.gif">
+</picture>
 
-The handout view shows one page for each step of each slide. A printer gets this view with
+## Handout view
+
+The handout view shows one page for each step of each slide, from step 1. It has no page for
+step 0. A printer gets this view with
 no key. In this view, only these keys operate, so the other keys scroll the pages:
 
 <!-- keys handout -->
@@ -216,7 +263,10 @@ no key. In this view, only these keys operate, so the other keys scroll the page
 
 <!-- /keys -->
 
-![The handout view: three pages, one for each step, with the notes under each page](https://raw.githubusercontent.com/rellen/expresso/media/present-handout.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/present-handout-dark.png">
+  <img alt="The handout view: three pages, one for each step, with the notes under each page" src="https://raw.githubusercontent.com/rellen/expresso/media/present-handout.png">
+</picture>
 
 A slide can select the steps that get a page, with the forms of `at`:
 
@@ -232,8 +282,8 @@ also go in a list, such as `[2, :last]`. Write `handout :last` in the deck to gi
 last step of each slide that has no `handout` option. The handout view on a screen shows the
 same pages as the paper. The speaker view still shows each step.
 
-`a` shows each step of each slide, whatever the `handout` options select. A print or a PDF
-from that window gets the same pages. A second `a` shows the selection again.
+`a` shows each step of each slide from step 1, whatever the `handout` options select. A
+print or a PDF from that window gets the same pages. A second `a` shows the selection again.
 
 The command line writes the same PDF with no window:
 `mix expresso deck.exs --pdf handout.pdf --pdf-pages handout`. See
@@ -241,9 +291,9 @@ The command line writes the same PDF with no window:
 
 The handout view and paper leave out each hidden slide, and `a` does not show it. The deck
 option `handout_hidden true` puts each hidden slide in. See
-[the hidden option](hidden-option.md#the-handout-view-and-paper).
+[the hidden option](hidden-option.md#handout-view-and-paper).
 
-## The address
+## Address
 
 The address of the document holds the slide and the step, and it can hold these
 parameters:
@@ -251,21 +301,33 @@ parameters:
 | Part | Example | Effect |
 | --- | --- | --- |
 | `#<slide>.<step>` | `deck.html#4.2` | Step 2 of slide 4. A reload shows the same step. The slide is the place of the slide in the deck, so a hidden slide counts. |
+| `#<slide>` | `deck.html#4` | The first step of slide 4. |
 | `?scheme=` | `deck.html?scheme=dark` | The `dark` or the `light` variant of a theme. See [Give a deck a light and a dark variant](../how-to/give-a-deck-two-variants.md). |
-| `?duration=` | `deck.html?duration=15` | The length of the talk in minutes. It replaces the `duration` option of the deck. |
+| `?duration=` | `deck.html?duration=15` | The length of the talk in minutes. It replaces the `duration` option of the deck, and it changes each planned time of [the time option](time-option.md#length-of-the-talk) in the same proportion. A value outside the range from 1/60 to 10000 has no effect. |
 | `?all` | `deck.html?all` | The handout view with each step, as after `a`. |
 | `?paused` | `deck.html?paused` | The clock of the steps is stopped at the load, as after `a`. See [the advance option](advance-option.md). |
-| `?rehearse` | `deck.html?rehearse` | A rehearsal: the clock of the steps does not run. See [The time of each slide](#the-time-of-each-slide). |
-| `?check` | `deck.html?check` | The layout check. See [the layout check](layout-check.md). |
+| `?rehearse` | `deck.html?rehearse` | A rehearsal: the clock of the steps does not run. See [The time of each slide](#time-of-each-slide). |
+| `?check` | `deck.html?check` | The layout check. It loads no page of an embed. See [the layout check](layout-check.md). |
+| `?noembeds` | `deck.html?noembeds` | The document loads no page of an embed, and the fallback of each embed shows. The export of the PDF and PNG files uses it. |
 
 A step that the slide does not have shows the nearest step of that slide. Thus an old link
 still opens the correct slide after the slide loses a step.
 
-## The clock of the steps
+## Step 0
+
+A slide with a step 0 opens with no child of `reveal` on it, and its address is `#3.0`.
+`#3.0` goes to step 0 of a slide that has one, and to step 1 of a slide that has none. A
+click on a page of the overview, `Enter` in the overview, a typed slide number and the key
+for the last slide go to the first step of the slide. The key for the previous step at
+step 1 goes to step 0, and at step 0 it goes to the last step of the slide before. The
+progress bar counts step 0 as a step. The handout view, a print and the exports have no page
+for step 0. See [the reveal_with_slide option](reveal-with-slide-option.md).
+
+## Clock of the steps
 
 A deck with [the advance option](advance-option.md) gives each step a time, and the
 present view goes to the next step when that time ends. For the design, see
-[The timed advance](../timed-advance.md).
+[The timed advance](https://github.com/rellen/expresso/blob/main/docs/timed-advance.md).
 
 | Key | Effect |
 | --- | --- |
@@ -281,14 +343,18 @@ These rules apply:
   last slide to the first slide.
 - In a deck with no `advance` option, the key `a` has no effect that you can see.
 
-## The time of each slide
+## Time of each slide
 
 The speaker view records the time that each step used, while its timer runs. The key `e`
 in the speaker view shows a table with the time of each slide. It also shows the lines of
-[the advance option](advance-option.md) for those times. For the design, see
-[The rehearsal](../rehearsal.md).
+[the advance option](advance-option.md) for those times. The same values are correct for
+[the time option](time-option.md). For the design, see
+[The rehearsal](https://github.com/rellen/expresso/blob/main/docs/rehearsal.md).
 
-![The speaker view shows a table with the time of each of four slides, and the lines of the advance option under it](https://raw.githubusercontent.com/rellen/expresso/media/rehearsal.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/rehearsal-dark.png">
+  <img alt="The speaker view shows a table with the time of each of four slides, and the lines of the advance option under it" src="https://raw.githubusercontent.com/rellen/expresso/media/rehearsal.png">
+</picture>
 
 | Key or address | Effect |
 | --- | --- |
@@ -308,35 +374,46 @@ These rules apply:
 - A time in the lines is the nearest full second, and one second at least. A slide with
   no time gets `advance false`. A slide whose steps have different times gets a list.
 - While the table shows, a key goes to the browser, so the step does not change.
+- While the table shows, a press, a drag or a click on it does not draw, zoom or move
+  the dot of the laser pointer.
 - A reload of the speaker view starts a new record.
 
-## The laser pointer
+## Laser pointer
 
 The key `l` in the present view or in the speaker view turns the laser pointer on. A red
 dot then goes with the mouse, or with your finger on a touch screen, in the two windows.
-For the design, see [The laser pointer](../laser-pointer.md).
+For the design, see [The laser pointer](https://github.com/rellen/expresso/blob/main/docs/laser-pointer.md).
 
-![The key l turns the pointer on, the dot moves along a sentence, and the next step turns it off](https://raw.githubusercontent.com/rellen/expresso/media/present-laser.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/present-laser-dark.gif">
+  <img alt="The key l turns the pointer on, the dot moves along a sentence, and the next step turns it off" src="https://raw.githubusercontent.com/rellen/expresso/media/present-laser.gif">
+</picture>
 
 These rules apply:
 
 - The dot in one window is on the same part of the slide in the other window. In the
   speaker view, point at the page of the current step.
 - While the pointer is on, a click, a tap or a swipe moves the dot, and it does not change
-  the step. The keys still change the step.
+  the step. A click on a link does not go to the link, and a link of the `goto` option
+  does not change the step. The keys still change the step.
 - A change of the step turns the pointer off. A second `l` also turns it off.
 - The dot goes away when the mouse leaves the slide.
+- The dot follows a drag that starts on an image or on a link. The browser does not drag
+  the image or the link while the pointer is on.
 - The slide does not show the cursor of the system while the pointer is on.
 - The overview, the menu, a black screen, the handout view and paper show no dot. A screen
   reader reads no change.
 
-## The drawing
+## Drawing
 
 The key `x` in the present view or in the speaker view turns the drawing on. A drag of
 the mouse, or of your finger on a touch screen, then draws a line on the slide, in the two
-windows. For the design, see [The drawing](../drawing.md).
+windows. For the design, see [The drawing](https://github.com/rellen/expresso/blob/main/docs/drawing.md).
 
-![The key x turns the drawing on, the pen draws a line under a sentence, the highlighter marks two words, and the key c removes the drawing](https://raw.githubusercontent.com/rellen/expresso/media/present-drawing.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/present-drawing-dark.gif">
+  <img alt="The key x turns the drawing on, the pen draws a line under a sentence, the highlighter marks two words, and the key c removes the drawing" src="https://raw.githubusercontent.com/rellen/expresso/media/present-drawing.gif">
+</picture>
 
 | Key | Effect |
 | --- | --- |
@@ -349,20 +426,28 @@ These rules apply:
 - A line in one window is on the same part of the slide in the other window. In the
   speaker view, draw on the page of the current step.
 - While the drawing is on, a click, a tap or a swipe draws, and it does not change the
-  step. The keys still change the step.
+  step. A click on a link does not go to the link, and a link of the `goto` option does
+  not change the step. The keys still change the step.
+- A line can start on an image or on a link. The browser does not drag the image or the
+  link while the drawing is on.
+- One finger draws one line. A second finger or a palm on the screen does not change
+  that line, and it draws no line until the first finger lifts.
 - The drawing stays through the steps of its slide. A change of the slide removes it, and
   it does not come back with the slide.
 - The key `x` turns the laser pointer off, and the key `l` turns the drawing off.
 - The overview, the menu, a black screen, the handout view and paper show no drawing. A
   screen reader reads no change.
 
-## The zoom
+## Zoom
 
 A click with the Alt key on a slide of the present view or of the speaker view zooms. The
 part of the slide under the mouse then fills the window, in the two windows. For the design,
-see [The zoom](../zoom.md).
+see [The zoom](https://github.com/rellen/expresso/blob/main/docs/zoom.md).
 
-![A click with the Alt key on a table makes the table fill the window, and the key Esc shows the full slide again](https://raw.githubusercontent.com/rellen/expresso/media/present-zoom.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/present-zoom-dark.gif">
+  <img alt="A click with the Alt key on a table makes the table fill the window, and the key Esc shows the full slide again" src="https://raw.githubusercontent.com/rellen/expresso/media/present-zoom.gif">
+</picture>
 
 | Key or click | Effect |
 | --- | --- |
@@ -388,31 +473,42 @@ These rules apply:
 - The key `z` turns the laser pointer and the drawing off, and the keys `l` and `x` turn
   the key `z` off. A click with the Alt key zooms also while the laser pointer or the
   drawing is on. The dot and the lines then stay on their part of the slide.
+- In the speaker view with a zoom, only the visible part of the page takes a click, the
+  dot and a line. A point on the notes or on the page of the next step does nothing.
 - The present view changes with the speed and the easing of the theme. The speaker view
   changes at once, and so does the present view of a reader who asks for reduced motion.
 - In full screen, the browser uses `Esc` to leave full screen. Click with the Alt key
   again, or press `z`.
 - The overview and the handout view show no zoom. A screen reader reads no change.
 
-## The progress bar
+## Progress bar
 
 A thin bar at the bottom of the present view shows the part of the talk that is done. Each
-step in each slide of the talk counts one time, and a hidden slide does not count. Write
+step in each slide of the talk counts one time, step 0 also, and a hidden slide does not count. Write
 `progress false` in the deck to hide the bar at the start. The key `g` can still show it.
 
-![The bar at the bottom grows with each step](https://raw.githubusercontent.com/rellen/expresso/media/present-progress.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/present-progress-dark.gif">
+  <img alt="The bar at the bottom grows with each step" src="https://raw.githubusercontent.com/rellen/expresso/media/present-progress.gif">
+</picture>
 
-## The slide numbers
+## Slide numbers
 
 Write `slide_numbers true` in the deck to show the slide numbers. The right corner at the
 bottom then shows the number of the slide and the number of slides, such as `3 / 12`.
 Slide 1 shows no number, because it is usually the title slide. The handout view and the
 print show the numbers too. The numbers count only the slides of the talk, so a hidden
-slide shows no number.
+slide shows no number. The footnotes of a slide keep
+[a space for the number](footnote-element.md#space-for-the-slide-number).
+[The layout check](layout-check.md#content-under-the-slide-number) finds a different element
+that goes under the number.
 
-![Slide 3 of 6, with the number in the right corner at the bottom](https://raw.githubusercontent.com/rellen/expresso/media/present-slide-numbers.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/present-slide-numbers-dark.png">
+  <img alt="Slide 3 of 6, with the number in the right corner at the bottom" src="https://raw.githubusercontent.com/rellen/expresso/media/present-slide-numbers.png">
+</picture>
 
-## The transitions and the morph
+## Transitions and morph
 
 A move to a different slide in the present view fades the old slide out and the new slide
 in. The `transition` option of the deck or of a slide sets a different kind, and a move
@@ -434,7 +530,7 @@ are in a `main` landmark, and each slide is a group with the role description "s
 menu is a list of options that a screen reader reads. See
 [The accessibility of a deck](accessibility.md).
 
-## The custom properties of a theme
+## Custom properties of a theme
 
 A theme can set these custom properties. In forced colors, the progress bar, the laser
 pointer and the drawing take a color of the system, and not the color of a property. See

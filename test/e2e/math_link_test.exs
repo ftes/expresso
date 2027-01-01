@@ -1,5 +1,5 @@
 defmodule Expresso.E2E.MathLinkTest do
-  use Expresso.E2E, async: false
+  use Expresso.E2E, async: true
 
   # The second line shows at step 2, and a copy of g moves from the first line
   # into each linked sub-term of the second line.
@@ -48,6 +48,10 @@ defmodule Expresso.E2E.MathLinkTest do
     first = ~s(math.math-copy[data-part="arg@link-1"])
     wait_for(page, "document.querySelector('.screen .math #{first}').hasAttribute('data-placed')")
 
+    # The slide opens at step 0, and step 1 shows the first line.
+    press(page, "j")
+    wait_for(page, "document.querySelector('.screen .slide').dataset.step === '1'")
+
     source = center(page, ~s([data-part="arg"]))
     assert gap(center(page, first), source) < 1
 
@@ -74,6 +78,9 @@ defmodule Expresso.E2E.MathLinkTest do
       "getComputedStyle(document.querySelector('.screen .math [data-line=\"line2\"]')).opacity"
 
     wait_for(page, "document.querySelector('.screen .math #{copy}').hasAttribute('data-placed')")
+
+    press(page, "j")
+    wait_for(page, "document.querySelector('.screen .slide').dataset.step === '1'")
 
     press(page, "j")
     wait_for(page, "document.querySelector('.screen .slide').dataset.step === '2'")

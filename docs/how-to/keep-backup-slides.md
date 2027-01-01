@@ -39,7 +39,10 @@ end
 Examples.BackupSlides
 ```
 
-![The talk goes from the result to the last slide. The overview shows the hidden slide with a dashed outline, and Enter goes to it.](https://raw.githubusercontent.com/rellen/expresso/media/backup-slides.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/backup-slides-dark.gif">
+  <img alt="The talk goes from the result to the last slide. The overview shows the hidden slide with a dashed outline, and Enter goes to it." src="https://raw.githubusercontent.com/rellen/expresso/media/backup-slides.gif">
+</picture>
 
 `j` on the slide "result" now goes to the slide "end". The slide numbers count three
 slides, so "end" shows `3 / 3`.
@@ -51,8 +54,8 @@ supports, because the overview then shows the two slides together.
 
 Use one of these ways:
 
-1. Press `o` for the overview. The hidden slide has a dashed outline. Select it with the
-   arrow keys. Press `Enter`.
+1. Press `o` for the overview. The hidden slide has a dashed outline and the label
+   "Hidden". Select it with the arrow keys. Press `Enter`.
 2. Press `m` for the menu. Move the cursor to the hidden slide with `j` and `k`. Press
    `Enter`.
 3. Click a link to the slide. The example above gives the text "See the numbers" a link
@@ -83,7 +86,7 @@ Each hidden slide then prints in its place, with the pages of its `handout` opti
 ## Make sure of the result
 
 1. Open the deck. Press `j` to the end. Make sure that no hidden slide shows.
-2. Press `o`. Make sure that each hidden slide has a dashed outline.
+2. Press `o`. Make sure that each hidden slide has a dashed outline and the label "Hidden".
 3. Press `p`. Make sure that the handout view shows only the slides that you want on paper.
 
 See [the hidden option](../reference/hidden-option.md) for each rule of a hidden slide.

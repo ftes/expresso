@@ -67,7 +67,10 @@ end
 Examples.EmbedPage
 ```
 
-![The second slide shows the page of the orders, with its number and its button](https://raw.githubusercontent.com/rellen/expresso/media/embed-page.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/embed-page-dark.gif">
+  <img alt="The second slide shows the page of the orders, with its number and its button" src="https://raw.githubusercontent.com/rellen/expresso/media/embed-page.gif">
+</picture>
 
 The page loads when its slide shows. During the talk, a click on the button adds an order,
 because the embed has `interactive true`.

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   drawing,
   extend,
+  fits,
   isDrawing,
   message,
   nearest,
@@ -88,18 +89,34 @@ test("path of a line with one point goes to that point again, and no point gives
   assert.equal(path({ tool: "pen", points: [] }), "");
 });
 
-test("message makes a message with the lines, and isDrawing takes it", () => {
+test("message makes a message with the slide and the lines, and isDrawing takes it", () => {
   const lines = [start("pen", { x: 0, y: 1 })];
+  const entry = deckOf([1, 2]).steps[2];
 
-  assert.deepEqual(message(lines), { expresso: "drawing", lines });
-  assert.ok(isDrawing(message(lines)));
-  assert.ok(isDrawing(message([])));
-  assert.ok(isDrawing({ ...message(lines), from: "an extension" }));
+  assert.deepEqual(message(lines, entry), {
+    expresso: "drawing",
+    slide: 2,
+    lines,
+  });
+  assert.ok(isDrawing(message(lines, entry)));
+  assert.ok(isDrawing(message([], undefined)));
+  assert.ok(isDrawing({ ...message(lines, entry), from: "an extension" }));
+});
+
+test("fits takes a message for the slide of the entry, at each step of it", () => {
+  const deck = deckOf([1, 2]);
+  const drawing = message([], deck.steps[1]);
+
+  assert.equal(fits(drawing, deck.steps[1]), true);
+  assert.equal(fits(drawing, deck.steps[2]), true);
+  assert.equal(fits(drawing, deck.steps[0]), false);
+  assert.equal(fits(drawing, undefined), false);
 });
 
 test("isDrawing refuses a wrong tool, a point outside the slide and each other value", () => {
   const line = (tool: string, points: unknown) => ({
     expresso: "drawing",
+    slide: 1,
     lines: [{ tool, points }],
   });
 
@@ -107,7 +124,18 @@ test("isDrawing refuses a wrong tool, a point outside the slide and each other v
   assert.equal(isDrawing(line("pen", [[1.5, 0.5]])), false);
   assert.equal(isDrawing(line("pen", [[0.5]])), false);
   assert.equal(isDrawing(line("pen", "M0 0")), false);
-  assert.equal(isDrawing({ expresso: "drawing" }), false);
+  assert.equal(isDrawing({ expresso: "drawing", slide: 1 }), false);
+  assert.equal(isDrawing({ expresso: "drawing", lines: [] }), false);
+  assert.equal(isDrawing({ expresso: "drawing", slide: 0, lines: [] }), false);
   assert.equal(isDrawing({ expresso: "pointer", lines: [] }), false);
+  assert.equal(
+    isDrawing(
+      structuredClone({
+        expresso: "drawing",
+        lines: Object.assign([], { length: 2 }),
+      }),
+    ),
+    false,
+  );
   assert.equal(isDrawing(null), false);
 });

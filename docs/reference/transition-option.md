@@ -1,4 +1,4 @@
-# The transition option
+# `transition` option
 
 The `transition` option gives the transition from one slide to the next in the present
 view.
@@ -13,33 +13,45 @@ view.
 `Expresso.Builder` takes the same option, such as `deck(slides, transition: :slide)` and
 `slide("second", transition: :zoom)`.
 
-## The kinds
+## Kinds
 
 ### `:fade`
 
 The slide before fades out, and the next slide fades in. The direction has no effect.
 
-![A fade from one slide to the next and back](https://raw.githubusercontent.com/rellen/expresso/media/transition-fade.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/transition-fade-dark.gif">
+  <img alt="A fade from one slide to the next and back" src="https://raw.githubusercontent.com/rellen/expresso/media/transition-fade.gif">
+</picture>
 
 ### `:slide`
 
 A move forward pushes the next slide in from the right. A move back pushes the slide before
 in from the left.
 
-![A slide to the next slide and back](https://raw.githubusercontent.com/rellen/expresso/media/transition-slide.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/transition-slide-dark.gif">
+  <img alt="A slide to the next slide and back" src="https://raw.githubusercontent.com/rellen/expresso/media/transition-slide.gif">
+</picture>
 
 ### `:zoom`
 
 A move forward grows the next slide from the center while the slide before fades out. A move
 back shrinks the slide that it leaves while the slide before fades in.
 
-![A zoom to the next slide and back](https://raw.githubusercontent.com/rellen/expresso/media/transition-zoom.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/transition-zoom-dark.gif">
+  <img alt="A zoom to the next slide and back" src="https://raw.githubusercontent.com/rellen/expresso/media/transition-zoom.gif">
+</picture>
 
 ### `:none`
 
 The next slide shows at once.
 
-![An instant change to the next slide and back](https://raw.githubusercontent.com/rellen/expresso/media/transition-none.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/transition-none-dark.gif">
+  <img alt="An instant change to the next slide and back" src="https://raw.githubusercontent.com/rellen/expresso/media/transition-none.gif">
+</picture>
 
 ### A transition of the CSS of the deck
 
@@ -79,7 +91,9 @@ For the steps and a complete deck, see
   with the higher number of the two.
 - With the deck option `loop true`, the move from the last slide to the first slide goes
   forward, and the first slide gives the kind. See
-  [the loop option](advance-option.md#the-values-of-loop).
+  [the loop option](advance-option.md#values-of-loop).
+- The load of the page has no transition. An address with a fragment, such as `#4.1`
+  after a reload, shows its slide at once.
 - The browser must have the View Transitions API. A browser without it shows the next slide at
   once.
 - A reader who asks for reduced motion gets no transition.

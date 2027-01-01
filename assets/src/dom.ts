@@ -78,11 +78,13 @@ const owners = new WeakMap<Element, number>();
 // reduced motion. The kind and the direction go on the `html` element, and
 // the style sheet gives each kind its animation.
 //
-// The pairs of the morph get their names: an element of the old slide that
-// shows before the change, and its partner after the update when the partner
-// shows. A change with a pair fades the rest of the slide, whatever its kind,
-// because a slide or a zoom would move against the pairs. The names go away
-// at the end of the transition.
+// The function `pairs` returns the pairs of the morph. `animate` calls it only
+// for a transition that runs, because the pairs of two codes cost time. The
+// pairs get their names: an element of the old slide that shows before the
+// change, and its partner after the update when the partner shows. A change
+// with a pair fades the rest of the slide, whatever its kind, because a slide
+// or a zoom would move against the pairs. The names go away at the end of the
+// transition.
 //
 // A key press during a transition starts a second transition, and the browser
 // stops the first one. The second transition can name the partners of the
@@ -91,7 +93,7 @@ const owners = new WeakMap<Element, number>();
 export function animate(
   change: Transition | null,
   update: () => void,
-  pairs: readonly Pair[] = [],
+  pairs: () => readonly Pair[] = () => [],
 ): void {
   const reduced = window.matchMedia?.(
     "(prefers-reduced-motion: reduce)",
@@ -104,7 +106,7 @@ export function animate(
     update();
     return;
   }
-  const named = pairs.filter((pair) => visible(pair.from));
+  const named = pairs().filter((pair) => visible(pair.from));
   document.documentElement.dataset.transition =
     named.length > 0 ? "fade" : change.kind;
   document.documentElement.dataset.direction = change.direction;
@@ -162,7 +164,8 @@ function slide(number: number): HTMLElement {
 // does. It shows the slide of the current step at that step, and it hides each
 // other slide. The generated style block reads `data-step`, and
 // docs/overlays.md gives the CSS contract. The slide gets `data-back` after a
-// step back on it, and it loses the attribute at the next change. A deck with no slide gets the
+// step back on it, and it loses the attribute at the next change. The slide
+// gets `data-enter="back"` when it comes into view from a later slide. A deck with no slide gets the
 // projections only. The list of keys shows the rows of the mode under it, and
 // the speaker view writes the texts of its elements.
 export function apply(state: State, deck: Deck, program: Program): void {
@@ -181,14 +184,27 @@ export function apply(state: State, deck: Deck, program: Program): void {
     shown !== undefined &&
     shown.style.display !== "none" &&
     Number(shown.dataset.step) > entry.step;
+  // The number of the slide that shows before this change, if one shows.
+  let before: number | undefined;
   for (let number = 1; number <= deck.slides.length; number++) {
-    slide(number).style.display = "none";
+    const element = slide(number);
+    if (element.style.display === "flex") {
+      before = number;
+    }
+    element.style.display = "none";
   }
   if (entry === undefined || shown === undefined) {
     return;
   }
   shown.dataset.step = String(entry.step);
   shown.toggleAttribute("data-back", back);
+  // A slide that comes into view from a later slide gets `data-enter="back"`.
+  // The style sheet then shows the value of a stat with steps at once.
+  if (before !== undefined && before > entry.slide) {
+    shown.dataset.enter = "back";
+  } else {
+    delete shown.dataset.enter;
+  }
   shown.style.display = "flex";
   if (state.view === "speaker") {
     speaker(state, deck);
@@ -303,8 +319,10 @@ export function announce(
     region.textContent = page?.getAttribute("aria-label") ?? "";
     return;
   }
-  const max = deck.slides[entry.slide - 1]?.steps ?? 1;
-  region.textContent = max > 1 ? `Step ${entry.step} of ${max}` : "";
+  const found = deck.slides[entry.slide - 1];
+  const last = (found?.first_step ?? 1) + (found?.steps ?? 1) - 1;
+  region.textContent =
+    (found?.steps ?? 1) > 1 ? `Step ${entry.step} of ${last}` : "";
 }
 
 // Tell a screen reader the slide that the overview selects, such as
@@ -346,6 +364,9 @@ function speaker(state: State, deck: Deck): void {
 // Markdown of the deck. A note with `data-covered` is a note of an earlier
 // step, which the page shows only on paper, so the speaker view leaves it
 // out. A page with no notes gives an empty element.
+//
+// A link of a note opens in a new window, so the speaker view, its timer
+// and the times of the rehearsal stay.
 function notes(aside: Element | null): void {
   const target = document.getElementById("speaker-notes");
   if (target === null) {
@@ -353,7 +374,13 @@ function notes(aside: Element | null): void {
   }
   const copies = Array.from(aside?.children ?? [])
     .filter((note) => !note.hasAttribute("data-covered"))
-    .map((note) => note.cloneNode(true));
+    .map((note) => note.cloneNode(true) as Element);
+  for (const link of copies.flatMap((copy) =>
+    Array.from(copy.querySelectorAll?.("a[href]") ?? []),
+  )) {
+    link.setAttribute("target", "_blank");
+    link.setAttribute("rel", "noopener noreferrer");
+  }
   target.replaceChildren(...copies);
 }
 
@@ -363,7 +390,9 @@ function notes(aside: Element | null): void {
 //
 // The zoom changes this box, because the box is the box of the element after
 // its transform. A place on the slide is thus the same part of the slide with
-// a zoom and with no zoom.
+// a zoom and with no zoom. With a zoom, this box is larger than the part of
+// the slide that shows, so `main.ts` uses only the places in `shown` of
+// `zoom.ts`.
 export function slideBox(view: View): DOMRect | null {
   const selector = slideSelector(view);
   const element = selector === null ? null : document.querySelector(selector);
@@ -438,9 +467,15 @@ function contentBox(element: Element): Box {
   };
 }
 
+// The elements that only a screen reader reads. The style sheet cuts each one
+// to 1 px, and `shows` does not see the cut.
+const READER_ONLY =
+  ".stat-text, .tree-list, .graph-list, .chart-table, .table-caption-hidden, .slide-hidden-heading";
+
 // Add the boxes of the content of a node to a list: the lines of a text,
 // and the box of each picture and of each table. A text or a picture that
-// does not show, such as an element of a later step, gives no box.
+// does not show, such as an element of a later step or a text for a screen
+// reader, gives no box.
 function collect(node: Node, boxes: DOMRect[]): void {
   if (node.nodeType === TEXT) {
     const parent = node.parentElement;
@@ -451,6 +486,9 @@ function collect(node: Node, boxes: DOMRect[]): void {
     }
   } else if (node.nodeType === ELEMENT) {
     const element = node as Element;
+    if (element.matches(READER_ONLY)) {
+      return;
+    }
     if (!element.matches(WHOLE)) {
       element.childNodes.forEach((child) => collect(child, boxes));
     } else if (shows(element)) {
@@ -514,6 +552,51 @@ export function laser(point: { left: number; top: number } | null): void {
   dot.setAttribute("data-shown", "");
 }
 
+// The size of the present window, or null before its first message. The
+// speaker view lays out its pages at this size.
+let mirrored: Readonly<{ width: number; height: number }> | null = null;
+
+// Lay out the pages of the speaker view at the size of the present window,
+// and scale each page to its place. A null size gives the own layout back.
+// The function returns true when the layout changed.
+export function mirror(
+  size: Readonly<{ width: number; height: number }> | null,
+): boolean {
+  const root = document.documentElement;
+  const same =
+    mirrored?.width === size?.width && mirrored?.height === size?.height;
+  mirrored = size;
+  if (size === null) {
+    delete root.dataset.mirrored;
+    for (const name of [
+      "--mirror-width",
+      "--mirror-height",
+      "--mirror-zoom-current",
+      "--mirror-zoom-next",
+    ]) {
+      root.style.removeProperty(name);
+    }
+    return !same;
+  }
+  const fit = (part: number): number =>
+    Math.min(
+      (part * window.innerWidth) / size.width,
+      (part * window.innerHeight) / size.height,
+    );
+  root.style.setProperty("--mirror-width", `${size.width}px`);
+  root.style.setProperty("--mirror-height", `${size.height}px`);
+  root.style.setProperty("--mirror-zoom-current", String(fit(0.6)));
+  root.style.setProperty("--mirror-zoom-next", String(fit(0.37)));
+  root.dataset.mirrored = `${size.width}x${size.height}`;
+  return !same;
+}
+
+// The width of the slide in CSS pixels before the scale: the width of the
+// present window, or the own width.
+function slideWidth(): number {
+  return mirrored?.width ?? window.innerWidth;
+}
+
 // Write the lines of the drawing of the current slide into the element
 // `drawing`, and put that element on the box of the slide. The element is an
 // SVG whose box goes from 0 to 1 in each direction, as the points of a line
@@ -537,7 +620,7 @@ export function showDrawing(lines: readonly Line[], view: View): void {
     layer.style.height = `${box.height}px`;
     layer.style.setProperty(
       "--draw-scale",
-      String(window.innerWidth > 0 ? box.width / window.innerWidth : 1),
+      String(slideWidth() > 0 ? box.width / slideWidth() : 1),
     );
   }
   layer.replaceChildren(
@@ -582,10 +665,19 @@ function help(name: string | undefined): void {
   dialog.showModal();
 }
 
+// True while the dialog `times` is open, or for an event on the dialog. The
+// browser closes the dialog before a click on its backdrop, and the target of
+// that click is the dialog.
+export function onTimes(event: { target: unknown }): boolean {
+  const dialog = document.getElementById("times") as HTMLDialogElement | null;
+  const target = event.target as Element | null | undefined;
+  return dialog?.open === true || target?.closest?.("#times") != null;
+}
+
 // Open the dialog `times` with a row for each slide and the lines of the
 // `advance` option, or close an open dialog. The renderer writes the dialog
-// with an empty table. `showModal` makes the slide inert, and the browser
-// closes the dialog at `Escape`. `rehearse.ts` gives the rows and the lines.
+// with an empty table. The browser closes the dialog at `Escape`.
+// `rehearse.ts` gives the rows and the lines.
 export function showTimes(
   table: readonly Row[],
   summary: string,
@@ -629,14 +721,18 @@ export function showTimes(
 // Tell if a video or a sound of a slide of the present view plays now. A
 // medium with the `loop` option does not end, so it does not count. The
 // clock of the steps does not end a step while this function is true, so a
-// clip plays to its end. `advance.ts` gives the rules of the clock.
+// clip plays to its end. `advance.ts` gives the rules of the clock. A medium
+// starts when the browser read the whole document, so each medium counts
+// before then. Without this rule, a step whose time ended during a reload
+// ended before its clip started.
 export function mediaPlays(slide: number): boolean {
   const media = document
     .getElementById(`slide-${slide}`)
     ?.querySelectorAll?.("video, audio");
+  const loading = document.readyState === "loading";
   return Array.from(media ?? []).some((each) => {
     const medium = each as HTMLMediaElement;
-    return !medium.paused && !medium.ended && !medium.loop;
+    return !medium.loop && (loading || (!medium.paused && !medium.ended));
   });
 }
 

@@ -76,7 +76,11 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
 test("a transition gives the names of its pairs, and removes them at its end", async () => {
   const [a, b] = [element("a"), element("b")];
   const browser = fakeBrowser([a, b]);
-  animate(next, () => {}, [pair(a, b)]);
+  animate(
+    next,
+    () => {},
+    () => [pair(a, b)],
+  );
   await settle();
 
   assert.deepEqual(browser.captures, [
@@ -100,9 +104,17 @@ test("a transition gives the names of its pairs, and removes them at its end", a
 test("a transition that a later one stops keeps the names of the later one", async () => {
   const [a, b, c] = [element("a"), element("b"), element("c")];
   const browser = fakeBrowser([a, b, c]);
-  animate(next, () => {}, [pair(a, b)]);
+  animate(
+    next,
+    () => {},
+    () => [pair(a, b)],
+  );
   await settle();
-  animate(next, () => {}, [pair(b, c)]);
+  animate(
+    next,
+    () => {},
+    () => [pair(b, c)],
+  );
   await settle();
 
   assert.deepEqual(browser.captures[1], {

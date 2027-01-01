@@ -120,6 +120,7 @@ defmodule Expresso.Test.SchemaWriter do
       object,
       oneOf,
       openObject,
+      openPartial,
       partial,
       string,
       tuple,
@@ -187,6 +188,7 @@ defmodule Expresso.Test.SchemaWriter do
   defp ts({:object, fields}, depth), do: shape(fields, "", depth)
   defp ts({:open_object, fields}, depth), do: shape(fields, "", depth)
   defp ts({:partial, fields}, depth), do: shape(fields, "?", depth)
+  defp ts({:open_partial, fields}, depth), do: shape(fields, "?", depth)
   defp ts({:union, types}, depth), do: Enum.map_join(types, " | ", &ts(&1, depth))
   defp ts({:ref, name}, _depth), do: type_name(name)
 
@@ -230,6 +232,7 @@ defmodule Expresso.Test.SchemaWriter do
   defp decode({:object, fields}, depth), do: call("object", fields(fields, depth))
   defp decode({:open_object, fields}, depth), do: call("openObject", fields(fields, depth))
   defp decode({:partial, fields}, depth), do: call("partial", fields(fields, depth))
+  defp decode({:open_partial, fields}, depth), do: call("openPartial", fields(fields, depth))
 
   defp decode({:union, types} = type, depth) do
     name = JSON.encode!(ts(type, depth))

@@ -1,4 +1,4 @@
-# The tree element
+# `tree` element
 
 The `tree` element shows a hierarchy of nodes as boxes and lines, such as an org chart or
 the folders of a disk. The root is at the top, and the nodes under each node are in a row
@@ -59,19 +59,19 @@ tree(title: "The folders", elements: [
 ])
 ```
 
-## The options of the tree
+## Options of the tree
 
 | Option | Value | Effect |
 | --- | --- | --- |
 | `title` | A string, required | The name of the tree for a screen reader. |
-| `color` | `:branch` or `{:field, name}` | The colors of the boxes from the palette. See [the colors](#the-colors). The default is no color. |
-| `layout` | `:top_down`, `:left_right` or `:stacked` | How the nodes under each node go. See [the layout](#the-layout). The default is `:top_down`. |
-| `src`, `delimiter`, `separator`, `fields` | | The CSV file of the nodes. See [the data](#the-data). |
-| `frames` | A column of the `src` file | The column that names the frame of each row. See [the frames](#the-frames). |
-| `reveal` | `:levels`, `:branches` or `:nodes` | Show the nodes in steps. See [the steps](#the-steps). |
+| `color` | `:branch` or `{:field, name}` | The colors of the boxes from the palette. See [the colors](#colors). The default is no color. |
+| `layout` | `:top_down`, `:left_right` or `:stacked` | How the nodes under each node go. See [the layout](#layout). The default is `:top_down`. |
+| `src`, `delimiter`, `separator`, `fields` | | The CSV file of the nodes. See [the data](#data). |
+| `frames` | A column of the `src` file | The column that names the frame of each row. See [the frames](#frames). |
+| `reveal` | `:levels`, `:branches` or `:nodes` | Show the nodes in steps. See [the steps](#steps). |
 | `dim` | `true` or `false` | Dim the boxes of the earlier steps. The default is `false`. |
 | `reflow` | `true` or `false` | Calculate the layout at each step from the boxes that show. The default is `false`. |
-| `highlight` | A list of groups | One group of nodes in focus at each step. See [the highlight option](#the-highlight-option). |
+| `highlight` | A list of groups | One group of nodes in focus at each step. See [the highlight option](#highlight-option). |
 | `whole_first` | `true` or `false` | With `highlight`, show the whole tree in full color for one step first. The default is `false`. |
 | `stack_from` | A level of 2 or more | The first level that the tree stacks, with `1` for the root. |
 | `sum` | `true` or `false` | Give a node with no `value` the sum of the values under it. The default is `true`. |
@@ -86,14 +86,16 @@ tree(title: "The folders", elements: [
 
 The sizes of `box` are in the units of the drawing. The drawing scales to the width of the
 element, and it keeps its proportions. Thus a larger box gives more space to its text, and
-a smaller font. The height of the tree is at most 72% of the slide's height.
+a smaller font. The height of the tree is at most 72% of the slide's height. The layout
+check reports a tree with text that is too small to read. See
+[The layout check](layout-check.md).
 
 The element also takes the overlay options, such as `at`, `effect` and the `on` entity. See
 [the overlay options](overlay-options.md).
 
 A slide, a text box, a column and a callout can hold a tree.
 
-## The options of a node
+## Options of a node
 
 | Option | Value | Effect |
 | --- | --- | --- |
@@ -104,10 +106,10 @@ A slide, a text box, a column and a callout can hold a tree.
 | `icon` | A name | An icon that the box shows at its left, in place of an image, such as `"factory"`. The names are the names of [the icon element](icon-element.md). |
 | `fields` | A keyword list | Short facts, one line each under the detail, such as `[team: "42 people", floor: 3]`. A name can also be a string, such as `[{"Cost center", "4100"}]`. A text is a string or a number. |
 | `color` | A role of the theme | The color of the box and of each box under it: `:text`, `:muted`, `:accent`, `:success`, `:emphasis`, `:warning` or `:danger`. |
-| `at`, `effect`, `speed`, `easing` and the `on` entity | | The steps of the box. See [the steps](#the-steps) and [the overlay options](overlay-options.md). |
-| `parent` | A name | The node above this node, in place of nesting. See [the parent option](#the-parent-option). |
-| `value` | A number that is not negative | A size or a count, such as `412_000_000_000`. See [the values](#the-values). |
-| `layout` | `:top_down`, `:left_right` or `:stacked` | How the nodes under this node go, and the nodes under them. See [the layout](#the-layout). |
+| `at`, `effect`, `speed`, `easing` and the `on` entity | | The steps of the box. See [the steps](#steps) and [the overlay options](overlay-options.md). |
+| `parent` | A name | The node above this node, in place of nesting. See [the parent option](#parent-option). |
+| `value` | A number that is not negative | A size or a count, such as `412_000_000_000`. See [the values](#values). |
+| `layout` | `:top_down`, `:left_right` or `:stacked` | How the nodes under this node go, and the nodes under them. See [the layout](#layout). |
 | `class` | CSS class names | The classes of the box. |
 | Nested `node` entities | | The nodes under this node, from the left. |
 
@@ -121,7 +123,7 @@ tree does not. A tree takes `detail`, `image`, `icon`, `fields`, `color`, `value
 `layout`, `parent`, the overlay options, the `on` entity and nested nodes, and a chart does
 not.
 
-## The data
+## Data
 
 A tree can come from a CSV file in place of node entities. The `src` option names the file,
 and the file has a row for each node. The file has one of two forms:
@@ -179,7 +181,7 @@ The options of the file are these:
 A tree with `src` takes no node entities. The watch mode renders the deck again after a
 change to the file.
 
-### The parent option
+### `parent` option
 
 The `parent` option of a node puts the node under the node that it names. Thus you can type
 a flat list in place of nesting:
@@ -199,7 +201,7 @@ end
 Only a node at the top of the tree takes the option. The nodes under one parent keep their
 order, after the nodes that the parent holds in its block.
 
-## The steps
+## Steps
 
 Each box takes the overlay options of a node, so `at` and the `on` entity work as for each
 element. A box is not inside the box of its parent in the HTML. Therefore the compiler gives
@@ -207,7 +209,8 @@ each box the steps of its node, or of the nearest node above it with steps. Thus
 node shows the node and the nodes under it at that step, unless they have their own `at`. The
 line to a node shows with the node.
 
-The `reveal` option of the tree gives the steps for the usual orders:
+The `reveal` option of the tree gives the steps for the usual orders. The slide opens at
+step 0 with no box on it, and the first group shows at step 1:
 
 | Value | The steps |
 | --- | --- |
@@ -243,7 +246,7 @@ end
 does. A dimmed box moves its text to the dimmed colors of the theme. Its border, its tint, its
 icon, its bar and its line fade.
 
-### The reflow option
+### `reflow` option
 
 With `reflow false`, the default, the layout keeps a place for each box from the first step.
 A box fades in at its place, and no box moves.
@@ -279,7 +282,7 @@ box grows into its place.
 
 The node that holds the rest of a `limit` shows with the last node that the limit keeps.
 
-## The highlight option
+## `highlight` option
 
 The `highlight` option puts one group of nodes in focus at each step, and the rest of the
 tree dims. Each box shows at each step.
@@ -319,7 +322,7 @@ comes into focus at the next step.
 A tree takes `highlight` or `reveal`, and not both. The `highlight` option dims the other
 nodes itself, so a tree with it takes no `dim` option.
 
-## The frames
+## Frames
 
 A tree with `frame` entities shows the same hierarchy at two or more points in time. Examples
 are an org chart before and after a reorganization, and a disk on two dates. Each frame holds
@@ -400,7 +403,7 @@ The frames give the steps of the tree. Thus a tree with frames takes no `reveal`
 Paper and the handout view do not show the tree that moves. They show each frame as a small
 tree in a grid, with its label under it.
 
-## The box
+## Box
 
 A box shows its parts in this order:
 
@@ -437,7 +440,7 @@ slide "the team" do
 end
 ```
 
-## The values
+## Values
 
 A node can have a value, such as the size of a folder or the number of people in a team. The
 tree applies the options of the values in this order:
@@ -484,7 +487,7 @@ The formats of a value are these:
 The bar of a box has the part of the root's value, so the bar of the root is full. A box
 without a color has a bar in the accent color.
 
-## The colors
+## Colors
 
 The color of a box comes from the first of these sources that gives one:
 
@@ -520,7 +523,7 @@ end
 The legend is in the drawing, so it scales with the tree. The screen reader reads the
 field of each node in the list, so it gets the same information as the colors.
 
-## The layout
+## Layout
 
 The compiler calculates the place of each box. Each node puts the nodes under it with one
 of three layouts:
@@ -576,7 +579,7 @@ In a tree with one layout, the boxes of one level have their tops in one row for
 not move a subtree into the space next to a smaller subtree. Thus the place of each box
 depends only on its branch, and the same tree gives the same picture each time.
 
-## The look
+## Look
 
 A box without a color has a border in the muted color, a background in the color of the
 background, and round corners. The label is bold, and the detail has the muted color. A text
@@ -593,31 +596,43 @@ properties in the `css` option:
 | `--tree-text` | The color of the label | the text color |
 | `--tree-bar` | The color of the bar | the color of the box, or the accent color |
 
-## The HTML
+The CSS of a class from the `class` option of a node can set `--tree-border`, `--tree-box`,
+`--tree-text` and `--tree-bar` for one box. The drawing of the tree has the border and the
+background of a box. Thus use these properties, and not `border-color` and `background`.
+
+## HTML
 
 The renderer writes a `figure` with the class `tree`. It holds:
 
 - an `svg` with `aria-hidden="true"`. A `g` with the class `tree-lines` holds a `path` with
-  the class `tree-line` for each line. A `foreignObject` holds each box, which is a `div`
-  with the class `tree-box`. The `div` holds:
+  the class `tree-line` for each line. A `g` with the class `tree-node` holds each box:
+  - a `rect` with the class `tree-edge`, which draws the background and the border;
+  - with `bar true` or with the state `highlight`, a `g` with the class `tree-bars`. For the
+    value, it holds a `rect` with the class `tree-bar` and a `rect` with the class
+    `tree-bar-fill`, whose `--tree-part` is the part of the root's value. For the state, it
+    holds a `rect` with the class `tree-mark`;
+  - a `foreignObject` that holds a `div` with the class `tree-box`, which is the content of
+    the box.
+
+  The `rect` of the border, the `div` and the `g` of the bars have the classes of the node.
+  The `div` holds:
   - an `img` with the class `tree-image`, or a `span` with the class `tree-icon` that holds
     the SVG of the icon. The `div` then also has the class `tree-media`;
   - a `div` with the class `tree-text`. It holds a `p` with the class `tree-label`, and a
     `p` with the class `tree-detail` when the node has a detail. It also holds a `p` with
     the class `tree-field` for each field. The name of a field is in a `span` with the class
-    `tree-field-name`. A `p` with the class `tree-value` holds the text of the value;
-  - with `bar true`, a `span` with the class `tree-bar` that holds a `span` with the class
-    `tree-bar-fill`. Its `width` is the part of the root's value.
+    `tree-field-name`. A `p` with the class `tree-value` holds the text of the value.
 
   The node that holds the rest of a `limit` has the class `tree-more`.
 
   A box with a color also has the class `tree-colored` and the custom property
-  `--tree-color` in its `style`, such as `var(--chart-2)` or `var(--danger)`;
-- the overlay attributes of each node on its `foreignObject`, which has the class
-  `tree-node`, and on the line to the node. With `reflow true`, each run of steps with the
-  same boxes has its own copy of the lines. Each line has `pathLength="1"` for the effect `:grow`. With
-  `reflow true` or `highlight`, each box and each line also has `data-node`, the place of its
-  node in the tree, and the tree has `data-el`;
+  `--tree-color` in its `style`, such as `var(--chart-2)` or `var(--danger)`. The same three
+  parts have them;
+- the overlay attributes of each node on its `g` with the class `tree-node`, and on the line
+  to the node. With `reflow true`, each run of steps with the same boxes has its own copy of
+  the lines. Each line has `pathLength="1"` for the effect `:grow`. With `reflow true` or
+  `highlight`, each box and each line also has `data-node`, the place of its node in the
+  tree, and the tree has `data-el`;
 - with `color {:field, name}`, a `foreignObject` under the boxes that holds a `ul` with the
   class `tree-legend`. Each `li` holds a `span` with the class `tree-swatch` and the value;
 - a `ul` with the class `tree-list` and an `aria-label` with the title. It holds the same
@@ -627,12 +642,12 @@ The renderer writes a `figure` with the class `tree`. It holds:
 
 A tree with frames has these differences:
 
-- each node of each frame has one `foreignObject`, with `data-node`, at its place in the
-  first frame that holds it. A box that is not in each frame has the steps of its frames in
-  `data-on`;
+- each node of each frame has one `g` with the class `tree-node` and with `data-node`, at its
+  place in the first frame that holds it. A box that is not in each frame has the steps of
+  its frames in `data-on`;
 - a box with a different content in two frames holds a `div` with the class `tree-stack`.
   It holds one `div` with the class `tree-box` for each content, and each one has the steps
-  of its frames in `data-on`;
+  of its frames in `data-on`. The border and the bars of each content have the same steps;
 - each frame has its own copy of the lines, with the steps of the frame;
 - a `foreignObject` under the tree holds a `div` with the class `tree-frame-labels`, with a
   `p` with the class `tree-frame-label` for each frame;
@@ -642,7 +657,7 @@ A tree with frames has these differences:
 - each frame has its own `ul` with the class `tree-list`. Its `aria-label` holds the title
   and the label of the frame, such as `The plant, After`.
 
-## The errors
+## Errors
 
 The compiler gives an error for these:
 

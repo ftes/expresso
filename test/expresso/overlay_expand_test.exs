@@ -212,6 +212,182 @@ defmodule Expresso.Overlay.ExpandTest do
     end
   end
 
+  describe "step 0" do
+    alias Expresso.Builder
+
+    defp plain_items(count),
+      do: for(n <- 1..count//1, do: %Item{text: "i#{n}"})
+
+    defp revealed(count, fields \\ []),
+      do: struct!(Expresso.Element.List, [reveal: true, elements: plain_items(count)] ++ fields)
+
+    defp steps_of(elements), do: Enum.map(elements, & &1.steps)
+    defp first_step(slide), do: Map.get(slide.metadata, :first_step)
+
+    test "a list with reveal opens at step 0" do
+      slide = expand([revealed(3)])
+      [list] = slide.elements
+
+      assert first_step(slide) == 0
+      assert slide.metadata.max_step == 3
+      assert steps_of(list.elements) == [[1, 2, 3], [2, 3], [3]]
+      assert Enum.all?(list.elements, &(&1.at.implicit == false))
+    end
+
+    test "a table keeps its header at step 0" do
+      rows = for n <- 1..3, do: %Item{text: "r#{n}"}
+      table = struct!(Expresso.Element.Table, reveal: true, header: true, elements: rows)
+      slide = expand([table])
+      [table] = slide.elements
+
+      assert first_step(slide) == 0
+      assert slide.metadata.max_step == 2
+      assert steps_of(table.elements) == [nil, [1, 2], [2]]
+    end
+
+    test "a code element with reveal opens at step 0" do
+      slide = expand([Builder.code(text: "a\nb\n", reveal: [1, 2])])
+      [code] = slide.elements
+
+      assert first_step(slide) == 0
+      assert slide.metadata.max_step == 2
+      assert steps_of(code.elements) == [[1, 2], [2]]
+    end
+
+    test "a pause before the first child gives no step 0" do
+      slide = expand([%Pause{}, revealed(2)])
+      [list] = slide.elements
+
+      assert first_step(slide) == nil
+      assert slide.metadata.max_step == 3
+      assert steps_of(list.elements) == [[2, 3], [3]]
+    end
+
+    test "rule 4: a list under auto_reveal shows with its first item" do
+      slide = expand([%TextBox{}, revealed(2)], auto_reveal: true)
+      [box, list] = slide.elements
+
+      assert first_step(slide) == 0
+      assert slide.metadata.max_step == 3
+      assert box.steps == [1, 2, 3]
+      assert list.steps == [2, 3]
+      assert steps_of(list.elements) == [[2, 3], [3]]
+    end
+
+    test "with reveal_with_slide each step is the step of the old code" do
+      slide = expand([%TextBox{}, revealed(2)], auto_reveal: true, reveal_with_slide: true)
+      [box, list] = slide.elements
+
+      assert first_step(slide) == nil
+      assert slide.metadata.max_step == 4
+      assert box.steps == [1, 2, 3, 4]
+      assert list.steps == [2, 3, 4]
+      assert steps_of(list.elements) == [[3, 4], [4]]
+      assert Enum.all?(slide.elements, &(&1.at.implicit == false))
+    end
+
+    test "a list without an item takes its own step under auto_reveal" do
+      slide = expand([%TextBox{}, revealed(0), %TextBox{}], auto_reveal: true)
+
+      assert first_step(slide) == 0
+      assert slide.metadata.max_step == 3
+      assert steps_of(slide.elements) == [[1, 2, 3], [2, 3], [3]]
+    end
+
+    test "an absolute first item leaves step 1 to the second item" do
+      list = revealed(0, elements: [%Item{text: "a", at: spec(2)}, %Item{text: "b"}])
+      slide = expand([list])
+      [list] = slide.elements
+
+      assert first_step(slide) == 0
+      assert slide.metadata.max_step == 2
+      assert steps_of(list.elements) == [[2], [1, 2]]
+    end
+
+    test "an at option of the author gives no step 0" do
+      slide = expand([%TextBox{at: spec(:next)}])
+
+      assert first_step(slide) == nil
+      assert slide.metadata.max_step == 1
+      assert steps_of(slide.elements) == [[1]]
+    end
+
+    test "a list with at from: 3 gives no step 0" do
+      slide = expand([revealed(2, at: spec(from: 3))])
+      [list] = slide.elements
+
+      assert first_step(slide) == nil
+      assert slide.metadata.max_step == 4
+      assert steps_of(list.elements) == [[3, 4], [4]]
+    end
+
+    test "a list with at from: 1 opens at step 0" do
+      slide = expand([revealed(2, at: spec(from: 1))])
+      [list] = slide.elements
+
+      assert first_step(slide) == 0
+      assert slide.metadata.max_step == 2
+      assert steps_of(list.elements) == [[1, 2], [2]]
+    end
+
+    defp tree(fields) do
+      node = fn name, elements ->
+        struct!(Expresso.Element.Node, name: name, elements: elements)
+      end
+
+      root = node.("R", [node.("A", []), node.("B", [])])
+      struct!(Expresso.Element.Hierarchy, [elements: [root]] ++ fields)
+    end
+
+    defp node_steps(slide),
+      do: slide.elements |> hd() |> Map.fetch!(:elements) |> hd() |> then(&[&1.steps])
+
+    test "a tree with reveal opens at step 0, and whole_first moves the first group" do
+      slide = expand([tree(reveal: :levels)])
+      assert first_step(slide) == 0
+      assert node_steps(slide) == [[1, 2]]
+
+      slide = expand([tree(reveal: :levels, whole_first: true)])
+      assert first_step(slide) == nil
+      assert node_steps(slide) == [[2, 3]]
+    end
+
+    test "a chart with frames and no reveal gives no step 0" do
+      frame = fn label -> Builder.frame(label, elements: [Builder.series("S", [1, 2])]) end
+
+      chart =
+        Builder.chart(:bar,
+          title: "T",
+          categories: ["a", "b"],
+          timeline: [frame.("1"), frame.("2"), frame.("3")]
+        )
+
+      slide = expand([chart])
+
+      assert first_step(slide) == nil
+      assert slide.metadata.max_step == 3
+    end
+
+    test "the option of a slide, of the deck, and a slide value false" do
+      list = [revealed(2)]
+
+      assert first_step(expand(list)) == 0
+      assert first_step(deck_expand(list, [reveal_with_slide: true], [])) == nil
+      assert first_step(deck_expand(list, [], reveal_with_slide: true)) == nil
+
+      assert first_step(deck_expand(list, [reveal_with_slide: true], reveal_with_slide: false)) ==
+               nil
+
+      assert first_step(deck_expand(list, [reveal_with_slide: false], reveal_with_slide: true)) ==
+               0
+    end
+
+    defp deck_expand(elements, slide_fields, deck_opts) do
+      {:ok, slide} = Expand.slide(struct!(Slide, [elements: elements] ++ slide_fields), deck_opts)
+      slide
+    end
+  end
+
   describe "the reveal option" do
     defp list(fields), do: struct!(Expresso.Element.List, [reveal: true] ++ fields)
     defp item, do: %Expresso.Element.Item{}

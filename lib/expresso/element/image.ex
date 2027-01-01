@@ -29,16 +29,19 @@ defmodule Expresso.Element.Image do
   Use a length, such as `"900px"`, or a percentage, such as `"60%"`. A
   percentage is a part of the slide's width.
 
-  The render function writes a percentage as a viewport unit, so `"60%"`
-  becomes `60vw`. CSS resolves a percentage against the container of the
-  image, and that container takes the natural width of the image. Therefore a
-  percentage in CSS makes an image smaller only, and `100%` changes nothing. A
-  slide takes the full width of the screen and of the page, so a viewport unit
-  has the meaning that the user expects.
+  The render function writes a percentage as a part of the window, so `"60%"`
+  becomes `calc(60 * var(--vw))`. CSS resolves a percentage against the
+  container of the image, and that container takes the natural width of the
+  image. Therefore a percentage in CSS makes an image smaller only, and `100%`
+  changes nothing. A slide takes the full width of the screen and of the page,
+  so a part of the window has the meaning that the user expects. The property
+  `--vw` is `1vw`. In the speaker view, it is one percent of the width of the
+  present window, so the image has the same part of the slide in the two
+  windows.
 
   `Expresso.Element.viewport_unit/1` changes a value that is one number and a
   percent sign only. The number takes each form that CSS permits, so `"60%"`,
-  `"33.5%"`, `".5%"`, `"+60%"` and `"6e1%"` each become a viewport unit. A
+  `"33.5%"`, `".5%"`, `"+60%"` and `"6e1%"` each become a part of the window. A
   value such as `"calc(50% + 10px)"` holds a percentage inside a function, and
   it goes into the document as it is.
   """

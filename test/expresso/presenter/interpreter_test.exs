@@ -82,6 +82,29 @@ defmodule Expresso.Presenter.InterpreterTest do
     end
   end
 
+  describe "the letter keys" do
+    test "an upper-case letter runs the commands of the lower-case letter" do
+      assert key(at(2, 2), "B") == key(at(2, 2), "b")
+      assert key(at(2, 2), "B") == %{at(2, 2) | blank: true}
+      assert key(at(2, 2), "J") == at(2, 3)
+    end
+
+    test "a letter of another script runs the commands of the letter of the key code" do
+      for key <- ["и", "И"] do
+        assert run(@three, at(2, 2), {:key, key, "KeyB"}) == %{at(2, 2) | blank: true}, key
+      end
+
+      assert run(@three, at(2, 2), {:key, "о", "KeyJ"}) == at(2, 3)
+    end
+
+    test "the key code does not change a Latin letter or a key with no binding" do
+      state = at(2, 2)
+      assert run(@three, state, {:key, "c", "KeyJ"}) == run(@three, state, {:key, "c"})
+      assert run(@three, state, {:key, "Ж", "Semicolon"}) == state
+      assert run(@three, state, {:key, "Tab", "KeyB"}) == state
+    end
+  end
+
   describe "the views" do
     test "p changes to the handout view, and p again changes back" do
       handout = key(at(2, 2), "p")
@@ -208,6 +231,19 @@ defmodule Expresso.Presenter.InterpreterTest do
         assert key(open, key) == at(2, 2), key
       end
     end
+
+    # The field `help` is not synced, so a black screen of the other window
+    # can come while the list of keys is open.
+    test "over a black screen, the next event closes only the list of keys" do
+      covered = run(@three, key(at(2, 2, :speaker), "?"), message(2, 2, true))
+      assert covered == %{at(2, 2, :speaker) | help: true, blank: true}
+
+      for event <- [{:key, "j"}, {:key, "b"}, {:click, :right}, {:swipe, :left}] do
+        assert Interpreter.run(@three, covered, event) ==
+                 {%{at(2, 2, :speaker) | blank: true}, []},
+               inspect(event)
+      end
+    end
   end
 
   describe "the built-in functions" do
@@ -287,7 +323,9 @@ defmodule Expresso.Presenter.InterpreterTest do
             "#x",
             "#2.2.1",
             "#slide-2",
-            "#2.2"
+            "#2.2",
+            "#3\n",
+            "#1.1\n"
           ] do
         assert run(@three, state, {:hash, hash}) == state, hash
       end
@@ -297,6 +335,17 @@ defmodule Expresso.Presenter.InterpreterTest do
       assert run(@three, at(1, 1), {:hash, "#2.9"}) == at(2, 3)
       assert run(@three, at(1, 1), {:hash, "#2.0"}) == at(2, 1)
       assert run(@three, at(2, 2), {:hash, "#1.2"}) == at(1, 1)
+    end
+
+    # Slide 3 has 12 steps, and slide 12 has 3 steps.
+    test "a fragment goes to a slide and a step of two digits" do
+      twelve = program([1, 1, 12, 1, 1, 1, 1, 1, 1, 1, 1, 3])
+      start = Model.at(twelve, 1, 1)
+
+      assert run(twelve, start, {:hash, "#12"}) == Model.at(twelve, 12, 1)
+      assert run(twelve, start, {:hash, "#12.3"}) == Model.at(twelve, 12, 3)
+      assert run(twelve, start, {:hash, "#3.10"}) == Model.at(twelve, 3, 10)
+      assert run(twelve, start, {:hash, "##12"}) == start
     end
 
     test "a fragment removes a black screen and the digits" do
@@ -452,6 +501,57 @@ defmodule Expresso.Presenter.InterpreterTest do
         assert transition(%{on(1, 1) | field => true}, on(2, 1)) == nil, inspect(field)
         assert transition(on(1, 1), %{on(2, 1) | field => true}) == nil, inspect(field)
       end
+    end
+  end
+
+  # Slide 1 has one step, slide 2 has the steps 0 to 2, and slide 3 has one step.
+  describe "a slide with a step 0" do
+    @zero Model.program([1, {0, 2}, 1], [], loop: true)
+
+    defp zat(slide, step), do: Model.at(@zero, slide, step)
+
+    test "the steps of the deck have the step 0, and hash writes #2.0" do
+      assert Tuple.to_list(@zero.steps) == [{1, 1}, {2, 0}, {2, 1}, {2, 2}, {3, 1}]
+      assert Interpreter.hash(@zero, zat(2, 0)) == "#2.0"
+    end
+
+    test "j and k move through step 0 and across the slides" do
+      assert run(@zero, zat(1, 1), {:key, "j"}) == zat(2, 0)
+      assert run(@zero, zat(2, 0), {:key, "j"}) == zat(2, 1)
+      assert run(@zero, zat(2, 2), {:key, "j"}) == zat(3, 1)
+      assert run(@zero, zat(3, 1), {:key, "k"}) == zat(2, 2)
+      assert run(@zero, zat(2, 0), {:key, "k"}) == zat(1, 1)
+      assert run(@zero, zat(3, 1), {:key, "j"}) == zat(1, 1)
+    end
+
+    test "#N goes to the first step, and #N.0 and #N.1 go to their steps" do
+      assert run(@zero, zat(1, 1), {:hash, "#2"}) == zat(2, 0)
+      assert run(@zero, zat(1, 1), {:hash, "#2.0"}) == zat(2, 0)
+      assert run(@zero, zat(1, 1), {:hash, "#2.1"}) == zat(2, 1)
+      assert run(@zero, zat(1, 1), {:hash, "#2.9"}) == zat(2, 2)
+    end
+
+    test "#N.0 goes to step 1 of a slide with no step 0" do
+      assert run(@zero, zat(2, 2), {:hash, "#3.0"}) == zat(3, 1)
+      assert run(@zero, zat(2, 2), {:hash, "#1.0"}) == zat(1, 1)
+    end
+
+    test "the slide of a message with step 0 is shown when the slide has a step 0" do
+      assert run(@zero, zat(1, 1), message(2, 0)) == zat(2, 0)
+      assert run(@zero, zat(1, 1), message(3, 0)) == zat(1, 1)
+    end
+
+    test "a typed number, a click on a page and goto_slide go to the first step" do
+      assert Model.keys(@zero, zat(1, 1), ["2", "Enter"]) == zat(2, 0)
+      assert run(@zero, zat(1, 1), {:click, :right, Program.element(2)}) == zat(2, 0)
+      assert run(@zero, zat(3, 1), {:key, "Home"}) == zat(1, 1)
+    end
+
+    test "a deck that starts with a step 0 starts there" do
+      first = program([{0, 1}, 1])
+
+      assert Interpreter.entry(first, Interpreter.initial(first)) == {1, 0}
+      assert run(first, Model.at(first, 2, 1), {:key, "Home"}) == Model.at(first, 1, 0)
     end
   end
 end

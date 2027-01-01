@@ -1,5 +1,5 @@
 defmodule Expresso.E2E.ChartScatterTest do
-  use Expresso.E2E, async: false
+  use Expresso.E2E, async: true
 
   # The group "EU" shows at step 1, and the group "US" at step 2.
   defmodule RevealDeck do
@@ -74,6 +74,8 @@ defmodule Expresso.E2E.ChartScatterTest do
 
     # The order of the document: the group EU with api and jobs, then the
     # group US with web.
+    wait_for(page, "(#{@shown}) === 'hidden hidden hidden'")
+    press(page, "ArrowRight")
     wait_for(page, "(#{@shown}) === 'visible visible hidden'")
     press(page, "ArrowRight")
     wait_for(page, "(#{@shown}) === 'visible visible visible'")

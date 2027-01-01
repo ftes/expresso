@@ -408,7 +408,7 @@ defmodule Expresso.Extension do
   # the nodes under it. The node declares the key of its children without
   # their definitions: in the block of a node, the `node` macro of the tree
   # stays in scope, so a tree can nest to each depth, as a list does. See
-  # "The definitions of the elements" in docs/architecture.md. Each parent
+  # "Definitions of the elements" in docs/architecture.md. Each parent
   # refuses the options of the other parent: see `Expresso.Element.Node`.
   @node %Spark.Dsl.Entity{
     name: :node,
@@ -765,7 +765,7 @@ defmodule Expresso.Extension do
   # A list holds items, and an item holds nested lists. The item declares the
   # key of its children without their definitions: in the block of an item,
   # the `list` macro of the slide stays in scope, so a list can nest to each
-  # depth. See "The definitions of the elements" in docs/architecture.md.
+  # depth. See "Definitions of the elements" in docs/architecture.md.
   @item %Spark.Dsl.Entity{
     name: :item,
     target: Expresso.Element.Item,
@@ -1247,7 +1247,7 @@ defmodule Expresso.Extension do
           alt: [
             type: :string,
             doc:
-              "The text of the diagram for a screen reader. The diagram then has the role img, and a screen reader reads this text in the place of the text of the SVG. See docs/reference/diagram-element.md."
+              "The text of the diagram for a screen reader. The diagram then has the role img, and a screen reader reads this text in the place of the text of the SVG. With an empty string, the diagram is decorative, and a screen reader skips it. See docs/reference/diagram-element.md."
           ]
         ]
   }
@@ -1710,6 +1710,11 @@ defmodule Expresso.Extension do
         default: false,
         doc: "Show each element of the slide one after the other. See docs/overlays.md."
       ],
+      reveal_with_slide: [
+        type: :boolean,
+        doc:
+          "Show the first child of reveal together with the slide, so the slide has no step 0. The default is the option of the deck. See docs/reveal-first-step.md."
+      ],
       background: [
         type: {:custom, Expresso.Background, :option, []},
         doc:
@@ -1725,6 +1730,11 @@ defmodule Expresso.Extension do
         type: {:or, [:pos_integer, {:in, [false]}, {:list, :pos_integer}]},
         doc:
           "The time of each step of the slide in milliseconds, such as 15_000, or a list with the time of each step in sequence, such as [12_000, 8_000]. The present view then goes to the next step after that time. The value false gives the slide no time, so it waits for a key. The default is the advance option of the deck. See docs/reference/advance-option.md."
+      ],
+      time: [
+        type: {:or, [:pos_integer, {:list, :pos_integer}]},
+        doc:
+          "The planned time of each step of the slide in milliseconds, such as 35_000, or a list with the time of each step in sequence, such as [20_000, 35_000]. The pace in the speaker view uses it, and it does not move the deck. It needs the duration option of the deck. See docs/reference/time-option.md."
       ],
       transition: [
         type: :atom,
@@ -1911,6 +1921,17 @@ defmodule Expresso.Extension do
         doc:
           "Show the progress bar in the present view at the start. The key `g` shows or hides it during the talk."
       ],
+      reveal_with_slide: [
+        type: :boolean,
+        default: false,
+        doc:
+          "Show the first child of reveal together with the slide, so a slide has no step 0. A slide can replace it. See docs/reveal-first-step.md."
+      ],
+      scale: [
+        type: {:in, [:limit, :fit]},
+        doc:
+          "How the text of a slide follows the size of the window. With :limit, the default, the text does not grow in a window larger than 1280 by 720 pixels. With :fit, the text grows with the window. See docs/reference/scale-option.md."
+      ],
       slide_numbers: [
         type: :boolean,
         default: false,
@@ -1955,6 +1976,8 @@ defmodule Expresso.Extension do
       Expresso.Overlay.SizeVerifier,
       Expresso.ThemeVerifier,
       Expresso.CodeVerifier,
-      Expresso.LinkPreviewVerifier
+      Expresso.ClassVerifier,
+      Expresso.LinkPreviewVerifier,
+      Expresso.TimeVerifier
     ]
 end

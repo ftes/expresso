@@ -6,6 +6,8 @@ defmodule Expresso.Element.DiagramOutlineTest do
   alias Expresso.Builder
   alias Expresso.Element.Diagram.{D2, Graphviz, Outline}
 
+  doctest Outline
+
   # The fixtures of the tools, named as `Diagram.draw/1` names them, so these
   # tests run without the tools.
   defp graphviz,
@@ -49,6 +51,43 @@ defmodule Expresso.Element.DiagramOutlineTest do
     test "an SVG without marks has no items" do
       assert Outline.items(File.read!("test/fixtures/flow.svg")) == []
     end
+
+    test "the marks of a node give its label and its values, and an edge takes only the label" do
+      svg = """
+      <svg><g id="a" data-graph-kind="node" data-graph-label="A &amp; co" data-graph-value="40%"><text>x</text></g>
+      <g id="b" data-graph-kind="node" data-graph-value="5"><text>B</text></g>
+      <g data-graph-kind="edge" data-graph-from="b" data-graph-to="a" data-graph-arrow="-&gt;"></g></svg>
+      """
+
+      assert Outline.items(svg) == [
+               %{label: "A & co, 40%", edges: [], children: []},
+               %{label: "B, 5", edges: ["to A & co"], children: []}
+             ]
+    end
+  end
+
+  describe "Outline.title/1" do
+    test "returns the text of the first element with the mark of a title" do
+      svg = """
+      <svg><title data-graph-kind="title">For a screen reader</title>
+      <text data-graph-kind="title"><tspan x="1">On the screen</tspan></text></svg>
+      """
+
+      assert Outline.title(svg) == "For a screen reader"
+    end
+
+    test "puts a space between two lines of a title" do
+      svg =
+        ~s(<svg><text data-graph-kind="title"><tspan x="1">Time of</tspan><tspan x="1">a talk</tspan></text></svg>)
+
+      assert Outline.title(svg) == "Time of a talk"
+    end
+
+    test "returns nil for a graph with no title, or with an empty title" do
+      assert Outline.title(graphviz()) == nil
+      assert Outline.title(d2()) == nil
+      assert Outline.title(~s(<svg><text data-graph-kind="title"> </text></svg>)) == nil
+    end
   end
 
   describe "the render" do
@@ -80,6 +119,18 @@ defmodule Expresso.Element.DiagramOutlineTest do
       assert count(figure, ".graph-list") == 0
       assert count(figure, "svg[aria-hidden]") == 0
       assert LazyHTML.attribute(figure, "role") == ["img"]
+    end
+
+    test "a graph with an empty alt option is decorative, with no list" do
+      figure =
+        [drawn("test/fixtures/d2/flow.d2", d2(), alt: "")]
+        |> one_slide()
+        |> document()
+        |> screen(".diagram")
+
+      assert count(figure, ".graph-list") == 0
+      assert LazyHTML.attribute(figure, "aria-hidden") == ["true"]
+      assert LazyHTML.attribute(figure, "role") == []
     end
 
     test "a diagram of an SVG file gets no list" do

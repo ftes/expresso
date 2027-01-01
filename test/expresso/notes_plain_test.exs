@@ -8,7 +8,7 @@ defmodule Expresso.NotesPlainTest do
   alias Expresso.Builder
   alias Expresso.Check.Document
 
-  # A release, such as the binary of Burrito, does not hold MDEx. The setting
+  # A release does not hold MDEx. The setting
   # `notes_markdown: false` gives the notes of such a release.
   setup do
     Application.put_env(:expresso, :notes_markdown, false)

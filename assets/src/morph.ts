@@ -16,8 +16,8 @@
 // same element also pair each token that the two codes share, in order, so a
 // token moves inside the code.
 //
-// The slide with the higher number gives the mode, as it gives the kind of a
-// transition: `auto`, `named` (keys only) or `off`.
+// The slide that gives the kind of the transition also gives the mode:
+// `auto`, `named` (keys only) or `off`.
 
 export type Mode = "auto" | "named" | "off";
 
@@ -171,15 +171,10 @@ export function pairs(from: Element, to: Element, mode: Mode): Pair[] {
   }));
 }
 
-// The mode of the change between two slides: the mode of the slide with the
-// higher number.
-export function modeOf(
-  from: Element,
-  to: Element,
-  fromNumber: number,
-  toNumber: number,
-): Mode {
-  const value = (toNumber > fromNumber ? to : from).getAttribute("data-morph");
+// The mode of the change between two slides: the mode of the slide that
+// gives the transition. `border` in `interpreter.ts` finds that slide.
+export function modeOf(slide: Element): Mode {
+  const value = slide.getAttribute("data-morph");
   return value === "named" || value === "off" ? value : "auto";
 }
 

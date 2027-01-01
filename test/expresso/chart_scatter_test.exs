@@ -212,7 +212,7 @@ defmodule Expresso.ChartScatterTest do
   end
 
   describe "the series" do
-    defp teams(opts \\ []) do
+    defp teams(opts) do
       services(opts, [
         Builder.series("Core",
           symbol: :square,

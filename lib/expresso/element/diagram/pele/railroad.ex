@@ -11,7 +11,9 @@ defmodule Expresso.Element.Diagram.Pele.Railroad do
   in its track has it as its parent. Pele gives a reference the name of the
   rule as its `data-id`. Thus the plan counts the references to each rule, and
   the function of the plan takes the number of earlier references with the
-  same `data-id`. A terminal, such as `"#"`, has no part of its own.
+  same `data-id`. A terminal, such as `"#"`, has no part of its own. Therefore
+  the label of a rule in the list for a screen reader holds each symbol of the
+  rule in order, also each reference.
   """
 
   @behaviour Expresso.Element.Diagram.Pele.Plan
@@ -31,7 +33,7 @@ defmodule Expresso.Element.Diagram.Pele.Railroad do
       data_id, classes, count when is_binary(data_id) ->
         cond do
           "pele-rule" in classes ->
-            {data_id, Plan.container()}
+            {data_id, [{"data-graph-text", "all"} | Plan.container()]}
 
           "pele-nonterminal" in classes ->
             {"#{data_id}/#{count + 1}",

@@ -73,13 +73,13 @@ defmodule Expresso.ShapeElementTest do
 
   test "a shape takes the overlay options" do
     [rect] =
-      [box(:rect, at: [from: 2], class: "note")]
+      [box(:rect, at: [from: 2], class: "wide")]
       |> render_elements()
       |> screen(".shape")
       |> Enum.to_list()
 
     assert LazyHTML.attribute(rect, "data-on") == ["2"]
-    assert LazyHTML.attribute(rect, "class") == ["shape shape-rect note"]
+    assert LazyHTML.attribute(rect, "class") == ["shape shape-rect wide"]
   end
 
   test "the compiler refuses a shape without the options of its kind" do

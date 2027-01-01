@@ -1,8 +1,21 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { due, left, runs, start, text, update, used } from "../src/advance.ts";
+import {
+  due,
+  ended,
+  isClock,
+  left,
+  message,
+  resume,
+  runs,
+  start,
+  text,
+  update,
+  used,
+} from "../src/advance.ts";
 import { deckOf } from "./decks.ts";
 import { load } from "./fixtures.ts";
+import { nth } from "./nth.ts";
 
 const state = load("1,2").program.state;
 
@@ -82,6 +95,33 @@ test("update returns the same clock for no change", () => {
   assert.equal(update(stopped, 1, false, 4000), stopped);
 });
 
+test("resume continues the time that the step used in a different window", () => {
+  const clock = resume(2, 15_000, true, 1000);
+  assert.deepEqual(clock, { index: 2, spent: 15_000, since: 1000 });
+  assert.equal(used(clock, 3000), 17_000);
+  assert.deepEqual(resume(2, 15_000, false, 1000), {
+    index: 2,
+    spent: 15_000,
+    since: null,
+  });
+});
+
+test("message gives the step and the time that it used", () => {
+  const sent = message(nth(deck.steps, 2), 3000);
+
+  assert.deepEqual(sent, { expresso: "clock", slide: 2, step: 2, used: 3000 });
+  assert.equal(isClock(sent), true);
+});
+
+test("isClock refuses a clock with a negative time, and other messages", () => {
+  assert.equal(
+    isClock({ expresso: "clock", slide: 1, step: 1, used: -1 }),
+    false,
+  );
+  assert.equal(isClock({ expresso: "request" }), false);
+  assert.equal(isClock(null), false);
+});
+
 test("left returns the time of the step minus the time that it used", () => {
   const clock = start(1, true, 1000);
 
@@ -123,6 +163,21 @@ test("due is false while the clock does not run, and for a step that waits for a
   assert.equal(due(stopped, deck.steps[1], 9000), false);
   assert.equal(due(start(0, true, 0), deck.steps[0], 99_000), false);
   assert.equal(due(start(3, true, 0), deck.steps[3], 99_000), false);
+});
+
+test("ended returns the end of a step that a look saw late", () => {
+  const clock = start(1, true, 1000);
+
+  assert.equal(ended(clock, nth(deck.steps, 1), 6000), 6000);
+  assert.equal(ended(clock, nth(deck.steps, 1), 6010), 6000);
+  assert.equal(ended(clock, nth(deck.steps, 1), 6249), 6000);
+});
+
+test("ended returns the time of the move for a delay of one look or more", () => {
+  const clock = start(1, true, 1000);
+
+  assert.equal(ended(clock, nth(deck.steps, 1), 6250), 6250);
+  assert.equal(ended(clock, nth(deck.steps, 1), 11_000), 11_000);
 });
 
 test("text gives the time left, up to the next full second", () => {

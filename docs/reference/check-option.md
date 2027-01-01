@@ -1,8 +1,8 @@
-# The check option
+# `--check` option
 
-The option `--check` of `mix expresso` and of the binary does a check of a deck, and writes a
-report to the standard output. The exit status is 1 for a problem, so a continuous integration
-job can run it.
+The option `--check` of `mix expresso` does a check of a deck, and writes a report to the
+standard output. The exit status is 1 for a problem, so a continuous integration job can run
+it.
 
 ```sh
 mix expresso <input> [output] --check
@@ -15,7 +15,7 @@ mix expresso <input> [output] --check=layout --size 1920x1080 --size 1024x768
 For the steps and the installation of the tools, see
 [Check a deck before the talk](../how-to/check-a-deck.md).
 
-## The arguments
+## Arguments
 
 | Argument | Effect |
 | --- | --- |
@@ -25,16 +25,16 @@ For the steps and the installation of the tools, see
 
 `--check` with `--watch` is an error, and so is a level that is not `layout`, `a11y` or `browser`.
 
-## The levels
+## Levels
 
 | Level | The checks |
 | --- | --- |
 | `--check` | The render, the theme, the size of the document, and the text for a screen reader |
 | `--check=layout` | The checks of `--check`, and [the layout check](layout-check.md) at each step |
-| `--check=a11y` | The checks of `--check=layout`, the rules of axe-core at each step and in each view, and the contrast of each text on [the background of its slide](background-option.md#the-contrast-of-the-text) |
+| `--check=a11y` | The checks of `--check=layout`, the rules of axe-core at each step and in each view, and the contrast of each text on [the background of its slide](background-option.md#contrast-of-the-text) |
 | `--check=browser` | The checks of `--check=a11y` in Playwright, and the keys of the presenter |
 
-### The checks with no tool
+### Checks with no tool
 
 | Check | Kind | Finds |
 | --- | --- | --- |
@@ -42,12 +42,14 @@ For the steps and the installation of the tools, see
 | The theme | Problem | Each role of a theme with 16 colors under its minimum of contrast. The text is the warning of the compiler. See [The theme option](theme-option.md). |
 | The dimming | Note | Each variant of the theme that does not dim at the `dim_contrast` option. The text is the warning of the compiler. See [The dim_contrast option](dim-contrast-option.md#a-theme-that-does-not-dim). |
 | The size | Note | The size of the document, and the type and the size of its three largest files. A file is a data URI in an attribute, such as `src`. A data URI in a `url()` of the style sheet, such as a font of the theme, is a file too. |
-| An image | Note | An image with no `alt` option. A screen reader skips it. |
-| A diagram | Note | A diagram with no `alt` option. A screen reader reads the text of its SVG. |
+| An image | Note | An image with no `alt` option, or with an empty one. A screen reader skips it. |
+| A title | Note | A video, a sound or an embed with an empty `title` option. A screen reader finds no name for it. |
+| A diagram | Note | A diagram with no `alt` option and no list for a screen reader, such as an SVG file. A screen reader reads the text of its SVG. A graph [gets a list](diagram-element.md#a-graph-and-a-screen-reader), so it gives no note. |
+| A decorative diagram | Note | A diagram with [an empty `alt` option](diagram-element.md#a-decorative-diagram). A screen reader skips it. |
 | A hidden heading | Note | A slide with no visible heading. A screen reader reads [the hidden heading](accessibility.md). |
 | No `h1` | Note | A slide with `sr_heading false` and no heading. A screen reader finds no name for it. |
 
-### The checks in a browser
+### Checks in a browser
 
 `--check=layout` and `--check=a11y` open a copy of the document in a headless Chrome or
 Chromium, with `?check` or `?check=a11y` in the address. The page of the copy has the size
@@ -57,7 +59,8 @@ The layout check finds these items at each step:
 
 - each element that goes past an edge of the window,
 - each line of code that breaks,
-- each chart or diagram with text smaller than 1/60 of the window height.
+- each element that goes under the slide number,
+- each chart, diagram or tree with text smaller than 1/60 of the window height.
 
 Its problems have the same text as the report of `?check`, such as
 `Slide 6, step 3: the math “s = o + x” goes 120 px past the right edge`.
@@ -74,14 +77,24 @@ the whole document in these views:
 A problem of axe-core gives the step or the view, the id of the rule and the description of
 the rule. It also gives the name of each element that fails. For an element of a slide, the
 name is its kind and the first 40 characters of its text, such as
-`the text area “Grey on grey”`. The layout check gives the same name. For a different element,
-such as an entry of the menu, the name is the CSS selector of axe-core. The time of each
-animation is zero, so axe-core reads the final color of each element.
+`the text area “Grey on grey”`. The layout check gives [the same name](layout-check.md#report).
+For a different element, such as an entry of the menu, the name is the CSS selector of
+axe-core. The time of each animation is zero, so axe-core reads the final color of each
+element.
 
 The check gives each rule on each element one time, at the first step or view that has it.
-The overview and the handout view hold a copy of each slide, and a copy has the name of its
-element. Therefore a view gives only the elements that no step gave. Two elements with the
-same kind and the same text count as one element.
+Two elements of one slide with the same kind and the same text count as one element. The same
+text on two slides gives two problems, one for each slide.
+
+The menu, the overview and the handout view hold a copy of each slide. A copy counts as the
+element of its slide. Therefore a view gives only the elements that no step gave. A problem of
+a view does not give the number of a slide, and it gives each name one time.
+
+A part of a [template](template-option.md) is not an element of a slide. An example is the name
+of the deck, which the default template writes at the top of each slide. axe-core gives a CSS
+selector for it, and the selector is different on each slide and in each copy. Thus each slide
+and each view with a copy gives a problem. The rule `background-contrast` gives the text and no
+selector, so the same text on each slide gives one problem for the deck.
 
 ### Sizes of the page
 
@@ -93,8 +106,9 @@ A page of 1280 × 720 or larger gives the text of a slide the same size, so a la
 gives a slide more room. A smaller page shows the slide at a smaller scale. Therefore two small
 sizes with the same proportions, such as 960 × 540 and 640 × 360, give the same layout. Give a
 size with other proportions to find the problems of a screen with those proportions. Examples
-are 1024 × 768 for a projector of 4:3, and 390 × 844 for a phone. See
-[The size of a slide](slide-size.md).
+are 1024 × 768 for a projector of 4:3, and 390 × 844 for a phone. In a deck with
+[`scale :fit`](scale-option.md), each two sizes with the same proportions give the same
+layout. See [The size of a slide](slide-size.md).
 
 A problem of each size gives one line. A problem of some sizes names them before the first
 colon, such as `Slide 1 “wide”, step 1 (1024 × 768): the image “A wide image” goes 524 px past
@@ -116,7 +130,7 @@ one time, in the variant of the document, because the keys do not change with th
 The check with no tool already examines the colors of each variant, as
 [the theme option](theme-option.md) does.
 
-### The keys of the presenter
+### Keys of the presenter
 
 `--check=browser` opens the document in the Chromium of Playwright, in a page of
 1920 × 1080 with reduced motion. First it runs the layout check and axe-core with
@@ -125,7 +139,7 @@ keys that the list of keys shows:
 
 | Action | A problem when |
 | --- | --- |
-| Open the deck. | The present view does not show step 1 of slide 1. |
+| Open the deck. | The present view does not show the first step of slide 1. |
 | Press `j` at each step, to the last step. | The view does not show the next entry in the list of the steps. The check stops at the first such step. |
 | Press `Home`, then `m`, then `Escape`. | The menu does not open, does not take the focus, does not close, or keeps the focus. |
 | Press `/`, then `Escape`. | The list of keys does not open, does not take the focus, does not close, or keeps the focus. |
@@ -144,20 +158,25 @@ During these actions, each of these items is a problem too:
 
 An example is `The script: TypeError: x is undefined`.
 
-## The tools
+A script with a loop that does not end blocks the page. The check waits 15 s for the answer
+of the page to each action, and then it stops with an error and gives no report. The error
+names the action, such as
+`The page did not answer in 15 s when the check pressed the key j at 2.1.`.
+
+## Tools
 
 | Variable | Gives | Without it |
 | --- | --- | --- |
-| `EXPRESSO_CHROMIUM` | The path of Chrome or Chromium | The check looks in [the sequence of the search](#the-search-for-the-browser). |
+| `EXPRESSO_CHROMIUM` | The path of Chrome or Chromium | The check looks in [the sequence of the search](#search-for-the-browser). |
 | `EXPRESSO_AXE` | The path of `axe.min.js` | The check looks for `node_modules/axe-core/axe.min.js` in the current directory, and then in the directory of the deck. Then it looks in each parent of them, and then in the directory of the tools. Thus the directory of the deck comes before a parent of the current directory. |
 | `EXPRESSO_PLAYWRIGHT` | The path of `cli.js` in the npm package `playwright` | The check looks for `node_modules/playwright/cli.js` in the same directories as axe-core. |
 | `EXPRESSO_TOOLS` | The directory of the tools | `--install-check-tools` uses `expresso` in the cache directory of the user, such as `~/.cache/expresso` on Linux and `~/Library/Caches/expresso` on macOS. |
 
 ### Install the tools
 
-`mix expresso --install-check-tools`, or `expresso --install-check-tools` with the binary,
-installs the tools of the browser levels. It needs `node` and `npm` on the `PATH`, and it
-takes no other argument. It runs these commands, in sequence:
+`mix expresso --install-check-tools` installs the tools of the browser levels. It needs
+`node` and `npm` on the `PATH`, and it takes no other argument. It runs these commands, in
+sequence:
 
 1. `npm install --prefix <directory> playwright axe-core`, with the directory of
    `EXPRESSO_TOOLS`. `Expresso.Check.Tools.packages/0` returns the version of each package.
@@ -169,7 +188,7 @@ takes no other argument. It runs these commands, in sequence:
 The exit status is 1 when a command fails. The error for a missing tool of a level gives
 this command.
 
-### The search for the browser
+### Search for the browser
 
 Without `EXPRESSO_CHROMIUM`, `--check=layout` and `--check=a11y` look for the browser in
 this sequence:
@@ -194,18 +213,23 @@ does not have the size of `--size`, the check stops with an error, such as
 
 `--check=browser` also needs `node` on the `PATH`, the Chromium of Playwright, and the Hex
 package `playwright_ex`. Expresso gives `playwright_ex` as an optional dependency, so a Mix
-project adds it to its own deps. The binary holds it. With `EXPRESSO_CHROMIUM`, Playwright
+project adds it to its own deps. With `EXPRESSO_CHROMIUM`, Playwright
 starts that browser in place of its own.
 
 The check finds each tool before it renders the deck. A missing tool gives an error that
 tells how to install it.
 
-The browser runs with `--no-sandbox`, as the browser of Playwright does. It opens only the
-copy of the document, in a temporary directory with its own profile. The directory has a
-random name, and the other users of the computer cannot read it. The check removes the
+The browser starts with its sandbox. Chrome cannot start with its sandbox in some places,
+for example as root in a container, or on a CI runner that limits user namespaces. There, set
+the environment variable `EXPRESSO_NO_SANDBOX` to `1` or `true`, and the browser starts with
+`--no-sandbox`. Each other value keeps the sandbox. Without the sandbox, a flaw of the
+browser can give a page the rights of your user, so set the variable only where you must.
+The browser opens only the copy of the document, in a temporary directory with its own
+profile. The copy loads no page of an embed, and the fallback of each embed shows. The directory has a random name, and the
+other users of the computer cannot read it. The check removes the
 directory after the run, and also when you stop the check with Ctrl-C.
 
-## The report
+## Report
 
 The report has these parts, in this sequence:
 
@@ -220,6 +244,10 @@ The report has these parts, in this sequence:
 
 A line about one slide gives the number and the name of the slide, such as
 `Slide 14 “resHit”, step 3`. A slide with no name gives its number only.
+
+An error in the script of the page can stop the check of the page, such as an error of
+axe-core. The report then gives each problem of the layout that the page found before the
+error. The last problem is the error, such as `The check stopped: Error: axe failed`.
 
 ```text
 Check of deck.exs: 3 slides
@@ -236,14 +264,20 @@ Problems:
 2 problems.
 ```
 
-## The exit status
+## Exit status
 
 | Status | When |
 | --- | --- |
 | 0 | The report has no problem. A note does not change the status. |
 | 1 | The report has a problem, or the check stopped for an error. An error goes to the standard error, and the standard output then holds no report. |
 
-## The time
+## From a script
+
+`Expresso.write!/2` takes the level as the keyword `check`, such as `check: :layout`.
+It prints the report, and it raises an error when the report has a problem. It takes
+one size, as the keyword `size`, such as `size: {1280, 720}`.
+
+## Time
 
 `--check` takes the time of a render. `--check=layout` and `--check=a11y` add the start of
 the browser two times: one time to measure its window, and one time for the check.

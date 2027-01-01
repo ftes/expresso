@@ -181,12 +181,13 @@ defmodule Expresso.Presenter.Extension do
         type: {:list, :atom},
         required: true,
         doc:
-          "The fields that a window sends to the other window. The message always holds the slide and the step, so the list does not hold index."
+          "The fields that a window sends to the other window. The message always holds the slide and the step, so the list does not hold index. Each window sets view from its address, so the list does not hold view."
       ],
       reset: [
         type: {:list, :atom},
         default: [],
-        doc: "The fields that take their first value again at each change of the step."
+        doc:
+          "The fields that take their first value again at each change of the step. The list does not hold index or view."
       ]
     ]
   }

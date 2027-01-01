@@ -1,4 +1,4 @@
-# The toc element
+# `toc` element
 
 The `toc` element is a table of contents: a numbered list of the deck's sections. The list has
 a link to the first slide of each section.
@@ -22,7 +22,7 @@ end
 `Expresso.Builder` takes the same options, such as `toc(reveal: true, dim: true)` and
 `slide("why", section: "Why a release")`.
 
-## The section option of a slide
+## `section` option of a slide
 
 | Option | Value | Effect |
 | --- | --- | --- |
@@ -37,7 +37,7 @@ template reads it from `@metadata[:section]`, and a deck template reads it from
 `@slide.metadata[:section]`. A slide before the first section has no key `:section`. See
 [the template option](template-option.md).
 
-## The options of the toc
+## Options of the toc
 
 | Option | Value | Effect |
 | --- | --- | --- |
@@ -53,7 +53,7 @@ The element also takes the overlay options, such as `at`, `effect` and the `on` 
 A slide, a text box and a column can hold a toc. A deck can have a toc on more than one
 slide. Examples are an agenda at the start and a recap at the start of each section.
 
-## The current section
+## Current section
 
 The section of the slide that holds the toc is the current section. Its entry has the accent
 color and bold text. The `progress` option tells how each other entry looks:
@@ -65,34 +65,49 @@ color and bold text. The `progress` option tells how each other entry looks:
 | `:check_earlier` | Gets a check mark after its title. | Keeps the color of the text. |
 | `:strike_earlier` | Gets a line through its title. | Keeps the color of the text. |
 
-![Four tables of contents on the slide of the third section, one for each value of progress](https://raw.githubusercontent.com/rellen/expresso/media/toc-progress.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/toc-progress-dark.png">
+  <img alt="Four tables of contents on the slide of the third section, one for each value of progress" src="https://raw.githubusercontent.com/rellen/expresso/media/toc-progress.png">
+</picture>
 
 A toc on a slide before the first section has no current section. Each entry then keeps the
 color of the text, whatever the value of `progress`.
 
-## The steps
+## Steps
 
 Without `reveal`, the entries show at each step at which the toc shows. With `reveal`, the
 first entry shows at the first step of the toc, and each later entry takes the next step.
 Each entry stays after its step. With `dim`, an entry dims at the step of the next entry.
+A slide with a `toc` that has `reveal` opens at step 0 with no entry. The first entry shows at
+step 1. See [the overlay options](overlay-options.md#reveal).
 
 The `dim` option and the `progress` option are independent. On a recap slide, `progress`
 marks the current section. On an agenda that shows its entries one after the other, `dim`
 keeps the attention of the audience on the newest entry.
 
-## The HTML
+## HTML
 
-The renderer writes a `nav` with the label "Contents" and the classes `toc` and
-`toc-<progress>`, such as `toc-dim-rest`. The `nav` holds an `ol` with one `li` for each
-entry. Each `li` has the class `toc-entry` and one of `toc-earlier`, `toc-current`,
-`toc-later` or `toc-none`. The entry of the current section has
-`aria-current="location"`, so a screen reader names it.
+The root element of a toc has the label "Contents" and the classes `toc` and
+`toc-<progress>`, such as `toc-dim-rest`. Its tag depends on the view:
+
+| View | Root element | For a screen reader |
+| --- | --- | --- |
+| The present view | `nav` | A landmark with the name "Contents". |
+| A page of the handout view, also in the overview and in the speaker view | `div` with `role="group"` | A group with the name "Contents", and no landmark. |
+| The picture of a slide in the menu | `div` with `role="group"` | Nothing, because the picture is `inert`. |
+
+The overview and the handout view can show the toc of more than one slide, and two landmarks
+of one view must not have the same role and the same name. For a rule in the `css` option of the deck, use the class `toc`
+and not the tag. The rule then applies in each view.
+
+The root element holds an `ol` with one `li` for each entry. Each `li` has the class
+`toc-entry` and one of `toc-earlier`, `toc-current`, `toc-later` or `toc-none`. The entry of
+the current section has `aria-current="location"`, so a screen reader names it.
 
 Each title is a link of the [goto option](goto-option.md) with the class `toc-link`. A
-click on it in the present view goes to the first slide of its section, at step 1. The title
-is text, and not HTML.
+click on it in the present view goes to the first slide of its section, at its first step. The title is text, and not HTML.
 
-## The errors
+## Errors
 
 The compiler gives an error for these:
 

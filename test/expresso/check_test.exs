@@ -5,8 +5,10 @@ defmodule Expresso.CheckTest do
 
   import ExUnit.CaptureIO
 
+  alias Expresso.Builder
   alias Expresso.Check
   alias Expresso.Check.{Browser, Document}
+  alias Expresso.Element.Diagram.{D2, Graphviz, Pele}
 
   doctest Expresso.Check, only: [named: 2, variants: 1]
   doctest Expresso.Check.Document
@@ -147,6 +149,172 @@ defmodule Expresso.CheckTest do
 
       {1, "", missing} = run(%{input: Path.join(dir, "missing.exs"), level: :basic})
       assert missing =~ "Couldn't find input file"
+    end
+  end
+
+  # The notes of one slide with a visible heading and these elements.
+  defp slide_notes(elements) do
+    [Builder.slide("one", heading: "One", elements: elements)]
+    |> Builder.deck(name: "Notes")
+    |> Expresso.Deck.render()
+    |> Document.slides()
+    |> Map.fetch!(:notes)
+  end
+
+  describe "Document.slides/1 and a diagram" do
+    # A graph with its SVG, as `Diagram.draw/1` returns it, so these tests run
+    # without the tools.
+    defp drawn(src, svg, opts \\ []),
+      do: struct!(Builder.diagram(src, opts), svg: svg, names: [])
+
+    defp graphviz,
+      do: "test/fixtures/graphviz/flow.svg" |> File.read!() |> Graphviz.name() |> elem(0)
+
+    test "a graph with a list for a screen reader gives no note" do
+      {d2, _names} = D2.name(File.read!("test/fixtures/d2/flow.svg"))
+
+      {mermaid, _names} =
+        "test/fixtures/mermaid/flowchart.json" |> File.read!() |> JSON.decode!() |> Pele.name()
+
+      assert slide_notes([drawn("flow.dot", graphviz())]) == []
+      assert slide_notes([drawn("flow.d2", d2)]) == []
+      assert slide_notes([drawn("flowchart.mmd", mermaid)]) == []
+    end
+
+    test "a diagram with no list and no alt text gives a note" do
+      note =
+        "Slide 1: 1 × a diagram with no alt text, so a screen reader reads the text of its SVG."
+
+      # A graph with no node, such as an `info` diagram of Mermaid.
+      bare = "<svg><text>Only a title</text></svg>"
+      file = "test/fixtures/flow.svg"
+
+      assert slide_notes([Builder.diagram(file)]) == [note]
+      assert slide_notes([drawn("bare.mmd", bare)]) == [note]
+      assert slide_notes([drawn("flow.dot", graphviz()), Builder.diagram(file)]) == [note]
+      assert [two] = slide_notes([Builder.diagram(file), drawn("bare.mmd", bare)])
+      assert two =~ "2 × a diagram with no alt text"
+    end
+
+    test "a diagram with an empty alt text gives the note that a screen reader skips it" do
+      note = "Slide 1: 1 × a diagram with an empty alt text, so a screen reader skips it."
+      file = "test/fixtures/flow.svg"
+
+      assert slide_notes([Builder.diagram(file, alt: "")]) == [note]
+      assert slide_notes([Builder.diagram(file, alt: "  ")]) == [note]
+      assert slide_notes([drawn("flow.dot", graphviz(), alt: "")]) == [note]
+
+      assert slide_notes([Builder.diagram(file), Builder.diagram(file, alt: "")]) == [
+               "Slide 1: 1 × a diagram with no alt text, so a screen reader reads the text of its SVG.",
+               note
+             ]
+    end
+
+    test "a diagram with alt text gives no note" do
+      assert slide_notes([Builder.diagram("test/fixtures/flow.svg", alt: "The flow")]) == []
+      assert slide_notes([drawn("flow.dot", graphviz(), alt: "The flow")]) == []
+    end
+  end
+
+  describe "Document.slides/1 and the title of a video, a sound or an embed" do
+    defp media(title) do
+      [
+        Builder.video("test/fixtures/clip.webm", title: title, poster: "test/fixtures/dot.png"),
+        Builder.audio("test/fixtures/chime.wav", title: title),
+        Builder.embed("test/fixtures/page.html", title: title, fallback: "test/fixtures/dot.png")
+      ]
+    end
+
+    test "an empty title gives a note that names the element, and not an image" do
+      notes =
+        for name <- ["a video", "a sound", "an embed"] do
+          "Slide 1: 1 × #{name} with an empty title option, so a screen reader finds no name for it."
+        end
+
+      assert "" |> media() |> slide_notes() == notes
+      assert "" |> media() |> Enum.map(&slide_notes([&1])) == Enum.map(notes, &[&1])
+    end
+
+    test "a title gives no note" do
+      assert "The demo" |> media() |> slide_notes() == []
+    end
+
+    test "an image with no alt text beside a video keeps its note" do
+      [video | _rest] = media("")
+      image = Builder.image("test/fixtures/dot.png")
+
+      assert [
+               "Slide 1: 1 × an image with no alt text, so a screen reader skips it.",
+               "Slide 1: 1 × a video with an empty title option" <> _rest
+             ] = slide_notes([video, image])
+    end
+  end
+
+  describe "check_deck/4" do
+    test "checks a deck struct, names the output file in the report, and writes the HTML", %{
+      tmp_dir: dir
+    } do
+      deck =
+        Expresso.Builder.deck(
+          [Expresso.Builder.slide("one", heading: "Hello", elements: [])],
+          name: "Good"
+        )
+
+      output = Path.join(dir, "good.html")
+
+      assert {:ok, report} = Check.check_deck(deck, output, :basic)
+      assert report.problems == 0
+      assert report.text =~ "Check of #{output}: 1 slide\n"
+      assert String.ends_with?(report.text, "\nNo problems.\n")
+      assert "<!DOCTYPE html>" <> _html = File.read!(output)
+    end
+
+    test "returns the error of a missing tool before it writes the HTML", %{tmp_dir: dir} do
+      deck =
+        Expresso.Builder.deck([Expresso.Builder.slide("one", heading: "Hello", elements: [])])
+
+      output = Path.join(dir, "never.html")
+      previous = System.get_env("EXPRESSO_AXE")
+      System.put_env("EXPRESSO_AXE", "/none/axe.js")
+
+      try do
+        assert {:error, _message} = Check.check_deck(deck, output, :a11y)
+        refute File.exists?(output)
+      after
+        if previous,
+          do: System.put_env("EXPRESSO_AXE", previous),
+          else: System.delete_env("EXPRESSO_AXE")
+      end
+    end
+  end
+
+  describe "the sandbox of the browser" do
+    # A browser that prints its arguments.
+    defp echo_browser(dir) do
+      path = Path.join(dir, "echo-browser")
+      File.write!(path, "#!/bin/sh\necho \"$@\"\n")
+      File.chmod!(path, 0o755)
+      path
+    end
+
+    test "starts with the sandbox when the variable is not set", %{tmp_dir: dir} do
+      assert {:ok, output} = Browser.command(echo_browser(dir), [], dir, env: %{})
+      assert output =~ "--headless"
+      refute output =~ "--no-sandbox"
+    end
+
+    test "starts with the sandbox when the variable has another value", %{tmp_dir: dir} do
+      env = %{"EXPRESSO_NO_SANDBOX" => "0"}
+      assert {:ok, output} = Browser.command(echo_browser(dir), [], dir, env: env)
+      refute output =~ "--no-sandbox"
+    end
+
+    test "starts with --no-sandbox when the variable is 1 or true", %{tmp_dir: dir} do
+      for value <- ["1", "true"] do
+        env = %{"EXPRESSO_NO_SANDBOX" => value}
+        assert {:ok, output} = Browser.command(echo_browser(dir), [], dir, env: env)
+        assert output =~ "--no-sandbox"
+      end
     end
   end
 

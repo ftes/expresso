@@ -44,7 +44,10 @@ Examples.Morph
 The two stats have the same label, so they are partners. The two headings have the same
 text, so the heading stays. The text fades in:
 
-![A stat moves from the center of a slide into a column](https://raw.githubusercontent.com/rellen/expresso/media/morph.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/morph-dark.gif">
+  <img alt="A stat moves from the center of a slide into a column" src="https://raw.githubusercontent.com/rellen/expresso/media/morph.gif">
+</picture>
 
 ## Change code in place
 
@@ -83,7 +86,10 @@ end
 Examples.MorphCode
 ```
 
-![The tokens of a function move to their places in a longer function](https://raw.githubusercontent.com/rellen/expresso/media/morph-code.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/morph-code-dark.gif">
+  <img alt="The tokens of a function move to their places in a longer function" src="https://raw.githubusercontent.com/rellen/expresso/media/morph-code.gif">
+</picture>
 
 ## Give two elements a key
 
@@ -132,7 +138,10 @@ end
 Examples.MorphKey
 ```
 
-![An icon moves from the center of the cover to a column of the next slide and becomes smaller](https://raw.githubusercontent.com/rellen/expresso/media/morph-key.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/morph-key-dark.gif">
+  <img alt="An icon moves from the center of the cover to a column of the next slide and becomes smaller" src="https://raw.githubusercontent.com/rellen/expresso/media/morph-key.gif">
+</picture>
 
 ## Move only the elements with a key
 

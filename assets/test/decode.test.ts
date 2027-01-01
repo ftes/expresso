@@ -12,6 +12,7 @@ import {
   object,
   oneOf,
   openObject,
+  openPartial,
   partial,
   string,
   tuple,
@@ -48,6 +49,21 @@ test("a decoder returns a value that agrees with it", () => {
   assert.deepEqual(partial({ a: integer() })({}), {});
 });
 
+test("a tuple decoder refuses a value that is not an array of its length", () => {
+  const pair = tuple(literal("step"), integer());
+
+  assert.equal(error(pair, "step"), "$: expected an array of 2");
+  assert.equal(
+    error(pair, { length: 2, 0: "step", 1: 1 }),
+    "$: expected an array of 2",
+  );
+  assert.equal(error(pair, ["step"]), "$: expected an array of 2");
+  assert.equal(error(pair, ["step", 1, 2]), "$: expected an array of 2");
+  assert.equal(error(tuple(), [1]), "$: expected an array of 0");
+  assert.deepEqual(tuple()([]), []);
+  assert.equal(error(pair, ["step", 1.5]), "$[1]: expected an integer");
+});
+
 test("an error names the path of the wrong part", () => {
   const decoder = object({ modes: list(object({ keys: list(string()) })) });
 
@@ -72,6 +88,23 @@ test("a number decoder refuses a value that is not finite, and an integer decode
   assert.equal(is(number(0, 1), 1.01), false);
 });
 
+// A message from another window comes through structured clone, which keeps
+// the holes of a sparse array.
+test("a list decodes each hole of a sparse array", () => {
+  assert.equal(
+    error(list(integer()), structuredClone(Object.assign([], { length: 2 }))),
+    "$[0]: expected an integer",
+  );
+  assert.equal(
+    error(
+      list(integer()),
+      structuredClone(Object.assign([], { length: 3, 0: 1, 2: 3 })),
+    ),
+    "$[1]: expected an integer",
+  );
+  assert.deepEqual(list(nullable(integer()))([null, 1]), [null, 1]);
+});
+
 test("an object refuses a key of Object.prototype, and does not read it from the prototype", () => {
   const decoder = object({ a: integer() });
 
@@ -94,6 +127,15 @@ test("an open object takes other keys and does not return them", () => {
 
   assert.deepEqual(decoder({ a: 1, b: 2 }), { a: 1 });
   assert.equal(error(decoder, { b: 2 }), "$.a: expected a value");
+});
+
+test("an open partial object takes some of its keys and other keys, and returns only its keys", () => {
+  const decoder = openPartial({ a: integer() });
+
+  assert.deepEqual(decoder({}), {});
+  assert.deepEqual(decoder({ a: 1, b: 2 }), { a: 1 });
+  assert.deepEqual(decoder(JSON.parse('{"toString":0}')), {});
+  assert.equal(error(decoder, { a: "1" }), "$.a: expected an integer");
 });
 
 test("a union tries each decoder in order, and names the union in its error", () => {

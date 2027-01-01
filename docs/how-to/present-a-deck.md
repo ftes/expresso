@@ -13,6 +13,9 @@ document that `mix expresso` makes and a browser. Each key of each view is in
 A presentation remote sends `Page Down` and `Page Up`, so it works with the deck. A click on
 the right two thirds of the window also goes to the next step.
 
+A slide with a `reveal` element opens at step 0 with no child of it. The first press of `j`
+shows the first child. See [The reveal_with_slide option](../reference/reveal-with-slide-option.md).
+
 ## Use the speaker view on a second screen
 
 The speaker view shows the current step, the next step, the notes of the current step and
@@ -27,15 +30,20 @@ The keys operate in either window, and the two windows show the same step. Press
 speaker view to give a black screen to the audience. Press `w` to give a white screen in a
 light room. The next key shows the slide again.
 
-![The speaker view: the current step, the next step, the notes, the position, the timer and the time left](https://raw.githubusercontent.com/rellen/expresso/media/present-speaker.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/present-speaker-dark.png">
+  <img alt="The speaker view: the current step, the next step, the notes, the position, the timer and the time left" src="https://raw.githubusercontent.com/rellen/expresso/media/present-speaker.png">
+</picture>
 
 ## Keep to the time
 
 1. Write `duration 20` in the deck for a talk of 20 minutes. To give a different length
    with the same file, add `?duration=15` to the address.
-2. Look at the time left under the timer in the speaker view. Amber tells you that you are
-   more than one minute behind. Red tells you that you are after the end of the time.
-3. Press `r` to set the timer to 0:00 before the talk starts.
+2. Give a planned time to each slide that needs more or less time than the other slides, such
+   as `time 90_000` for 90 seconds. See [the time option](../reference/time-option.md).
+3. Look at the time left under the timer in the speaker view. Amber tells you that you are
+   behind. Red tells you that you are after the end of the time.
+4. Press `r` to set the timer to 0:00 before the talk starts.
 
 For a talk with a fixed time for each slide, see [Run a deck by time](run-a-deck-by-time.md).
 The deck then goes to each next step by itself, and the key `a` stops and starts its clock.
@@ -65,8 +73,9 @@ audience changes only at `Enter` or at a click.
    audience sees it on the same part of the slide. On a touch screen, touch the part.
 3. Press `l` again to turn the pointer off. The next step also turns it off.
 
-While the pointer is on, a click does not change the step. To make a mark before the
-talk, see [Point at a part of a slide](point-at-a-part-of-a-slide.md).
+While the pointer is on, a click does not change the step, and a click on a link does not
+go to the link. To make a mark before the talk, see
+[Point at a part of a slide](point-at-a-part-of-a-slide.md).
 
 ## Draw on a slide
 
@@ -78,8 +87,8 @@ talk, see [Point at a part of a slide](point-at-a-part-of-a-slide.md).
 4. Press `c` to remove the drawing. The next slide also removes it.
 5. Press `x` again to turn the drawing off.
 
-While the drawing is on, a click does not change the step. Use the keys to go to the next
-step, and the drawing stays on the slide.
+While the drawing is on, a click does not change the step, and a click on a link does not
+go to the link. Use the keys to go to the next step, and the drawing stays on the slide.
 
 ## Zoom into a part of a slide
 
@@ -103,13 +112,16 @@ turn this off.
 
 When you open the list the next time, it shows each row again.
 
-![The list of keys opens, and the word dark shows only the rows of the theme key](https://raw.githubusercontent.com/rellen/expresso/media/present-help.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/present-help-dark.gif">
+  <img alt="The list of keys opens, and the word dark shows only the rows of the theme key" src="https://raw.githubusercontent.com/rellen/expresso/media/present-help.gif">
+</picture>
 
 ## Print a handout or make a PDF
 
 1. Press `p` for the handout view. It shows one page for each step that the `handout`
    options select.
-2. To print each step, press `a`.
+2. To print each step, press `a`. The handout view has no page for step 0.
 3. Print the page from the browser, or save it as a PDF.
 
 A browser with no window can make the PDF with no key. `?all` at the end of the address
@@ -121,4 +133,4 @@ chromium --headless --print-to-pdf=deck.pdf "file:///path/to/deck.html?all"
 
 The name of the command can be `google-chrome` or `chrome`. Without `?all`, the PDF gets
 the pages that the `handout` options select. See
-[The handout view](../reference/presenter.md#the-handout-view).
+[The handout view](../reference/presenter.md#handout-view).

@@ -159,6 +159,22 @@ defmodule Expresso.Overlay.RenderTest do
                  ~s|animation-name: var(--enter-animation); }|
     end
 
+    test "writes the reveal rule of step 0 only when a slide has a step 0" do
+      zero = %Slide{elements: [], metadata: %{slide_number: 1, max_step: 2, first_step: 0}}
+      one = %Slide{elements: [], metadata: %{slide_number: 2, max_step: 3}}
+
+      steps = fn slides ->
+        style = Render.style(%Deck{name: "d", metadata: %{}, slides: slides})
+
+        ~r/section\[data-step="(\d)"\] \[data-on~="\d"\]/
+        |> Regex.scan(style)
+        |> Enum.map(fn [_, step] -> step end)
+      end
+
+      assert steps.([zero, one]) == ["0", "1", "2", "3"]
+      assert steps.([one]) == ["1", "2", "3"]
+    end
+
     test "writes one rule for each on entity, in document order, with a selector for each step" do
       elements = [
         %TextBox{
@@ -199,6 +215,24 @@ defmodule Expresso.Overlay.RenderTest do
 
       assert style =~ ~s|section[data-step="2"] [data-el="s1-e2"] { --x: calc(40 * var(--px)); }|
       assert style =~ ~s|section[data-step="2"] [data-el="s1-e4"] { --x: 40px; }|
+    end
+
+    # The speaker view gives the slide the size of the present window, and it
+    # sets `--vw`, `--vh` and `--svh` from that size.
+    test "a length in a viewport unit is a part of the window of the slide" do
+      part = %Part{id: "a", el: "s1-e2", on: [%On{steps: [2], set: [x: "-5vw"]}]}
+
+      elements = [
+        %TextBox{el: "s1-e1", on: [%On{steps: [2], set: [x: "10vw", y: "20svh"]}]},
+        %Diagram{el: nil, elements: [part]}
+      ]
+
+      style = Render.style(deck([elements]))
+
+      assert style =~
+               ~s|[data-el="s1-e1"] { --x: calc(10 * var(--vw)); --y: calc(20 * var(--svh)); }|
+
+      assert style =~ ~s|[data-el="s1-e2"] { --x: calc(-5 * var(--vw)); }|
     end
 
     test "escapes < in a value, so a value cannot close the style element" do

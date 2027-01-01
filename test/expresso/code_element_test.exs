@@ -72,7 +72,7 @@ defmodule Expresso.Element.CodeTest do
 
       assert %Code{lang: "elixir", reveal: [1, 2..3]} = code
       assert [%Lines{numbers: [1]}, %Lines{numbers: [2, 3]}] = code.elements
-      assert Enum.all?(code.elements, &(&1.at == Overlay.from_next()))
+      assert Enum.all?(code.elements, &(&1.at == Overlay.implicit_next()))
       assert Builder.code(text: "a").elements == []
     end
 

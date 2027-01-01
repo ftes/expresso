@@ -9,6 +9,7 @@
 // writes the document to its standard output.
 
 import { HELP, RULE } from "./background.ts";
+import type { Measured } from "./background.ts";
 import { owner } from "./layout.ts";
 
 // A violation of a rule of axe-core. `where` names the step or the view,
@@ -23,6 +24,15 @@ export type Finding = Readonly<{
   help: string;
   elements: readonly string[];
 }>;
+
+// An element that fails a rule. `slide` is the number of the slide of an
+// element of a slide. It is null for a different element, such as an entry of
+// the menu, or the name of the deck in the title bar.
+export type Failed = Readonly<{ name: string; slide: number | null }>;
+
+// A finding before `first` removes the elements that an earlier one has.
+export type Found = Omit<Finding, "elements"> &
+  Readonly<{ elements: readonly Failed[] }>;
 
 // The part of the API of axe-core that the check uses.
 export type Axe = Readonly<{
@@ -40,12 +50,14 @@ export type Axe = Readonly<{
 
 // The result for the command: the size of the window, a sentence for each
 // problem of the layout, and each violation of axe-core. `accessibility` is
-// null when the page did not run axe-core.
+// null when the page did not run axe-core. `error` is the text of an error
+// that stopped the check.
 export type Result = Readonly<{
   width: number;
   height: number;
   layout: readonly string[];
   accessibility: readonly Finding[] | null;
+  error?: string;
 }>;
 
 // The axe-core of the page, or undefined for a page without it.
@@ -59,30 +71,38 @@ export function engine(): Axe | undefined {
 const OPTIONS = { resultTypes: ["violations"] };
 
 // Keep each rule on each element one time, at the first step or view that
-// has it. A dimmed line that fails at each step of its slide then gives one
-// finding. The overview and the handout view hold a copy of each slide, and
-// a copy has the name of its element, so a view gives only the elements that
-// no step gave. A finding with no element left goes.
-export function first(findings: readonly Finding[]): Finding[] {
+// has it. Two findings have the same element when its name and its slide are
+// the same. A dimmed line that fails at each step of its slide then gives one
+// finding, and the same text on two slides gives two. The menu, the overview
+// and the handout view hold a copy of each slide, and a copy has the name and
+// the slide of its element, so a view gives only the elements that no step
+// gave. A finding holds each name one time, also for two slides, because the
+// name does not tell the slide. A finding with no element left goes.
+export function first(found: readonly Found[]): Finding[] {
   const seen = new Set<string>();
   const kept: Finding[] = [];
-  for (const finding of findings) {
-    const elements = finding.elements.filter((element) => {
-      const key = `${finding.rule} ${element}`;
-      const fresh = !seen.has(key);
-      seen.add(key);
-      return fresh;
-    });
-    if (elements.length > 0) {
-      kept.push({ ...finding, elements });
+  for (const finding of found) {
+    const names = new Set<string>();
+    for (const { name, slide } of finding.elements) {
+      const key = `${finding.rule} ${slide} ${name}`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        names.add(name);
+      }
+    }
+    if (names.size > 0) {
+      kept.push({ ...finding, elements: [...names] });
     }
   }
   return kept;
 }
 
-// The name of the element that a selector of axe-core finds, or the selector
-// for an element outside each element of a slide.
-export function describe(selector: string): string {
+// The name and the slide of the element that a selector of axe-core finds, or
+// the selector for an element outside each element of a slide. The `section`
+// of a slide in the present view has its number in the id. A page of the
+// handout view, which the overview also shows, and a copy in the menu have it
+// in `data-slide`.
+export function describe(selector: string): Failed {
   let element: Element | null = null;
   try {
     element = document.querySelector(selector);
@@ -90,7 +110,19 @@ export function describe(selector: string): string {
     // A selector into a frame is not a selector of the document.
   }
   const name = element === null ? null : owner(element);
-  return name === null ? selector : `the ${name}`;
+  if (element === null || name === null) {
+    return { name: selector, slide: null };
+  }
+  const section = element.closest<HTMLElement>(
+    ".screen > section, .handout-page, .menu-thumb",
+  );
+  return {
+    name: `the ${name}`,
+    slide:
+      section === null
+        ? null
+        : Number(section.dataset.slide ?? section.id.replace("slide-", "")),
+  };
 }
 
 // The parts of the document outside the slides: the menu, the list of keys,
@@ -128,20 +160,21 @@ export function detach(): () => void {
 //
 // axe-core gives no contrast for a text on an image or on a gradient. Thus
 // `background` measures each text of a slide on the background of the slide,
-// at each step, and it returns the name of each element that fails.
-// `background.ts` has the function for the browser.
+// at each step, and it returns the name of each text that fails, and if the
+// text is in an element of the slide. `background.ts` has the function for the
+// browser.
 export async function accessibility(
   steps: readonly { slide: number; step: number }[],
   show: (index: number) => void,
   views: readonly (readonly [string, () => void])[],
   axe: Axe,
-  name: (selector: string) => string = describe,
-  background: (slide: Element) => string[] = () => [],
+  name: (selector: string) => Failed = describe,
+  background: (slide: Element) => readonly Measured[] = () => [],
 ): Promise<Finding[]> {
   const root = document.documentElement.style;
   root.setProperty("--dur", "0s");
   root.setProperty("--motion", "0");
-  const findings: Finding[] = [];
+  const findings: Found[] = [];
   const read = async (
     where: string,
     context: Document | Element,
@@ -164,15 +197,15 @@ export async function accessibility(
         const element = document.getElementById(`slide-${slide}`);
         if (element !== null) {
           await read(`Slide ${slide}, step ${step}`, element);
-          const elements = background(element);
-          if (elements.length > 0) {
-            findings.push({
-              where: `Slide ${slide}, step ${step}`,
-              rule: RULE,
-              help: HELP,
-              elements,
-            });
-          }
+          findings.push({
+            where: `Slide ${slide}, step ${step}`,
+            rule: RULE,
+            help: HELP,
+            elements: background(element).map(({ name, owned }) => ({
+              name,
+              slide: owned ? slide : null,
+            })),
+          });
         }
       }
     } finally {

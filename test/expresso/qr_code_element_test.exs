@@ -64,7 +64,7 @@ defmodule Expresso.QrCodeElementTest do
 
   test "the size goes into --qr-size, and a percentage becomes a part of the width of the slide" do
     [figure] = render(Builder.qr_code(@address, size: "30%"))
-    assert LazyHTML.attribute(figure, "style") == ["--qr-size: 30vw"]
+    assert LazyHTML.attribute(figure, "style") == ["--qr-size: calc(30 * var(--vw))"]
 
     [figure] = render(Builder.qr_code(@address, size: "300px"))
     assert LazyHTML.attribute(figure, "style") == ["--qr-size: calc(300 * var(--px))"]

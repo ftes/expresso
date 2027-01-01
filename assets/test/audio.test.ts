@@ -24,6 +24,7 @@ function sound(): Media & { calls: string[] } {
     src: "",
     parentElement: null,
     closest: () => null,
+    blur: () => {},
     play: () => {
       calls.push("play");
       if (!refused) {
@@ -82,6 +83,7 @@ function plain(): Media & { calls: string[] } {
     src: "",
     parentElement: null,
     closest: () => null,
+    blur: () => {},
     play: () => {
       calls.push("play");
       fake.paused = false;
@@ -129,6 +131,42 @@ test("a sound that ended does not play again at a later step, and plays again on
   assert.deepEqual(medium.calls, ["play", "play"]);
 });
 
+// The player tries a refused sound again only while the sound shows. The
+// documents tell the presenter to press `b` two times on a one-step slide.
+test("a refused sound is not tried again after the first key hides it, and a black screen and its end try again", async () => {
+  const left = sound();
+  stage(left);
+  const leave = player("expresso-audios", "audio");
+  leave(1, 1, false);
+  await Promise.resolve();
+  // The first key of a one-step slide goes to the next slide.
+  leave(2, 1, false);
+  assert.equal(left.paused, true);
+  assert.deepEqual(left.calls, ["play"]);
+
+  const hidden = sound();
+  const overlay = { getAttribute: () => "1", parentElement: null };
+  hidden.closest = () => overlay as unknown as Element;
+  stage(hidden);
+  const step = player("expresso-audios", "audio");
+  step(1, 1, false);
+  await Promise.resolve();
+  // The first key goes to step 2, where the sound does not show.
+  step(1, 2, false);
+  assert.equal(hidden.paused, true);
+  assert.deepEqual(hidden.calls, ["play"]);
+
+  const covered = sound();
+  stage(covered);
+  const blank = player("expresso-audios", "audio");
+  blank(1, 1, false);
+  await Promise.resolve();
+  blank(1, 1, true);
+  blank(1, 1, false);
+  assert.equal(covered.paused, false);
+  assert.deepEqual(covered.calls, ["play", "play"]);
+});
+
 test("a pause from the controls stays at a later step, and a cover does not undo it", () => {
   const medium = plain();
   stage(medium);
@@ -169,6 +207,7 @@ function slow(): Media & { calls: string[] } {
     src: "",
     parentElement: null,
     closest: () => null,
+    blur: () => {},
     play: () => {
       calls.push("play");
       fake.paused = false;

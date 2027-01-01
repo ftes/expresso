@@ -14,18 +14,19 @@
 # - e2e: `mix test --only e2e`, the browser tests, in three partitions
 # - dependency: `mix test --only dependency`, the test of Expresso as a
 #   dependency
-# - presenter: `npm run check`, `npm run lint`, `npm run format:check` and
-#   `npm test`
+# - presenter: `npm run check`, `npm run lint`, `npm run format:check`,
+#   `npm test`, which also measures the coverage with `c8`,
+#   `npm run audit`, and `npm run check:vendor`, which compares the copies
+#   of Pele and Temml in `priv/` with `node_modules`
 # - gifs: `mix expresso.gifs`, the GIFs and the stills of the example decks
-#   of the guides and of the presenter pages
-# - binary: `mix release expresso_cli_app` for Linux on x86_64 and on
-#   aarch64, and `mix test --only release`, the tests of each binary
+#   of the guides and of the presenter pages, in four partitions
 #
 # No job runs on macOS, because a macOS runner costs more than a Linux runner.
 # `docs/development/ci.md` tells how to check the project on a Mac.
 #
-# `.github/workflows/audit.yml` also runs `mix hex.audit` on main each day, so
-# an advisory that Hex publishes after a merge fails a run of main.
+# `.github/workflows/audit.yml` also runs `mix hex.audit` and `npm audit` on
+# main each day, so an advisory that Hex or npm publishes after a merge fails a
+# run of main.
 #
 # After a push to main, the job `media` puts the GIFs on the branch `media`,
 # and the guides of `docs/` show them from there. The branch holds the GIFs of
@@ -82,13 +83,17 @@ concurrency:
 
 env:
   # The versions of `.tool-versions`.
-  OTP_VERSION: "29.1"
+  OTP_VERSION: "29.2"
   ELIXIR_VERSION: "1.20.5-otp-29"
-  NODE_VERSION: "24.20.0"
+  NODE_VERSION: "24.22.3"
   ZIG_VERSION: "0.16.0"
   # The version of D2 for `.github/actions/setup-graph-tools`, as the session
   # hook gives it.
   D2_VERSION: "0.7.1"
+  # Chrome starts with its sandbox, unless this variable is `1`. The runner is
+  # a normal user on Ubuntu 24.04, which limits user namespaces, so the sandbox
+  # of Chrome can fail there. `Expresso.Check.Browser.sandbox_args/1` reads it.
+  EXPRESSO_NO_SANDBOX: "1"
 
 jobs:
   format:
@@ -207,6 +212,13 @@ jobs:
           version: ${{ env.ZIG_VERSION }}
           cache: test
       - run: mix test --only e2e --partitions 3
+      # The trace, the screenshot and `error-context.md` of each failed test.
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-test-results-${{ matrix.partition }}
+          path: test-results/
+          if-no-files-found: ignore
 
   # The tests that run a tool that draws a graph. The runner and a remote
   # session both run Ubuntu 24.04, so `apt-get` gives both the same version of
@@ -277,14 +289,27 @@ jobs:
         run: npm run format:check
       - if: ${{ !cancelled() }}
         run: npm test
+      - if: ${{ !cancelled() }}
+        run: npm run audit
+      - if: ${{ !cancelled() }}
+        run: npm run check:vendor
 
   # The GIFs of the example decks. The job records them for each pull request
-  # too, so an example that does not render fails the check. The artifact
-  # `gifs` holds them, and a person can look at them before a merge.
+  # too, so an example that does not render fails the check. The artifacts
+  # `gifs-1` to `gifs-4` hold them, and a person can look at them before a
+  # merge. Recording the frames takes most of the time, and the task records
+  # most examples two times, with a light and a dark color scheme. Therefore
+  # each of four jobs records one quarter of the examples. `--partition I/N`
+  # gives each example to one partition, in turn, so the quarters have nearly
+  # the same size.
   gifs:
-    name: gifs
+    name: gifs (${{ matrix.partition }}/4)
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        partition: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-playwright
@@ -299,68 +324,19 @@ jobs:
         with:
           version: ${{ env.ZIG_VERSION }}
           cache: gifs
-      - run: mix expresso.gifs gifs
+      - run: mix expresso.gifs --partition ${{ matrix.partition }}/4 gifs
       - uses: actions/upload-artifact@v7
         with:
-          name: gifs
+          name: gifs-${{ matrix.partition }}
           path: gifs/
           if-no-files-found: error
-
-  # The binary that Burrito makes, for Linux on x86_64 and on aarch64. Each
-  # target has a job on a runner of its architecture, so the job can run the
-  # binary. Burrito needs Zig and xz, and the runner gives xz. The tests of
-  # `test/release/` run the binary as a person does. The release uses the build
-  # of prod, and the tests use the build of test, so a job compiles the project
-  # two times. The binary holds the release, and the release takes approximately
-  # 80 MB. Therefore the job removes the release after the build, and the cache
-  # does not keep it. The job does not publish the binary: the runner discards
-  # it after the tests.
-  #
-  # One test of the binary exports a deck with `--pdf` and `--png`, which need
-  # a browser. `.github/actions/setup-playwright` installs the headless
-  # Chromium of Playwright, and the test gives its path to the binary.
-  #
-  # Each target has its own cache. The two jobs run at the same time, and with
-  # one key only one of them can save its cache. No job makes a binary for
-  # macOS.
-  binary:
-    name: binary (${{ matrix.target }})
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - target: linux_x86
-            runner: ubuntu-24.04
-          - target: linux_arm
-            runner: ubuntu-24.04-arm
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/setup-playwright
-      - uses: ./.github/actions/setup-elixir
-        with:
-          cache: binary-${{ matrix.target }}
-      - uses: ./.github/actions/setup-zig
-        with:
-          version: ${{ env.ZIG_VERSION }}
-          cache: binary-${{ matrix.target }}
-          burrito: "true"
-      - run: |
-          mix release expresso_cli_app --overwrite
-          rm -rf _build/prod/rel
-        env:
-          MIX_ENV: prod
-          BURRITO_TARGET: ${{ matrix.target }}
-      - run: mix test --only release
-        env:
-          EXPRESSO_BINARY: burrito_out/expresso_cli_app_${{ matrix.target }}
 
   # Put the GIFs of a push to main on the branch `media`, as one commit with no
   # parent. The push replaces the branch, so the branch holds the GIFs of the
   # last push to main only. This job is the only job that can write to the
   # repository. It needs the last job, so it starts only when each check
-  # succeeded. The artifact `gifs` stays available to each job of the run.
+  # succeeded. The artifacts `gifs-1` to `gifs-4` stay available to each job of
+  # the run, and this job merges them into one directory.
   media:
     name: media
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -372,7 +348,8 @@ jobs:
     steps:
       - uses: actions/download-artifact@v8
         with:
-          name: gifs
+          pattern: gifs-*
+          merge-multiple: true
           path: gifs
       - name: Replace the branch media with the GIFs
         working-directory: gifs
@@ -415,7 +392,7 @@ jobs:
   all:
     name: Erlang/OTP 29, Elixir 1.20, Node 24
     if: always()
-    needs: [format, lint, test, e2e, graph, dependency, presenter, gifs, binary]
+    needs: [format, lint, test, e2e, graph, dependency, presenter, gifs]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

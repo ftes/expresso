@@ -120,6 +120,63 @@ defmodule Expresso.ChartVoronoiTest do
       end
     end
 
+    # The property of the errors found the four cells of groups with the seed
+    # 663526 (issue #730). A small site near a large site limited the weight
+    # of the large site, so the large cell stayed below its target. The
+    # hexagon and the pentagon with 20 parts also stayed above the limit.
+    test "parts of value 1 next to parts of value 1000 reach the limit in a container that is not thin" do
+      cells_of_groups = [
+        [
+          {373.23703021168365, 215.20480409342284},
+          {478.0801497228048, 83.7580585935886},
+          {547.1773326866777, 247.02665818895406},
+          {388.5303134386015, 237.61653307567298}
+        ],
+        [
+          {376.111371405792, 208.68511797623978},
+          {477.591415495348, 82.60323650868658},
+          {543.4442920448299, 238.20591772337323},
+          {398.1477789337937, 239.51085992458005}
+        ],
+        [
+          {384.2475075095561, 207.61791301164092},
+          {480.6120209331134, 89.74057552309993},
+          {540.4722939689541, 231.18343224662007},
+          {399.59610082800657, 228.6558349392223}
+        ],
+        [
+          {385.9135994911581, 208.02815814392915},
+          {480.74328188776553, 90.05072987857935},
+          {539.8350490187693, 229.6776966123571},
+          {399.78005764461136, 226.89342650069815}
+        ]
+      ]
+
+      pentagon = [{0.5, 0.0}, {1.0, 0.4}, {0.8, 1.0}, {0.2, 1.0}, {0.0, 0.4}]
+
+      shapes =
+        for shape <- [:rectangle, :circle, :hexagon, pentagon], do: Voronoi.container(shape, @box)
+
+      five = [1.0, 1000.0, 1000.0, 1.0, 1.0]
+      many = for k <- 1..20, do: if(rem(k, 3) == 0, do: 1000.0, else: 1.0)
+
+      for {polygon, values} <-
+            Enum.map(cells_of_groups, &{&1, five}) ++
+              for(polygon <- shapes, values <- [five, many], do: {polygon, values}) do
+        items = values |> Enum.with_index() |> Enum.map(fn {v, id} -> leaf(id, v) end)
+        cells = Voronoi.layout(items, polygon)
+        whole = Voronoi.area(polygon)
+        total = Enum.sum(values)
+
+        for item <- items do
+          error = abs(Voronoi.area(cells[item.id]) - item.value / total * whole) / whole
+
+          assert error <= Voronoi.limit(),
+                 "error #{error} of #{item.id} in a polygon with #{length(polygon)} corners"
+        end
+      end
+    end
+
     test "a part with the value 0 and a group with the sum 0 get no cell" do
       items = [
         %{id: :a, value: 3, children: []},
@@ -283,6 +340,8 @@ defmodule Expresso.ChartVoronoiTest do
       %{part | children: number(part.children, id)} |> Map.put(:id, id)
     end
   end
+
+  defp leaf(id, value), do: %{id: id, value: value, children: []}
 
   defp value(%{children: [], value: value}), do: value
   defp value(%{children: children}), do: children |> Enum.map(&value/1) |> Enum.sum()

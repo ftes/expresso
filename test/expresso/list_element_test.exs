@@ -165,9 +165,9 @@ defmodule Expresso.Element.ListTest do
     test "continues the counter of auto_reveal" do
       [list, box] = find_slide(ListDeck, "auto").elements
 
-      assert list.steps == [1, 2, 3, 4]
-      assert Enum.map(list.elements, & &1.steps) == [[2, 3, 4], [3, 4]]
-      assert box.steps == [4]
+      assert list.steps == [1, 2, 3]
+      assert Enum.map(list.elements, & &1.steps) == [[1, 2, 3], [2, 3]]
+      assert box.steps == [3]
     end
   end
 

@@ -262,7 +262,7 @@ defmodule Expresso.Element.Code do
     with :ok <- no_tokens(reveal),
          {:ok, reveal} <- resolve(code, :reveal, reveal),
          :ok <- shows(code, :reveal, reveal) do
-      groups = Enum.map(reveal, &%Lines{numbers: numbers(&1), at: Overlay.from_next()})
+      groups = Enum.map(reveal, &%Lines{numbers: numbers(&1), at: Overlay.implicit_next()})
       {:ok, %__MODULE__{code | elements: groups}}
     end
   end

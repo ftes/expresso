@@ -6,10 +6,10 @@
 # the architecture of the runner. With a hit, `playwright install` finds the
 # browser and downloads nothing.
 #
-# The job `binary` runs on x86_64 and on aarch64. The directory of a browser
-# has the same name on each architecture, so a key with no architecture gave
-# the job on aarch64 the browser of x86_64. `playwright install` then
-# downloaded nothing, and the browser did not start.
+# The key holds the architecture, because the directory of a browser has the
+# same name on each architecture. A key with no architecture can give a runner
+# the browser of a different architecture. `playwright install` then downloads
+# nothing, and the browser does not start.
 #
 # The step installs no system package. The option `--with-deps` ran `apt-get`
 # for about 13 seconds in each job, and it only added fonts and an upgrade of

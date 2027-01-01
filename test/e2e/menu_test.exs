@@ -1,5 +1,5 @@
 defmodule Expresso.E2E.MenuTest do
-  use Expresso.E2E, async: false
+  use Expresso.E2E, async: true
 
   # Three slides. Slide 2 has three steps with labels, and slide 3 has one step.
   defmodule Deck do
@@ -63,18 +63,18 @@ defmodule Expresso.E2E.MenuTest do
   test "m shows the menu with the cursor at the current step, and the labels of the steps", %{
     page: page
   } do
-    page |> keys(["j", "j"]) |> press("m")
+    page |> keys(["j", "j", "j"]) |> press("m")
 
     assert menu?(page)
     assert display(page, "#menu") == "block"
-    assert marked(page, "data-cursor") == ["2"]
-    assert marked(page, "data-current") == ["2"]
+    assert marked(page, "data-cursor") == ["3"]
+    assert marked(page, "data-current") == ["3"]
 
     assert js(
              page,
              "[...document.querySelectorAll('#menu .menu-label')].map((l) => l.textContent)"
            ) ==
-             ["", "The question", "The idea", "The answer", ""]
+             ["", "", "The question", "The idea", "The answer", ""]
 
     assert js(
              page,
@@ -86,9 +86,9 @@ defmodule Expresso.E2E.MenuTest do
   test "j moves the cursor, the step does not change, and Enter goes to the cursor", %{
     page: page
   } do
-    page |> press("m") |> keys(["j", "j", "j"])
+    page |> press("m") |> keys(["j", "j", "j", "j"])
 
-    assert marked(page, "data-cursor") == ["3"]
+    assert marked(page, "data-cursor") == ["4"]
     assert position(page) == "1.1"
 
     page |> press("Enter")
@@ -107,7 +107,7 @@ defmodule Expresso.E2E.MenuTest do
 
   test "a click on a step goes to it, and a click on a slide goes to its step 1", %{page: page} do
     page |> press("m")
-    %{"x" => x, "y" => y} = center(page, ~s(.menu-step[data-index="3"]))
+    %{"x" => x, "y" => y} = center(page, ~s(.menu-step[data-index="4"]))
     page |> click(x, y)
 
     refute menu?(page)
@@ -167,9 +167,9 @@ defmodule Expresso.E2E.MenuTest do
     assert menu?(speaker)
     refute menu?(audience)
 
-    speaker |> keys(["j", "Enter"])
+    speaker |> keys(["j", "j", "Enter"])
 
-    wait_for(audience, "location.hash === '#2.1'")
+    Expect.to_have_url!(audience, ~r/#2\.1$/)
     refute menu?(speaker)
   end
 end

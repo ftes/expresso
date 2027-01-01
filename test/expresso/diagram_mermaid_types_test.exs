@@ -226,7 +226,7 @@ defmodule Expresso.Element.DiagramMermaidTypesTest do
       ends: %{},
       parents: %{"Write the deck" => "Before", "Ask a question" => "During", "Before" => nil},
       follow: nil,
-      outline: {"Before Write the deck Check the slides", []}
+      outline: {"Before", []}
     },
     "kanban" => %{
       names: ["todo", "charts", "Write the guide", "doing", "mermaid", "done", "trees"],
@@ -239,7 +239,7 @@ defmodule Expresso.Element.DiagramMermaidTypesTest do
         "todo" => nil
       },
       follow: nil,
-      outline: {"To do 2 Add the charts Write the guide", []}
+      outline: {"To do 2", []}
     },
     "mindmap" => %{
       names: [
@@ -267,7 +267,7 @@ defmodule Expresso.Element.DiagramMermaidTypesTest do
       ends: %{},
       parents: %{"32-47" => nil},
       follow: nil,
-      outline: {"Source Port", []}
+      outline: {"Source Port, bits 0 to 15", []}
     },
     "pie" => %{
       names: ["Slides", "Demo", "Questions"],
@@ -275,7 +275,7 @@ defmodule Expresso.Element.DiagramMermaidTypesTest do
       ends: %{},
       parents: %{"Demo" => nil},
       follow: nil,
-      outline: {"Slides", []}
+      outline: {"Slides, 40%", []}
     },
     "quadrantChart" => %{
       names: ["quadrant-1", "quadrant-2", "quadrant-3", "quadrant-4", "Themes", "Charts"],
@@ -291,7 +291,7 @@ defmodule Expresso.Element.DiagramMermaidTypesTest do
       ends: %{},
       parents: %{"y" => nil},
       follow: nil,
-      outline: {"x", []}
+      outline: {"Expresso, Speed: 4, Memory: 3, Size: 5", []}
     },
     "railroad" => %{
       names: ["slide", "heading/1", "element/1", "element", "heading/2", "heading"],
@@ -396,7 +396,7 @@ defmodule Expresso.Element.DiagramMermaidTypesTest do
       ends: %{},
       parents: %{"2025" => "Early", "2025/2" => "2025", "2026/1" => "2026", "Late" => nil},
       follow: nil,
-      outline: {"Early 2024 The first slide 2025 Charts Diagrams", []}
+      outline: {"Early", []}
     },
     "treemap" => %{
       names: ["Code", "Docs", "Assets", "Elixir", "Guides", "TypeScript", "CSS"],
@@ -470,7 +470,7 @@ defmodule Expresso.Element.DiagramMermaidTypesTest do
       ends: %{},
       parents: %{"line1" => nil},
       follow: nil,
-      outline: {"Shop", []}
+      outline: {"Shop, Orders, jan: 30, feb: 60, mar: 80", []}
     }
   }
 
@@ -618,6 +618,243 @@ defmodule Expresso.Element.DiagramMermaidTypesTest do
 
     {named, _names} = Pele.name(%{"svg" => svg, "type" => "state", "model" => model})
     assert named =~ ~s(data-id="A" id="A" data-graph-kind="node" data-graph-parent="Active")
+  end
+
+  describe "the list for a screen reader" do
+    # The name and the lines of the list in the document, from the output of
+    # the script. A line of a nested list has two spaces for each level.
+    defp list(%{} = result) do
+      {svg, names} = Pele.name(result)
+      diagram = struct!(Builder.diagram("chart.mmd"), svg: svg, names: names)
+      list = [diagram] |> one_slide() |> document() |> screen(".graph-list") |> only!()
+
+      {hd(LazyHTML.attribute(list, "aria-label")), list |> LazyHTML.to_tree() |> lines("")}
+    end
+
+    defp list(type), do: type |> result() |> list()
+
+    defp lines([{"ul", _attrs, items}], indent) do
+      Enum.flat_map(for({"li", _, _} = item <- items, do: item), fn {"li", _, children} ->
+        text = for child <- children, is_binary(child), do: child
+        nested = for {"ul", _, _} = child <- children, do: child
+        [indent <> (text |> Enum.join() |> String.trim()) | lines(nested, indent <> "  ")]
+      end)
+    end
+
+    defp lines([], _indent), do: []
+
+    # The output of the script for a chart, with only the marks that a plan reads.
+    defp chart(type, model, elements),
+      do: %{"svg" => "<svg>#{elements}</svg>", "type" => type, "model" => model}
+
+    test "a pie has its title, and each part has the percentage that the chart shows" do
+      assert list("pie") == {"Time of a talk", ["Slides, 40%", "Demo, 35%", "Questions, 25%"]}
+    end
+
+    test "a pie with showData has the value of each part, and a small part tells that it is small" do
+      # Pele draws no slice for a part below 1%, and only its item of the legend.
+      elements = """
+      <path class="pele-slice" data-id="Slides &amp; notes"/><path class="pele-slice" data-id="Demo"/>
+      <g class="pele-legend-item" data-id="Slides &amp; notes"><text>Slides &amp; notes [40.5]</text></g>
+      <g class="pele-legend-item" data-id="Demo"><text>Demo [59]</text></g>
+      <g class="pele-legend-item" data-id="Rest"><text>Rest [0.5]</text></g>
+      <g class="pele-legend-item" data-id="None"><text>None [0]</text></g>
+      """
+
+      sections = %{"Slides & notes" => 40.5, "Demo" => 59, "Rest" => 0.5, "None" => 0}
+      model = %{"sections" => sections, "showData" => true}
+
+      assert list(chart("pie", model, elements)) ==
+               {"Graph",
+                [
+                  "Slides & notes, 41% (40.5)",
+                  "Demo, 59% (59)",
+                  "Rest, less than 1% (0.5)",
+                  "None, 0% (0)"
+                ]}
+
+      zero = %{"sections" => %{"None" => 0}, "showData" => false}
+      legend = ~s(<g class="pele-legend-item" data-id="None"><text>None</text></g>)
+      assert list(chart("pie", zero, legend)) == {"Graph", ["None, 0%"]}
+    end
+
+    test "an XY chart has its title, and each series has its axes and a value for each category" do
+      assert list("xychart") ==
+               {"Orders",
+                [
+                  "Shop, Orders, jan: 30, feb: 60, mar: 80",
+                  "Bars 2, Orders, jan: 10, feb: 20, mar: 30",
+                  "Line, Orders, jan: 20, feb: 50, mar: 90"
+                ]}
+    end
+
+    test "the axes of an XY chart with two names, with one name and with no name" do
+      series = fn x, y ->
+        model = %{
+          "xAxis" => %{"type" => "band", "title" => x},
+          "yAxis" => %{"title" => y},
+          "plots" => [%{"type" => "bar", "title" => "", "data" => [["2023", 10], ["2024", 20.5]]}]
+        }
+
+        {_name, [line]} = list(chart("xychart", model, ~s(<g class="pele-series pele-bars"></g>)))
+        line
+      end
+
+      assert series.("Year", "Count") == "Bars, Count by Year, 2023: 10, 2024: 20.5"
+      assert series.("Year", "") == "Bars, by Year, 2023: 10, 2024: 20.5"
+      assert series.("", "Count") == "Bars, Count, 2023: 10, 2024: 20.5"
+      assert series.("", "") == "Bars, 2023: 10, 2024: 20.5"
+    end
+
+    test "an XY chart leaves out a category with no value, and gives the text of a point" do
+      model = %{
+        "xAxis" => %{"type" => "linear", "title" => "Month", "min" => 1, "max" => 12},
+        "yAxis" => %{"title" => ""},
+        "plots" => [
+          %{
+            "type" => "line",
+            "title" => "Shop",
+            "data" => [
+              ["1", 10],
+              ["4.666666666666666", -2],
+              ["8.333333333333332", nil],
+              ["12", 4]
+            ],
+            "pointLabels" => ["start", "", "", "end"]
+          }
+        ]
+      }
+
+      assert list(chart("xychart", model, ~s(<g class="pele-series" data-id="Shop"></g>))) ==
+               {"Graph", ["Shop, by Month, 1: 10 (start), 4.66667: -2, 12: 4 (end)"]}
+    end
+
+    test "each other chart has its title and its values" do
+      assert list("radar") ==
+               {"Skills",
+                [
+                  "Expresso, Speed: 4, Memory: 3, Size: 5",
+                  "Other, Speed: 2, Memory: 5, Size: 3",
+                  "Speed",
+                  "Memory",
+                  "Size"
+                ]}
+
+      assert {"Effort and value", quadrants} = list("quadrantChart")
+
+      assert Enum.take(quadrants, -2) == [
+               "Themes, Low effort to High effort: 0.7, Low value to High value: 0.6",
+               "Charts, Low effort to High effort: 0.3, Low value to High value: 0.8"
+             ]
+
+      assert list("journey") ==
+               {"A talk",
+                [
+                  "Before",
+                  "  Write the deck, score 3, Presenter",
+                  "  Check the slides, score 4, Presenter, Reviewer",
+                  "During",
+                  "  Give the talk, score 5, Presenter, Audience",
+                  "  Ask a question, score 2, Audience"
+                ]}
+
+      assert {"A UDP packet", ["Source Port, bits 0 to 15" | _fields]} = list("packet")
+    end
+
+    test "the points of a quadrant chart with no names of the axes, and with one name" do
+      point = %{"x" => 0.25, "y" => 1, "text" => %{"text" => "A"}}
+      circle = ~s(<g class="pele-points"><circle class="pele-point" data-id="A"/></g>)
+
+      assert list(chart("quadrantChart", %{"points" => [point]}, circle)) ==
+               {"Graph", ["A, x: 0.25, y: 1"]}
+
+      model = %{"points" => [point], "xAxisLeft" => %{"text" => "Effort"}}
+
+      assert list(chart("quadrantChart", model, circle)) == {"Graph", ["A, Effort: 0.25, y: 1"]}
+    end
+
+    test "a field of a packet with one bit names that bit" do
+      field = ~s(<g class="pele-node" data-id="4-4"><text>Flag</text></g>)
+      assert list(chart("packet", %{}, field)) == {"Graph", ["Flag, bit 4"]}
+    end
+
+    test "the label of a container does not repeat the text of the parts in it" do
+      assert list("timeline") ==
+               {"The history of the deck",
+                [
+                  "Early",
+                  "  2024",
+                  "    The first slide",
+                  "  2025",
+                  "    Charts",
+                  "    Diagrams",
+                  "Late",
+                  "  2026",
+                  "    Mermaid"
+                ]}
+
+      # Pele writes the number of the cards next to the title of a column.
+      assert list("kanban") ==
+               {"Graph",
+                [
+                  "To do 2",
+                  "  Add the charts",
+                  "  Write the guide",
+                  "In progress 1",
+                  "  Draw Mermaid",
+                  "Done 1",
+                  "  Draw the trees"
+                ]}
+    end
+
+    test "the label of a rule of a railroad diagram has each symbol of the rule in order" do
+      assert list("railroad") ==
+               {"A slide",
+                [
+                  "slide heading element",
+                  "  heading",
+                  "  element",
+                  "element text image heading",
+                  "  heading",
+                  "heading # words"
+                ]}
+    end
+
+    test "two tasks of a user journey with one text: the list has the first task and its score" do
+      tasks = [
+        %{"task" => "Make tea", "score" => 5, "people" => ["Me"], "section" => "A"},
+        %{"task" => "Make tea", "score" => 1, "people" => [], "section" => "B"},
+        %{"task" => "Drink", "score" => nil, "people" => [], "section" => "B"}
+      ]
+
+      task = &~s(<g class="pele-node pele-task" data-id="#{&1}"><text>#{&1}</text></g>)
+
+      section = fn name, tasks ->
+        ~s(<g class="pele-section" data-id="#{name}"><text>#{name}</text>#{Enum.map(tasks, task)}</g>)
+      end
+
+      svg = section.("A", ["Make tea"]) <> section.("B", ["Make tea", "Drink"])
+
+      assert list(chart("journey", %{"tasks" => tasks}, svg)) ==
+               {"Graph", ["A", "  Make tea, score 5, Me", "B", "  Drink"]}
+    end
+
+    test "the title of each fixture with a title is the name of its list" do
+      titles =
+        for type <- Map.keys(@types),
+            {name, _lines} = list(type),
+            name != "Graph",
+            do: {type, name}
+
+      assert titles ==
+               for(
+                 type <- Map.keys(@types),
+                 title = result(type)["model"]["title"],
+                 do: {type, title}
+               )
+
+      assert length(titles) == 13
+    end
   end
 
   for {type, expected} <- @types do

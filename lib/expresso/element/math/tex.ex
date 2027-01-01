@@ -25,9 +25,14 @@ defmodule Expresso.Element.Math.Tex do
     install: "https://nodejs.org"
   }
 
-  # The version of the copy of `temml.mjs` in `priv/temml/`. A test compares it
-  # with the version in `package.json`.
-  @version "0.14.0"
+  # The version of the copy of `temml.mjs` in `priv/temml/`, from the copy
+  # itself. `npm run check:vendor` makes sure that the copy is the same as the
+  # file in `node_modules`.
+  @temml Path.expand("../../../../priv/temml/temml.mjs", __DIR__)
+  @external_resource @temml
+  @version ~r/^const version = "([^"]+)";$/m
+           |> Regex.run(File.read!(@temml), capture: :all_but_first)
+           |> hd()
 
   @typedoc "The result for one source: its MathML, or the message of Temml"
   @type result :: {:ok, String.t()} | {:error, String.t()}

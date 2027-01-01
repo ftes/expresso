@@ -1,4 +1,4 @@
-# The diagram element
+# `diagram` element
 
 The `diagram` element shows an SVG file as a part of the document. Each `part` names an
 element of the file, and that element can show, hide, move or change at steps.
@@ -21,23 +21,23 @@ end
 `Expresso.Builder` takes the same options, such as
 `diagram("flow.svg", width: "60%", elements: [part("arrow", at: [from: 2])])`.
 
-## The options of the diagram
+## Options of the diagram
 
 | Option | Value | Effect |
 | --- | --- | --- |
 | The first argument | The path of an `.svg` file, or of a `.dot`, a `.gv`, a `.d2` or a `.mmd` file | The diagram, or the source of a graph. A path is relative to [the root option](root-option.md) of the deck, or to the working directory of the command. See [A graph from Graphviz](#a-graph-from-graphviz), [A graph from D2](#a-graph-from-d2) and [A diagram from Mermaid](#a-diagram-from-mermaid). |
 | `source` | A string | The source of a graph in the deck, in place of a file. It needs `lang`. A diagram takes the first argument or `source`, and not both. |
 | `lang` | `:mermaid` | The language of `source`. A file gives its language with its extension, so a file takes no `lang`. |
-| `width` | A CSS width, such as `"900px"` or `"60%"` | The width of the diagram. A percentage is relative to the width of the slide. The default is the width that the file gives. |
-| `alt` | A string | The text of the diagram for a screen reader. The diagram then has the role `img`, and a screen reader reads this text, and not the text of the SVG. Without it, a screen reader reads the text of the SVG, or the list of a graph. See [A graph and a screen reader](#a-graph-and-a-screen-reader). |
+| `width` | A CSS width, such as `"900px"` or `"60%"` | The width of the diagram. A percentage is relative to the width of the slide. The default is the width that the file gives, and it does not follow [`scale :fit`](scale-option.md). Give a diagram of such a deck a width. |
+| `alt` | A string | The text of the diagram for a screen reader. The diagram then has the role `img`, and a screen reader reads this text, and not the text of the SVG. Without it, a screen reader reads the text of the SVG, or the list of a graph. See [A graph and a screen reader](#a-graph-and-a-screen-reader). With an empty string, the diagram is decorative. See [A decorative diagram](#a-decorative-diagram). |
 | `class` | CSS class names | See [the class option](class-option.md). |
 | `morph` | A string | A key of the morph. See [the morph option](morph-option.md). |
 | `layout` | For Graphviz, `:dot`, `:neato`, `:fdp`, `:sfdp`, `:circo` or `:twopi`. For D2, `:elk` or `:dagre`. | The layout engine of the tool. The default is `:dot` for Graphviz and `:elk` for D2. Pele has one layout, so a Mermaid diagram takes no `layout`. |
-| `edges` | `:follow` or `:own` | When an edge of a graph without its own part shows. The default is `:follow`. See [The edges of a graph](#the-edges-of-a-graph). |
-| `colors` | `:theme` or `:tool` | The colors of a graph. The default is `:theme`. See [The colors and the font of a graph](#the-colors-and-the-font-of-a-graph). |
+| `edges` | `:follow` or `:own` | When an edge of a graph without its own part shows. The default is `:follow`. See [The edges of a graph](#edges-of-a-graph). |
+| `colors` | `:theme` or `:tool` | The colors of a graph. The default is `:theme`. See [The colors and the font of a graph](#colors-and-font-of-a-graph). |
 | `font` | The path of a directory with TTF files | The font of the text in a graph. The default is the font of the built-in theme. A path is relative to the root option of the deck. |
 
-## The options of a part
+## Options of a part
 
 | Option | Value | Effect |
 | --- | --- | --- |
@@ -92,7 +92,7 @@ font or the program of the tool. D2 can import a different file of D2 into a sou
 mode does not find a change to that file, so save the source again after such a change.
 
 The graph gets the colors and the font of the theme. See
-[The colors and the font of a graph](#the-colors-and-the-font-of-a-graph).
+[The colors and the font of a graph](#colors-and-font-of-a-graph).
 
 ## A graph from D2
 
@@ -444,7 +444,7 @@ Pele is a library in JavaScript, and Expresso holds a copy of it. The render run
 the program `node` on the `PATH`, and the variable `EXPRESSO_NODE` gives a different path.
 A deck without a Mermaid diagram needs no Node.
 
-## The colors and the font of a graph
+## Colors and font of a graph
 
 A graph gets the colors of the theme, so it changes with the theme and with the dark variant
 of a theme. With `colors :tool`, the graph keeps the colors of the tool. Use `:tool` for a
@@ -494,8 +494,8 @@ a fixed width of 0.6 times the size for each character.
 
 A screen reader reads the text of an SVG in the order of the file, and that order is not the
 order of the graph. Therefore a graph without the `alt` option gets a nested list for a
-screen reader, and the screen reader does not read its SVG. The screen and paper do not show
-the list.
+screen reader, and the screen reader reads only the links of its SVG. See
+[A link in a graph](#a-link-in-a-graph). The screen and paper do not show the list.
 
 The list holds each container with its nodes, and each node with the edges that leave it.
 For the graph of the examples above, a screen reader reads this list:
@@ -510,7 +510,91 @@ An edge with a label gets the label in parentheses. For an edge with no directio
 name when it shows no text. With the `alt` option, the diagram is one image with that name, and
 it gets no list.
 
-## The edges of a graph
+The title of a Mermaid diagram is the name of the list. An `accTitle` in the source replaces
+it. The list of a diagram with no title has the name "Graph". The list also holds the values of
+these Mermaid diagrams:
+
+| Diagram | The text of an item | Example |
+| --- | --- | --- |
+| A pie | The label of a part and its percentage. With `showData`, the number of the source comes after it. | "Slides, 40%", or "Slides, 40% (40)" |
+| An XY chart | The title of a series, the names of the axes, and each category with its value | "Shop, Orders by Month, jan: 30, feb: 60" |
+| A quadrant chart | A point and its place on each axis, from 0 to 1 | "Charts, Low effort to High effort: 0.3, Low value to High value: 0.8" |
+| A radar chart | The label of a curve, and each axis with its value | "Expresso, Speed: 4, Memory: 3" |
+| A user journey | A task, its score and its actors | "Check the slides, score 4, Presenter, Reviewer" |
+| A packet diagram | A field and its bits | "Source Port, bits 0 to 15" |
+
+A series of an XY chart without a title gets the text "Bars" or "Line". Its number comes after
+that text when the chart has more than one series of that type, such as "Bars 2". A part of a pie
+below 1% gets "less than 1%", because Pele draws no slice for it.
+
+The list holds one item for two parts with the same name, such as two tasks of a user journey
+with the same text. Give each part a different text.
+
+The list of two other Mermaid diagrams does not hold their values. Give such a diagram an `alt`
+option when the values are important:
+
+- The list of a Gantt chart holds the tasks, and not the sections or the dates.
+- The list of a Wardley map holds the components and the links, and not the place of a component
+  on the axes.
+
+A graph with no node and no container gets no list, and a screen reader reads the text of its
+SVG. [The `--check` option](check-option.md#checks-with-no-tool) gives a note for a diagram with
+no list and no `alt` option. It gives no note for a graph with a list.
+
+## A link in a graph
+
+Each tool can put a link on a node:
+
+| Tool | Source |
+| --- | --- |
+| Graphviz | `web [URL="https://example.com"]` |
+| D2 | `web: {link: https://example.com}` |
+| Mermaid, in a flowchart | `click web "https://example.com"` |
+
+A click on the node opens the link. The `Tab` key goes to each link that shows at the current
+step, the browser shows the focus on the node, and `Enter` opens the link.
+
+A screen reader reads the links before the list of the graph. The name of a link is the text
+of its node. A link with no text, such as a link on the line of an edge, gets its name from
+the list, such as "web to api". A screen reader does not read the tooltip of a link, such as
+the attribute `tooltip` of Graphviz, so do not put important text there only.
+
+Graphviz writes one link on the line of an edge and one on its label. The `Tab` key goes to
+the link on the label only.
+
+Do not give the `alt` option to a graph with a link. The graph is then one image, and an image
+must not hold a link. `--check=a11y` gives the problem `nested-interactive` for a link with an
+`href` attribute.
+
+## A decorative diagram
+
+A diagram with an empty `alt` option is decorative, as an image with an empty `alt` is. A
+screen reader skips the diagram:
+
+```elixir
+slide "the flow" do
+  diagram "flow.svg" do
+    alt ""
+  end
+end
+```
+
+The root tag of the diagram has `aria-hidden="true"`, and it has no role. A graph gets no list.
+An `alt` that holds only spaces has the same effect.
+
+Use an empty `alt` only for a diagram that gives no information, or when the text of the slide
+gives the same information. [The `--check` option](check-option.md#checks-with-no-tool) gives a
+note for such a diagram, so you can make sure that each one is decorative.
+
+An image and a diagram are different when they have no `alt` option. An image is then
+decorative, and a screen reader reads the text or the list of a diagram.
+
+Do not give an empty `alt` to a diagram with a link. The `Tab` key still goes to the link, and
+a screen reader gets no name for it. `--check=a11y` gives the problem `aria-hidden-focus` for a
+link with an `href` attribute. It finds no problem in a link with `xlink:href`, which Graphviz
+writes.
+
+## Edges of a graph
 
 An edge of a graph joins two nodes. With `edges :follow`, the default, an edge without its
 own part shows from the step where both of its ends show:
@@ -538,7 +622,7 @@ An edge with its own part keeps the steps of that part, so an edge can show late
 ends. With `edges :own`, an edge without a part shows at each step, as an element of an SVG
 file does.
 
-## The errors
+## Errors
 
 The render gives an error for these:
 
@@ -548,14 +632,18 @@ The render gives an error for these:
 - a `.dot` or a `.gv` file when the render does not find Graphviz, and a `.d2` file when
   the render does not find D2;
 - a source that the tool cannot draw, such as a source with a syntax error. The message
-  gives the message of the tool.
+  gives the message of the tool;
+- a source that holds no graph, such as an empty file or a file with only a comment. The
+  message names the source. A graph with no node, such as `digraph {}`, is not an error;
+- a source of D2 with more than one board. A board is one drawing, and `layers`,
+  `scenarios` and `steps` add boards to a source. Put each board into a file of its own.
 
 The DSL and `Expresso.Builder` give an error for the options `layout`, `edges`, `colors` and
 `font` of an `.svg` file. They also give an error for a layout of a different tool. The render
 gives an error for a font directory without a TTF file, without a regular file, or with more
 than one family.
 
-## The theme and the SVG file
+## Theme and SVG file
 
 The document holds the SVG as elements, and not as a picture. The rules of the theme and
 of [the css option](css-option.md) thus apply to the parts of the diagram.
@@ -584,7 +672,7 @@ the class `diagram-part`. The theme moves the `g` element, so the part keeps its
 A part inside a `text` element of the file, such as a `tspan`, can fade, dim and change
 its color. It cannot move or get an outline.
 
-## The watch mode
+## Watch mode
 
 The watch mode renders the deck again after a change to the SVG file, or to the source of a
 graph. It runs the tool of a graph again only after a change that changes the graph. See

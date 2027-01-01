@@ -188,7 +188,7 @@ defmodule Expresso.Presenter.SchemaTest do
              )
   end
 
-  test "a message can hold other keys, its time must be a number, its scheme a variant or null, and its fields the kinds of the state" do
+  test "a message and its fields can hold other keys, its time must be a number, its scheme a variant or null, and its fields the kinds of the state" do
     message = %{
       "expresso" => "position",
       "slide" => 2,
@@ -199,6 +199,7 @@ defmodule Expresso.Presenter.SchemaTest do
     }
 
     assert Check.check(Map.put(message, "from", "x"), :message) == :ok
+    assert Check.check(put_in(message, ["fields", "color"], true), :message) == :ok
     assert Check.check(%{message | "scheme" => "dark"}, :message) == :ok
     assert {:error, _message} = Check.check(%{message | "time" => "5"}, :message)
     assert {:error, _message} = Check.check(%{message | "scheme" => "sepia"}, :message)

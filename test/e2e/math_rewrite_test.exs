@@ -1,5 +1,5 @@
 defmodule Expresso.E2E.MathRewriteTest do
-  use Expresso.E2E, async: false
+  use Expresso.E2E, async: true
 
   # A β-reduction that a rewrite writes. At step 2, each f of the body and the
   # argument get a color. At step 3, the kept symbols move down from the first
@@ -61,6 +61,9 @@ defmodule Expresso.E2E.MathRewriteTest do
       page,
       "document.querySelector('.screen .math #{copy("arg@link-3")}').hasAttribute('data-placed')"
     )
+
+    # The slide opens at step 0, and step 1 shows the first line.
+    step(page, 1)
 
     black = color(page, ".hit-2")
     source = center(page, ~s([data-part="arg"]))

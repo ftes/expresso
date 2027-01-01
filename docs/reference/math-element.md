@@ -1,4 +1,4 @@
-# The math element
+# `math` element
 
 The `math` element shows a formula in MathML. The browser draws the formula with no script
 and no font file. The `tex` option takes the formula in LaTeX, and the render makes the
@@ -25,7 +25,7 @@ end
 `Expresso.Builder` takes the same argument and option, such as `math(~S"<math>...</math>")` and
 `math(tex: ~S"E = mc^2")`.
 
-## The options
+## Options
 
 | Option | Value | Effect |
 | --- | --- | --- |
@@ -65,7 +65,7 @@ line.
 
 Use the `~S` sigil for the LaTeX, so that Elixir does not change a `\`.
 
-## The parts of a formula
+## Parts of a formula
 
 A part is a sub-term of a formula with a name. Three commands of the LaTeX give a name:
 
@@ -87,7 +87,7 @@ end
   refuses a different name.
 - The MathML argument can give a part with the attribute `data-part` or `class`.
 
-## The steps of a part
+## Steps of a part
 
 A `part` entity of a `math` element gives a part its steps. It takes the overlay options, as
 a part of a diagram does: `at`, `effect` and the `on` entity with `state` and `set`.
@@ -260,7 +260,7 @@ end
 - The render gives an error for a copy of a copy to a set. Give each copy a copy of the
   source.
 
-## The lines of a derivation
+## Lines of a derivation
 
 A derivation has a line for each step, and the lines align on their relations, such as `=`
 or `→β`. A formula takes its lines in two forms.
@@ -275,16 +275,17 @@ slide "the proof" do
   math tex: ~S"""
   \begin{aligned}
     & \part{l1}{(a + b)^2} \\
-    \part{l2}{=} & \part{l2}{a^2 + 2ab + b^2}
+    \mathrel{\part{l2}{=}} & \part{l2}{a^2 + 2ab + b^2}
   \end{aligned}
   """
 end
 ```
 
 A cell of a row cannot be inside a group of a different cell. A part of a row thus names each
-cell, as `l2` does above.
+cell, as `l2` does above. Temml gives an operator that is alone in a part no space, so
+`\mathrel` around the part gives the `=` the space of a relation.
 
-### The line entity
+### `line` entity
 
 The `line` entity writes the aligned LaTeX for you. Its first argument is the relation in
 LaTeX, and the `tex` option is the term. The `why` option is the reason in a column at the
@@ -303,7 +304,7 @@ end
 
 | Option | Value | Effect |
 | --- | --- | --- |
-| The first argument | LaTeX, such as `"="` or `~S"\to_\beta"` | The relation of the line. The first line usually has none. |
+| The first argument | LaTeX, such as `"="` or `~S"\to_\beta"` | The relation of the line. It has the space of a relation in LaTeX before the term. The first line usually has none. |
 | `tex` | LaTeX | The term of the line. |
 | `why` | Plain text | The reason of the line. A character such as `&`, `%` or `{` shows as it is. |
 | `name` | A name | The name of the line's part. The default is `line1`, `line2` and so on. |
@@ -312,8 +313,11 @@ end
   `part "line2" do on 3, state: :alert end`. Its options add to the line.
 - The MathML of each cell in a line has the attribute `data-line` with the name of the
   line. A `\part` that is the whole term of a line thus keeps its own name.
-- `reveal true` on the `math` element shows each line at its own step. The first line shows at
-  the first step of the element. A `part` of the deck without an `at` option does not take a
+- The render puts the first argument into `\mathrel`, so a text, such as `~S"\text{is}"`, and
+  a `\part` around the relation also have the space. Do not add a space, such as `\;`, after
+  the relation, because the line then has two spaces.
+- `reveal true` on the `math` element shows each line at its own step. The slide opens at
+  step 0 with no line, and the first line shows at step 1. A `part` of the deck without an `at` option does not take a
   step.
 - A `math` element takes line entities, the MathML argument or the `tex` option, and one
   only.
@@ -551,7 +555,7 @@ The reduction makes the line `g\,(g\,x)`, with the relation `\to_\beta` and the 
 
 `docs/beta-reductions.md` gives the design.
 
-## The math font
+## Math font
 
 The deck option `math_font` gives the font of each `math` element. The document holds the
 font as a data URI, so a formula looks the same on each computer and needs no network.

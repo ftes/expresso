@@ -11,6 +11,9 @@ defmodule Expresso.Element.ImageTest do
 
   @png "test/fixtures/dot.png"
 
+  # The end of a length whose unit has a custom property in the style sheet.
+  @slide_unit ~r/[\d.](px|vw|s?vh)\s*\z/
+
   defmodule ImageDeck do
     use Expresso
 
@@ -102,24 +105,37 @@ defmodule Expresso.Element.ImageTest do
 
     test "writes the width option as a custom property on the root tag", %{document: document} do
       assert document |> LazyHTML.query("#slide-2 .image") |> LazyHTML.attribute("style") ==
-               ["--image-width: 60vw"]
+               ["--image-width: calc(60 * var(--vw))"]
     end
 
     test "writes no style attribute for an image with no width option", %{document: document} do
       assert count(document, "#slide-1 .image:not([style])") == 1
     end
 
-    test "writes a percentage width as a viewport unit" do
-      assert custom_property("60%") == "60vw"
+    # The speaker view sets `--vw` from the size of the present window, so the
+    # width is the same part of the slide in the two windows.
+    test "writes a percentage width as a part of the width of the slide" do
+      assert custom_property("60%") == "calc(60 * var(--vw))"
       assert custom_property("calc(50% + 10px)") == "calc(50% + 10px)"
     end
 
-    property "writes a percentage width as the same number of viewport units" do
+    property "writes a percentage width as the same number of the unit of the slide" do
       check all number <- CSS.number(),
                 head <- CSS.space(),
                 gap <- CSS.space(),
                 tail <- CSS.space() do
-        assert custom_property(head <> number <> gap <> "%" <> tail) == number <> "vw"
+        assert custom_property(head <> number <> gap <> "%" <> tail) ==
+                 "calc(#{number} * var(--vw))"
+      end
+    end
+
+    property "writes a width in vw, vh or svh as the same number of the unit of the slide" do
+      check all number <- CSS.number(),
+                unit <- member_of(["vw", "vh", "svh"]),
+                head <- CSS.space(),
+                tail <- CSS.space() do
+        assert custom_property(head <> number <> unit <> tail) ==
+                 "calc(#{number} * var(--#{unit}))"
       end
     end
 
@@ -138,7 +154,7 @@ defmodule Expresso.Element.ImageTest do
     end
 
     property "writes a width of another form without a change" do
-      check all width <- filter(CSS.other_width(), &(not String.ends_with?(&1, "px"))),
+      check all width <- filter(CSS.other_width(), &(not (&1 =~ @slide_unit))),
                 head <- CSS.space(),
                 tail <- CSS.space() do
         assert custom_property(head <> width <> tail) == head <> width <> tail
@@ -146,12 +162,12 @@ defmodule Expresso.Element.ImageTest do
     end
 
     # The DSL takes each string, and a width that is not CSS must also stay the
-    # same. A string with no percent sign is not one number in percent.
+    # same. A string with no percent sign and no unit is not one length.
     property "writes a value that is not CSS without a change" do
       check all width <-
                   filter(
                     string(:printable),
-                    &(not String.contains?(&1, "%") and not (&1 =~ "px"))
+                    &(not String.contains?(&1, "%") and not (&1 =~ @slide_unit))
                   ) do
         assert custom_property(width) == width
       end

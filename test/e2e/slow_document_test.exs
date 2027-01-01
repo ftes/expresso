@@ -1,7 +1,5 @@
 defmodule Expresso.E2E.SlowDocumentTest do
-  use Expresso.E2E, async: false
-
-  alias PlaywrightEx.Frame
+  use Expresso.E2E, async: true
 
   # The document of a deck holds each video file as a data URI in the element
   # `expresso-videos`, which comes after the presenter script. On a slow
@@ -104,8 +102,7 @@ defmodule Expresso.E2E.SlowDocumentTest do
   # Open an address, and return when the browser started to read the
   # document. `open/2` waits for the whole document.
   defp start(page, url) do
-    {:ok, _response} =
-      Frame.goto(page.main_frame.guid, timeout: @timeout, url: url, wait_until: "commit")
+    Page.goto!(page, url, timeout: @timeout, wait_until: :commit)
 
     assert_receive {:document, server}, @timeout
     {page, server}

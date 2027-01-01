@@ -2,7 +2,7 @@
 
 A step label is a short name for one step of a slide, such as "The restart". The speaker
 view shows the label of the current step after the position, and the menu of `m` shows
-the label of each step. See [The menu](presenter.md#the-menu).
+the label of each step. See [The menu](presenter.md#menu).
 
 ```elixir
 slide "restart" do
@@ -25,7 +25,7 @@ slide "restart" do
 end
 ```
 
-## The two forms
+## Two forms
 
 | Form | Where | The step that it names |
 | --- | --- | --- |
@@ -36,6 +36,10 @@ The two forms can name different steps of one slide. In the example, `labels` na
 1 and 2, and the pause names step 4. Step 3 has no label: the pause adds 1 to the counter
 of the slide, so no element shows first at step 3. See [`pause`](overlay-options.md#pause).
 
+The slide in the example has a step 0, because its list takes step 1. Step 0 has no label,
+because a label names a step from step 1. At step 0, the position reads "Slide 4 of 13, step
+0 of 4".
+
 A step with no label keeps the position alone, such as "Slide 4 of 13, step 3 of 4". A
 step with a label gets it after a colon, such as "Slide 4 of 13, step 4 of 4: The restart".
 
@@ -43,7 +47,7 @@ step with a label gets it after a colon, such as "Slide 4 of 13, step 4 of 4: Th
 `Builder.slide("restart", labels: ["The tree"], elements: [...])` and
 `Builder.pause(label: "The restart")`.
 
-## The errors
+## Errors
 
 The compiler gives an error for:
 

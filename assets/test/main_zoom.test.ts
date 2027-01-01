@@ -79,6 +79,8 @@ test("a click with the Alt key zooms to the element under the mouse, in the two 
   assert.equal(stopped, true);
   assert.deepEqual(zoom(), { scale: "2.2727", x: "-0.4091", y: "-0.4091" });
   assert.deepEqual(sent(), { x: 0.18, y: 0.18, width: 0.44, height: 0.44 });
+  const { slide, step } = last(opener) as { slide: number; step: number };
+  assert.deepEqual([slide, step], [1, 1]);
   assert.equal(page.location.hash, "#1.1");
 });
 
@@ -94,6 +96,18 @@ test("a click with the Alt key outside each element zooms by 2 around the point"
 
   assert.deepEqual(zoom(), { scale: "2", x: "-0.5", y: "-0.5" });
   assert.deepEqual(sent(), { x: 0.25, y: 0.25, width: 0.5, height: 0.5 });
+});
+
+// The box of the page after the transform is larger than the cut of the
+// page. The point at 0.9 of that box is on the notes or on the page of the
+// next step.
+test("a click with the Alt key outside the part of the slide that shows does nothing", () => {
+  const messages = opener.received.length;
+  const stopped = page.click({ ...on(0.9, 0.9), altKey: true });
+
+  assert.equal(stopped, false);
+  assert.deepEqual(zoom(), { scale: "2", x: "-0.5", y: "-0.5" });
+  assert.equal(opener.received.length, messages);
 });
 
 test("Escape shows the full slide, in the two windows", () => {
@@ -157,7 +171,7 @@ test("z turns the zoom on in the two windows, and a click then zooms", () => {
 });
 
 test("the next click shows the full slide while the zoom is on", () => {
-  page.click({ ...on(0.8, 0.8) });
+  page.click({ ...on(0.5, 0.5) });
 
   assert.equal(zoom(), null);
   assert.equal(sent(), null);
@@ -196,20 +210,31 @@ test("Escape turns the zoom off", () => {
 test("a message of the other window zooms this window, and sends no message", () => {
   const messages = opener.received.length;
   const area = { x: 0.5, y: 0, width: 0.5, height: 0.5 };
-  page.receive({ expresso: "zoom", area }, opener);
+  page.receive({ expresso: "zoom", slide: 1, step: 2, area }, opener);
 
   assert.deepEqual(zoom(), { scale: "2", x: "-1", y: "0" });
   assert.equal(opener.received.length, messages);
 
-  page.receive({ expresso: "zoom", area: null }, opener);
+  page.receive({ expresso: "zoom", slide: 1, step: 2, area: null }, opener);
   assert.equal(zoom(), null);
   assert.equal(opener.received.length, messages);
 });
 
 test("a message of the zoom from a different window has no effect", () => {
   const area = { x: 0.5, y: 0, width: 0.5, height: 0.5 };
-  page.receive({ expresso: "zoom", area }, fakeWindow());
+  page.receive({ expresso: "zoom", slide: 1, step: 2, area }, fakeWindow());
 
+  assert.equal(zoom(), null);
+});
+
+test("a message of the zoom for a different step has no effect", () => {
+  // The other window sent these messages before it got a change of the step.
+  const area = { x: 0.5, y: 0, width: 0.5, height: 0.5 };
+  page.receive({ expresso: "zoom", slide: 1, step: 1, area }, opener);
+  page.receive({ expresso: "zoom", slide: 2, step: 2, area }, opener);
+  page.receive({ expresso: "zoom", area }, opener);
+
+  assert.equal(page.location.hash, "#1.2");
   assert.equal(zoom(), null);
 });
 

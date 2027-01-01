@@ -1,18 +1,18 @@
-# The laser pointer
+# Laser pointer
 
 This document gives the design for the laser pointer of the presenter: a red dot that goes
 with the mouse during the talk. The code contains this design. Issue #397 asked for it.
-The document records ten decisions, and each is settled. Its last section, "The result",
+The document records ten decisions, and each is settled. Its last section, "Result",
 tells what changed during the work.
 
-## The problem
+## Problem
 
 The `shape` element marks a part of a slide, but the author must plan each mark before
 the talk. During a question, the presenter had no way to point at a line of code or at a
 bar of a chart. PowerPoint, Keynote and Google Slides each have a laser pointer. The
 cursor of the system is small, and it is hard to see on a projector.
 
-## The plan
+## Plan
 
 1. The presenter program gets the field `laser` of the state, and the key `l` changes
    it, in the present view and in the speaker view.
@@ -23,7 +23,7 @@ cursor of the system is small, and it is hard to see on a projector.
 4. While the pointer is on, the script puts the dot at the mouse, and it sends the place
    of the dot to the other window.
 
-## The decisions
+## Decisions
 
 Each decision is settled.
 
@@ -38,9 +38,14 @@ Each decision is settled.
    step. A dot that stays on moves on the screen with each move of the mouse, also when
    the presenter does not point. The key `d` has the same rule.
 5. **The place is a part of the slide, from 0 to 1.** The window of the audience and the
-   speaker view have different sizes, and the speaker view shows the slide at 60% of its
-   size. A place in pixels is correct in one window only. The box of the slide is the
-   window in the present view, and the page of the current step in the speaker view.
+   speaker view have different sizes, and the speaker view shows the slide at a part of
+   its size. A place in pixels is correct in one window only. The box of the slide is the
+   window in the present view, and the page of the current step in the speaker view. A
+   part of the box holds the same content in the two windows only when the two boxes have
+   the same layout. Thus the present view sends its size in CSS pixels to the speaker
+   view, and the speaker view lays out the page at that size and scales it to its place.
+   Issue #639 found that the page of the speaker view had its own layout, and the same
+   part then held different content.
 6. **A message of its own, with no time.** The message of the position holds a time, and
    a window refuses an older message. The dot moves at each frame, and its place is not a
    part of the state. The message `pointer` holds only `x` and `y`, and the decoder of
@@ -58,7 +63,7 @@ Each decision is settled.
 10. **The dot is decoration.** It has `aria-hidden`, and a screen reader reads no change.
     The overview, the menu, a black screen, the handout view and paper show no dot.
 
-## The result
+## Result
 
 The code follows the plan, with these changes:
 
@@ -71,6 +76,17 @@ The code follows the plan, with these changes:
 4. **The fake page of the tests has the box of the slide.** The tests of `main.ts` give
    the present view the size of the window, and the page of the current step a box of
    its own.
+5. **The browser does not drag an image or a link.** A drag that started on an image or
+   on a link was a drag of the browser, and the dot stopped. Issue #631 found this
+   defect. While the laser pointer or the drawing is on, `main.ts` stops the event
+   `dragstart`.
 
-`docs/reference/presenter.md` has the section "The laser pointer", and
+6. **The speaker view has the layout of the present window.** The message `size` gives
+   the width and the height of the present window. The page of the current step then has
+   that width and height, with the font size that the present view has, and the style
+   sheet scales it to its place with `zoom`. A length of a slide in percent, in `vw` or in
+   `vh` uses the custom properties `--vw`, `--vh` and `--svh`, which this page sets from the
+   same size. Before the first message, the speaker view keeps its own layout.
+
+`docs/reference/presenter.md` has the section "Laser pointer", and
 `docs/how-to/present-a-deck.md` has the section "Point at a part of a slide".

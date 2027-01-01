@@ -10,11 +10,8 @@ defmodule Expresso.MixProject do
       compilers: [:presenter] ++ Mix.compilers(),
       elixirc_paths: elixirc_paths(Mix.env()),
       deps: deps(),
-      releases: releases(),
-      # MDEx has `runtime: false`, so it is not an application of Expresso.
-      # The compiler then writes a warning for a call to it, and Dialyzer does
-      # not know it. `Expresso.Notes` makes sure that MDEx is available.
-      elixirc_options: [no_warn_undefined: [MDEx]],
+      aliases: aliases(),
+      elixirc_options: elixirc_options(Mix.env()),
       dialyzer: [plt_core_path: "_build/#{Mix.env()}", plt_add_apps: [:mix, :mdex]],
       docs: docs(),
       usage_rules: usage_rules()
@@ -40,9 +37,10 @@ defmodule Expresso.MixProject do
       main: "readme",
       source_url: "https://github.com/rellen/expresso",
       homepage_url: "https://rellen.github.io/expresso/",
-      # `docs/architecture.md` names this function of Mix, which has no
-      # documentation. This option tells ExDoc to write the name with no link.
-      skip_code_autolink_to: ["Mix.Tasks.Help.run/1"],
+      # `docs/architecture.md` names these two. The function of Mix has no
+      # documentation, and the compiler is in this file, so it has no page in
+      # the site. This option tells ExDoc to write each name with no link.
+      skip_code_autolink_to: ["Mix.Tasks.Help.run/1", "Mix.Tasks.Compile.Presenter"],
       extras: [
         "README.md",
         "docs/tutorials/make-your-first-deck.md",
@@ -103,6 +101,7 @@ defmodule Expresso.MixProject do
         "docs/reference/description-option.md",
         "docs/reference/link-preview-options.md",
         "docs/reference/slide-size.md",
+        "docs/reference/scale-option.md",
         "docs/reference/morph-option.md",
         "docs/reference/overlay-options.md",
         "docs/reference/step-labels.md",
@@ -110,7 +109,9 @@ defmodule Expresso.MixProject do
         "docs/reference/background-option.md",
         "docs/reference/goto-option.md",
         "docs/reference/hidden-option.md",
+        "docs/reference/reveal-with-slide-option.md",
         "docs/reference/advance-option.md",
+        "docs/reference/time-option.md",
         "docs/reference/text-box-element.md",
         "docs/reference/text-area-element.md",
         "docs/reference/image-element.md",
@@ -159,40 +160,24 @@ defmodule Expresso.MixProject do
   defp elixirc_paths(:dev), do: ["lib", "tools"]
   defp elixirc_paths(_env), do: ["lib"]
 
+  # MDEx has `runtime: false`, so it is not an application of Expresso.
+  # The compiler then writes a warning for a call to it, and Dialyzer does
+  # not know it. `Expresso.Notes` makes sure that MDEx is available.
+  #
+  # A warning of the compiler makes `mix test` fail. See "Warnings in
+  # `mix test`" in `docs/development/checks.md`.
+  defp elixirc_options(:test), do: [warnings_as_errors: true] ++ elixirc_options(:dev)
+  defp elixirc_options(_env), do: [no_warn_undefined: [MDEx]]
+
+  defp aliases, do: [test: "test --warnings-as-errors"]
+
   # Run `mix help compile.app` to read about applications.
   def application do
     [
       # `inets` gives `:httpd`, the web server of the watch mode.
-      extra_applications: [:logger, :inets],
-      mod: {Expresso.BurritoEntryPoint, []}
-    ]
-  end
-
-  # Zigler writes the library of each NIF in `tools/` to `priv/lib`, and the
-  # release copies `priv`. The binary does not use these libraries, so this step
-  # removes them before Burrito wraps the release.
-  defp drop_tool_libraries(release) do
-    release.path
-    |> Path.join("lib/expresso-*/priv/lib")
-    |> Path.wildcard()
-    |> Enum.each(&File.rm_rf!/1)
-
-    release
-  end
-
-  def releases do
-    [
-      expresso_cli_app: [
-        steps: [:assemble, &drop_tool_libraries/1, &Burrito.wrap/1],
-        burrito: [
-          targets: [
-            macos_x86: [os: :darwin, cpu: :x86_64],
-            macos_arm: [os: :darwin, cpu: :aarch64],
-            linux_x86: [os: :linux, cpu: :x86_64],
-            linux_arm: [os: :linux, cpu: :aarch64]
-          ]
-        ]
-      ]
+      # `Expresso.MediaFiles`, `Expresso.Element.Diagram.Cache` and
+      # `Expresso.Watch.Files` call `:crypto.hash`.
+      extra_applications: [:logger, :inets, :crypto]
     ]
   end
 
@@ -205,7 +190,6 @@ defmodule Expresso.MixProject do
       {:phoenix_html, "~> 4.3"},
       {:temple, "~> 0.14"},
       {:mdex, "~> 0.14", runtime: false},
-      {:burrito, "~> 1.6"},
       {:esbuild, "~> 0.10", runtime: false},
       {:eqrcode, "~> 0.2"},
       {:makeup, "~> 1.2"},
@@ -227,7 +211,7 @@ defmodule Expresso.MixProject do
       {:sourceror, "~> 1.0", only: [:dev, :test], runtime: false},
       {:stream_data, "~> 1.2", only: [:dev, :test], runtime: false},
       {:lazy_html, "~> 0.1.13", only: :test},
-      {:playwright_ex, "~> 0.12", optional: true},
+      {:playwright, "~> 1.66.0", hex: :playwright_ex, optional: true},
       {:zigler, "~> 0.16", only: [:dev, :test], runtime: false},
       {:credo, ">= 0.0.0", only: :dev, runtime: false},
       {:doctor, ">= 0.0.0", only: :dev, runtime: false},

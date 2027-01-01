@@ -32,7 +32,13 @@ import type { State } from "./state.ts";
 // A key, a click or a swipe. A click holds the commands of the element under
 // the click, such as a page of the overview, or `null`.
 export type Event =
-  | Readonly<{ kind: "key"; key: string }>
+  | Readonly<{
+      kind: "key";
+      key: string;
+      code?: string;
+      // True for a key that the user holds, from the second event on.
+      repeat?: boolean;
+    }>
   | Readonly<{
       kind: "click";
       region: Region;
@@ -65,13 +71,58 @@ export function helpMode(program: Program, state: State): string | undefined {
   return modeOf(program, { ...state, blank: false, help: false })?.name;
 }
 
+// The commands of a key in a mode, or `undefined`. The lookup tries these
+// names in order:
+//
+// 1. The value of `KeyboardEvent.key`, as it is.
+// 2. The same value in lower case, when it is one character. Caps Lock and the
+//    Shift key give an upper-case letter.
+// 3. The Latin letter of `KeyboardEvent.code`, such as `b` for `KeyB`, when
+//    the value of the key is not a Latin letter. A Cyrillic layout gives such
+//    a value. A Latin layout with another arrangement, such as Dvorak, does
+//    not use this step.
+function keyed(
+  mode: Mode,
+  key: string,
+  code: string | undefined,
+): readonly Command[] | undefined {
+  const found = mode.keys.get(key);
+  if (found !== undefined || Array.from(key).length !== 1) {
+    return found;
+  }
+  const lower = key.toLowerCase();
+  const folded = mode.keys.get(lower);
+  if (folded !== undefined || /^[a-z]$/.test(lower)) {
+    return folded;
+  }
+  const letter = /^Key([A-Z])$/.exec(code ?? "")?.[1];
+  return letter === undefined ? undefined : mode.keys.get(letter.toLowerCase());
+}
+
+// The commands that a held key runs again. They move a step, a slide or a
+// cursor, so a held key moves on. `clear` is in the list because the option
+// `each` adds it to each key of a mode.
+const REPEATED = new Set(["step", "select_by", "move", "clear"]);
+
+// The commands of a held key, from its second event on. A key that moves holds
+// its commands. Each other key, and the event that closes a black screen or
+// the list of keys, runs no command: a held `b` must not show the black screen
+// and close it again, and a held `f` must not switch the full screen on and
+// off.
+function repeated(commands: readonly Command[]): readonly Command[] {
+  return commands.every((each) => REPEATED.has(each[0])) ? commands : [];
+}
+
 function commandsOf(mode: Mode, event: Event): readonly Command[] {
+  const held = event.kind === "key" && event.repeat === true;
   if (mode.any !== null) {
-    return mode.any;
+    return held ? [] : mode.any;
   }
   switch (event.kind) {
-    case "key":
-      return mode.keys.get(event.key) ?? mode.other ?? [];
+    case "key": {
+      const commands = keyed(mode, event.key, event.code) ?? mode.other ?? [];
+      return held ? repeated(commands) : commands;
+    }
     case "click":
       if (mode.element !== null && event.element !== null) {
         return [...mode.element, ...event.element];
@@ -199,11 +250,11 @@ function goto(state: State, index: number, deck: Deck): State {
 }
 
 function gotoSlide(state: State, slide: number, deck: Deck): State {
-  const index = indexOf(deck, slide, 1);
+  const index = deck.slides[slide - 1]?.first;
   return index === undefined ? state : { ...state, index };
 }
 
-// Go to step 1 of the slide of the talk with a number. A hidden slide has no
+// Go to the first step of the slide of the talk with a number. A hidden slide has no
 // number, and a number that no slide has makes no change.
 function gotoNumber(state: State, number: number, deck: Deck): State {
   const index = indexOfNumber(deck, number);
@@ -245,17 +296,17 @@ function position(
 
 // The fragment of the address for a state, such as `#4.2` for step 2 of slide
 // 4. A reload of the document then shows the same step. A deck with no slide
-// returns `#1.1`.
+// returns `#1.1`. A slide with a step 0 returns `#4.0` for that step.
 export function toHash(state: State, deck: Deck): string {
   const entry = current(state, deck);
   return `#${entry?.slide ?? 1}.${entry?.step ?? 1}`;
 }
 
-// Go to the slide and the step of a fragment. The fragment `#4` is step 1 of
-// slide 4, and a fragment removes a black or a white screen. A step that the
+// Go to the slide and the step of a fragment. The fragment `#4` is the first
+// step of slide 4, and a fragment removes a black or a white screen. A step that the
 // slide does not have becomes its nearest step, so `#4.9` on a slide of 3
-// steps is step 3 of slide 4. A fragment with a slide that the deck does not have makes no
-// change.
+// steps is step 3 of slide 4, and `#4.0` is step 1 of a slide with no step 0.
+// A fragment with a slide that the deck does not have makes no change.
 export function fromHash(
   program: Program,
   state: State,
@@ -267,9 +318,15 @@ export function fromHash(
     return state;
   }
   const slide = Number(match[1]);
-  const step = match[2] === undefined ? 1 : Number(match[2]);
-  const steps = deck.slides[slide - 1]?.steps;
-  const near = steps === undefined ? step : Math.min(Math.max(step, 1), steps);
+  const found = deck.slides[slide - 1];
+  const step = match[2] === undefined ? 0 : Number(match[2]);
+  const near =
+    found === undefined
+      ? step
+      : Math.min(
+          Math.max(step, found.first_step),
+          found.first_step + found.steps - 1,
+        );
   return position(
     program,
     state,
@@ -308,6 +365,22 @@ export type Transition = Readonly<{
   direction: "forward" | "back";
 }>;
 
+// Tell if a move goes from the last step of the talk to the first step.
+function loops(before: State, after: State, deck: Deck): boolean {
+  return (
+    slideOf(after, deck) < slideOf(before, deck) &&
+    deck.steps[before.index]?.next === after.index
+  );
+}
+
+// The number of the slide that gives the kind of the transition and the mode
+// of the morph between two states. `transition` gives the rule.
+export function border(before: State, after: State, deck: Deck): number {
+  const from = slideOf(before, deck);
+  const to = slideOf(after, deck);
+  return loops(before, after, deck) ? to : Math.max(from, to);
+}
+
 // The transition between two states, or null for no transition. Only a move to
 // a different slide in the present view has a transition. A change of the step,
 // a black screen, the overview, the menu and the list of keys have no
@@ -336,11 +409,11 @@ export function transition(
   if (from === to || quiet(before) || quiet(after)) {
     return null;
   }
-  const loop = to < from && deck.steps[before.index]?.next === after.index;
-  const border = loop ? to : Math.max(from, to);
-  const kind: Kind = deck.slides[border - 1]?.transition ?? "fade";
+  const kind: Kind =
+    deck.slides[border(before, after, deck) - 1]?.transition ?? "fade";
   if (kind === "none") {
     return null;
   }
-  return { kind, direction: to > from || loop ? "forward" : "back" };
+  const forward = to > from || loops(before, after, deck);
+  return { kind, direction: forward ? "forward" : "back" };
 }

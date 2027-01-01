@@ -40,7 +40,7 @@ defmodule Expresso.TocElementTest do
     document = document(deck)
     links = LazyHTML.query(document, "#slide-1 .toc a.goto")
 
-    assert LazyHTML.attribute(links, "href") == ["#2.1", "#3.1", "#5.1"]
+    assert LazyHTML.attribute(links, "href") == ["#2", "#3", "#5"]
     assert LazyHTML.attribute(links, "data-link") == ["0", "1", "2"]
 
     assert document |> LazyHTML.query("#expresso-links") |> LazyHTML.text() |> JSON.decode!() ==
@@ -49,6 +49,34 @@ defmodule Expresso.TocElementTest do
     assert document |> LazyHTML.query("#slide-1 nav.toc") |> LazyHTML.attribute("aria-label") == [
              "Contents"
            ]
+  end
+
+  # The toc of slide 2 is in a text box. The slide has two steps, so the
+  # handout view has two pages for it.
+  test "a toc is a landmark in the present view, and a group in each copy of its slide" do
+    box = Builder.text_box(elements: [Builder.toc()])
+    later = Builder.text_area(text: "Later", at: 2)
+
+    document =
+      [
+        Builder.slide("contents", elements: [Builder.toc()]),
+        Builder.slide("one", section: "One", elements: [box, later])
+      ]
+      |> Builder.deck(name: "copies")
+      |> document()
+
+    names = fn selector ->
+      document |> LazyHTML.query(selector) |> LazyHTML.attribute("aria-label")
+    end
+
+    assert names.(".screen nav.toc") == ["Contents", "Contents"]
+    assert count(document, ".screen .toc") == 2
+
+    for {copies, number} <- [{".handout", 3}, {"#menu", 2}] do
+      assert names.("#{copies} div.toc[role=group]") == List.duplicate("Contents", number)
+      assert count(document, "#{copies} .toc") == number
+      assert texts(document, "#{copies} .toc > ol > li > a") == List.duplicate("One", number)
+    end
   end
 
   test "a toc before the first section marks no entry" do
@@ -161,5 +189,27 @@ defmodule Expresso.TocElementTest do
     document = document(deck)
     assert texts(document, "#slide-1 .toc-link") == ["<b>A</b>"]
     assert count(document, "#slide-1 .toc-link:not(:has(b))") == 1
+  end
+
+  test "a toc link goes to step 0 of a slide that has a step 0" do
+    list = Builder.list(reveal: true, elements: [Builder.item("A"), Builder.item("B")])
+
+    deck =
+      Builder.deck(
+        [
+          Builder.slide("contents", elements: [Builder.toc()]),
+          Builder.slide("part", section: "Part", elements: [list])
+        ],
+        name: "zero"
+      )
+
+    document = document(deck)
+    [link] = document |> LazyHTML.query("#slide-1 .toc a.goto") |> Enum.to_list()
+
+    assert LazyHTML.attribute(link, "href") == ["#2"]
+
+    # Slide 1 has index 0, and slide 2 has the indexes 1, 2 and 3 from step 0.
+    assert document |> LazyHTML.query("#expresso-links") |> LazyHTML.text() |> JSON.decode!() ==
+             [[["goto", 1]]]
   end
 end

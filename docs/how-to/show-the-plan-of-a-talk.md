@@ -13,7 +13,7 @@ the next slide with a `section` option, so the other slides of a section need no
 
 Write a `toc` element on the agenda slide. The toc lists each section, with a link to its
 first slide. The `reveal` option shows one entry at each step, so you can say a few words
-about each section before the next entry shows:
+about each section before the next entry shows. The slide opens at step 0 with no entry:
 
 ```elixir
 defmodule Examples.Toc do
@@ -51,7 +51,10 @@ end
 Examples.Toc
 ```
 
-![The agenda shows the first section, then each later section at the next step](https://raw.githubusercontent.com/rellen/expresso/media/toc.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/toc-dark.gif">
+  <img alt="The agenda shows the first section, then each later section at the next step" src="https://raw.githubusercontent.com/rellen/expresso/media/toc.gif">
+</picture>
 
 Add `dim true` to dim each entry when the next entry shows. The audience then reads the
 newest entry:
@@ -100,7 +103,10 @@ end
 Examples.TocRecap
 ```
 
-![The recap marks each section in turn with the accent color, and dims the other sections](https://raw.githubusercontent.com/rellen/expresso/media/toc-recap.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/toc-recap-dark.gif">
+  <img alt="The recap marks each section in turn with the accent color, and dims the other sections" src="https://raw.githubusercontent.com/rellen/expresso/media/toc-recap.gif">
+</picture>
 
 A click on an entry in the present view goes to the first slide of its section. Use it to
 answer a question about an earlier part of the talk.
@@ -170,7 +176,10 @@ end
 Examples.TocProgress
 ```
 
-![Four tables of contents on the slide of the third section, one for each value of progress](https://raw.githubusercontent.com/rellen/expresso/media/toc-progress.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/toc-progress-dark.png">
+  <img alt="Four tables of contents on the slide of the third section, one for each value of progress" src="https://raw.githubusercontent.com/rellen/expresso/media/toc-progress.png">
+</picture>
 
 ## Show the section in the header of each slide
 

@@ -1,7 +1,5 @@
 defmodule Expresso.E2E.StatTest do
-  use Expresso.E2E, async: false
-
-  alias PlaywrightEx.{Browser, BrowserContext}
+  use Expresso.E2E, async: true
 
   # A first slide, then a stat that counts when its slide shows and a stat
   # that counts at step 2. The last slide has two numbers with more than six
@@ -59,6 +57,27 @@ defmodule Expresso.E2E.StatTest do
           end
         end
       end
+    end
+  end
+
+  # Issue #696. A stat with `at` and a stat with no `at`, then a last slide.
+  defmodule BackDeck do
+    use Expresso
+
+    slide "stats" do
+      stat 1250 do
+        label "orders"
+        count true
+      end
+
+      stat 4.2 do
+        count true
+        at from: 2
+      end
+    end
+
+    slide "after" do
+      heading "After"
     end
   end
 
@@ -125,16 +144,8 @@ defmodule Expresso.E2E.StatTest do
   end
 
   describe "with motion" do
-    setup %{browser: browser, tmp_dir: tmp_dir} do
-      {:ok, context} =
-        Browser.new_context(browser.guid,
-          timeout: 10_000,
-          viewport: %{width: 1280, height: 720},
-          reduced_motion: "no-preference"
-        )
-
-      on_exit(fn -> BrowserContext.close(context.guid, timeout: 10_000) end)
-      {:ok, page} = BrowserContext.new_page(context.guid, timeout: 10_000)
+    @describetag Test.use(reduced_motion: :no_preference)
+    setup %{page: page, tmp_dir: tmp_dir} do
       %{slow: page, url: render(Deck, tmp_dir)}
     end
 
@@ -190,6 +201,46 @@ defmodule Expresso.E2E.StatTest do
 
       finish_animations(page, "#slide-3")
       wait_for_texts(page, @big, ["1,234,567", "12,345.67"])
+    end
+
+    # Issue #696. A step back into a slide shows the value of a stat with `at`
+    # at once, and a stat with no `at` still counts.
+    test "a step back into a slide shows a stat with at at once, and a stat with no at counts",
+         %{slow: page, tmp_dir: tmp_dir} do
+      page = page |> open(render(BackDeck, tmp_dir, "back")) |> slow_motion(10)
+      press(page, "j")
+      assert position(page) == "1.2"
+      finish_animations(page, "#slide-1")
+      wait_for_texts(page, "#slide-1 .stat-number", ["1,250", "4.2"])
+
+      press(page, "j")
+      wait_for_position(page, "2.1")
+      press(page, "k")
+      wait_for_position(page, "1.2")
+
+      assert animations(page, "#slide-1 figure:nth-of-type(2) .stat-count") == 0
+      assert animations(page, "#slide-1 figure:nth-of-type(1) .stat-count") > 0
+
+      wait_for_texts(page, "#slide-1 .stat-number", ["0", "4.2"])
+    end
+
+    # Issue #697. A copy of a slide shows when its view opens, and it does
+    # not count.
+    for {key, view, copies, texts} <- [
+          {"p", "handout view", ~s|.handout-page[data-slide="2"][data-step="2"]|,
+           ["1,250", "4.2"]},
+          {"o", "overview", ~s|.handout-page[data-slide="2"][data-thumbnail]|, ["1,250", "4.2"]},
+          {"m", "menu", "#menu .menu-thumb", ["1,250", "4.2", "1,234,567", "12,345.67"]}
+        ] do
+      test "the #{view} shows the value of each stat at once", %{slow: page, url: url} do
+        page = page |> open(url <> "#2.2") |> slow_motion(10)
+        finish_animations(page, "#slide-2")
+        wait_for_texts(page, @numbers, ["1,250", "4.2"])
+
+        press(page, unquote(key))
+        assert animations(page, "#{unquote(copies)} .stat-count") == 0
+        wait_for_texts(page, "#{unquote(copies)} .stat-number", unquote(texts))
+      end
     end
   end
 end

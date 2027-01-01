@@ -1,14 +1,20 @@
 import { test, before } from "node:test";
 import assert from "node:assert/strict";
-import { fakePage, fakeWindow, last, SCREEN_BOX, SPEAKER_BOX } from "./page.ts";
+import { element, fakePage, fakeWindow, last, SPEAKER_BOX } from "./page.ts";
 import { position } from "./messages.ts";
 
 // The speaker view of a deck with two slides. Slide 1 has two steps. The
 // present view opened this window, so each message of the pointer goes to
 // it. The page of the current step is at `SPEAKER_BOX`. The tests run in
-// sequence on the same page.
+// sequence on the same page. The deck has one link of the `goto` option, to
+// slide 2.
 const opener = fakeWindow();
-const page = fakePage([2, 1], { search: "?speaker", hash: "#1.1", opener });
+const page = fakePage([2, 1], {
+  search: "?speaker",
+  hash: "#1.1",
+  opener,
+  links: [[["goto", 2]]],
+});
 
 before(async () => {
   await import("../src/main.ts");
@@ -76,6 +82,24 @@ test("a click does not change the step while the pointer is on", () => {
   assert.deepEqual(dot(), { left: "550px", top: "200px" });
 });
 
+test("a click on a link does not follow the link while the pointer is on", () => {
+  const link = element("", "goto", { link: "0" });
+
+  assert.equal(page.click({ clientX: 1000, link }), true);
+  assert.equal(page.click({ clientX: 1000, inside: "a[href]" }), true);
+  assert.equal(page.location.hash, "#1.1");
+});
+
+test("a click on a link of the `goto` option does not follow it while the pointer is on", () => {
+  const written = page.written.length;
+  const link = element("", "goto", { link: "0" });
+
+  assert.equal(page.click({ clientX: 1000, link }), true);
+  assert.equal(page.written.length, written);
+  assert.equal(page.location.hash, "#1.1");
+  assert.equal(page.body.dataset.laser, "true");
+});
+
 test("a swipe does not change the step while the pointer is on", () => {
   page.swipe({ x: 500, y: 100 }, { x: 100, y: 100 });
 
@@ -104,6 +128,26 @@ test("a message with a place outside the slide, or from a different window, move
 
   page.receive({ expresso: "pointer", x: 0.5, y: 0.5 }, fakeWindow());
   assert.equal(dot(), null);
+});
+
+// The zoom to the middle of the slide shows the part from 0.25 to 0.75. The
+// box of the page after the transform is larger, and the point at 0.9 of that
+// box is on the notes or on the page of the next step.
+test("with a zoom, the dot shows only on the part of the slide that shows", () => {
+  const area = { x: 0.25, y: 0.25, width: 0.5, height: 0.5 };
+  page.receive({ expresso: "zoom", slide: 1, step: 1, area }, opener);
+
+  page.point(on(0.5, 0.5));
+  assert.deepEqual(dot(), { left: "400px", top: "200px" });
+
+  page.point(on(0.9, 0.9));
+  assert.equal(dot(), null);
+  assert.deepEqual(last(opener), { expresso: "pointer", x: null, y: null });
+
+  page.receive({ expresso: "pointer", x: 0.1, y: 0.5 }, opener);
+  assert.equal(dot(), null);
+
+  page.receive({ expresso: "zoom", slide: 1, step: 1, area: null }, opener);
 });
 
 test("the next step turns the pointer off, and the dot goes away", () => {
@@ -147,5 +191,4 @@ test("the list of keys shows the key of the pointer", () => {
   assert.ok(
     row?.text.startsWith("Laser pointer on or off, in the two windows."),
   );
-  assert.deepEqual(SCREEN_BOX.width, 1200);
 });

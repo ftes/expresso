@@ -27,7 +27,7 @@ defmodule Expresso.CopiesTest do
     assert Copies.next() == 2
   end
 
-  # The binary of Burrito and `Expresso.main/2` render a deck in different VMs.
+  # Two VMs can render the same deck.
   # Other work in the VM of `mix test`, such as the download of a NIF, takes
   # numbers of the VM first.
   test "a deck with a diagram and an arrow gives the same document after other work" do

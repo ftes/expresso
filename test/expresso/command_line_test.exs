@@ -150,7 +150,7 @@ defmodule Expresso.CommandLineTest do
 
   # `OptionParser` reads these four arguments in a different way, so these
   # tests keep the rule of the command: each argument that starts with `-` is
-  # an option. See "The two commands" in `docs/architecture.md`.
+  # an option. See "Command line" in `docs/architecture.md`.
   describe "parse/1 with --check" do
     test "gives the level, the input and the output in any order of the arguments" do
       assert CommandLine.parse(["deck.exs", "--check"]) == {:check, :basic, "deck.exs", nil, []}

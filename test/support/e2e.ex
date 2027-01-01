@@ -8,11 +8,11 @@ defmodule Expresso.E2E do
   excludes that tag, so `mix test` does not start a browser. `mix test --only
   e2e` runs these tests. `docs/development/browser-tests.md` gives the setup.
 
-  Each module starts one Playwright connection and one browser. Each test gets
-  a new browser context and a new page, so no state goes from one test to the
-  next. The context emulates reduced motion, and the theme then sets each
-  duration to zero. Therefore a test can read a style immediately after a key
-  press. A test with motion makes its own context, and it reads a change with
+  Each test gets a new browser context and a new page, so no state goes from
+  one test to the next. The context emulates reduced motion, and the theme then
+  sets each duration to zero. Therefore a test can read a style immediately
+  after a key press. A test with motion has the tag
+  `@tag Test.use(reduced_motion: :no_preference)`, and it reads a change with
   `slow_motion/2`, `pause_animations/3` and `finish_animations/2`.
 
   The environment variable `EXPRESSO_CHROMIUM` gives the path of a Chromium
@@ -22,19 +22,22 @@ defmodule Expresso.E2E do
 
   use ExUnit.CaseTemplate
 
-  alias PlaywrightEx.{Browser, BrowserContext, Connection, EventWaiter, Frame, Page}
+  alias Playwright.{
+    Browser,
+    BrowserContext,
+    Clock,
+    Expect,
+    Keyboard,
+    Locator,
+    Mouse,
+    Page,
+    Touchscreen
+  }
 
-  @timeout 10_000
-
-  # The time in milliseconds for the start of Playwright and of Chromium in
-  # `setup_all`. `mix check` runs the browser tests while the release and the
-  # dependency test compile, and in one run Chromium did not end its start in
-  # 10 seconds. A start usually takes less than 1 second, so this time limits
-  # only a start that hangs.
-  @start 60_000
-
-  using do
+  using opts do
     quote do
+      use Playwright.Case, unquote(opts)
+
       import Expresso.E2E
 
       @moduletag :e2e
@@ -42,56 +45,42 @@ defmodule Expresso.E2E do
     end
   end
 
-  setup_all do
-    start_supervised!(
-      {PlaywrightEx.Supervisor, timeout: @start, executable: "node_modules/playwright/cli.js"}
-    )
-
-    launch =
-      Shoddy.Keywords.put_present(
-        [timeout: @start, headless: true],
-        :executable_path,
-        System.get_env("EXPRESSO_CHROMIUM")
-      )
-
-    {:ok, browser} = PlaywrightEx.launch_browser(:chromium, launch)
-    %{browser: browser}
-  end
-
-  setup %{browser: browser} do
-    {:ok, context} =
-      Browser.new_context(browser.guid,
-        timeout: @timeout,
-        viewport: %{width: 1280, height: 720},
-        reduced_motion: "reduce"
-      )
-
-    {:ok, page} = BrowserContext.new_page(context.guid, timeout: @timeout)
-    on_exit(fn -> BrowserContext.close(context.guid, timeout: @timeout) end)
-    %{context: context, page: page}
-  end
-
   @doc """
-  Make a page with its own browser context, for a test that needs a window
-  size or a preference of the user that is not the one of `setup`
+  Make a page with its own browser context, for a test that needs a second
+  window with other options than its page
 
   The options are the options of a context of Playwright, such as
-  `viewport: %{width: 640, height: 360}`, `forced_colors: "active"`,
-  `color_scheme: :dark` or `contrast: "more"`. The context closes at the end
-  of the test.
+  `viewport: %{width: 640, height: 360}`, `forced_colors: :active`,
+  `color_scheme: :dark` or `contrast: :more`. The context starts from the
+  options of the test, and the runner closes it at the end of the test.
   """
   @spec new_page(map(), keyword()) :: map()
   def new_page(browser, options) do
-    defaults = [
-      timeout: @timeout,
-      viewport: %{width: 1280, height: 720},
-      reduced_motion: "reduce"
-    ]
+    browser |> Browser.new_context!(options) |> BrowserContext.new_page!()
+  end
 
-    {:ok, context} = Browser.new_context(browser.guid, Keyword.merge(defaults, options))
-    ExUnit.Callbacks.on_exit(fn -> BrowserContext.close(context.guid, timeout: @timeout) end)
-    {:ok, page} = BrowserContext.new_page(context.guid, timeout: @timeout)
-    page
+  @doc """
+  Return the reason to skip a test that needs a light native theme, or `nil`
+
+  In forced colors, Chromium inverts the icons of the audio controls when its
+  native theme is dark. A test can set the color scheme of a page, but not the
+  native theme, and no argument of Chromium makes the native theme light. On
+  macOS, the native theme is the appearance of the system, so the function
+  returns a reason while macOS is in the dark appearance. On each other
+  system, it returns `nil`. Give the result to `@tag skip:` in the module of
+  the test. `docs/development/browser-tests.md` gives the details.
+  """
+  @spec dark_native_theme() :: String.t() | nil
+  def dark_native_theme do
+    with {:unix, :darwin} <- :os.type(),
+         {"Dark" <> _rest, 0} <-
+           System.cmd("defaults", ["read", "-g", "AppleInterfaceStyle"], stderr_to_stdout: true) do
+      "macOS is in the dark appearance, and Chromium then inverts the icons of the audio " <>
+        "controls in forced colors. Select the light appearance to run this test. " <>
+        "See docs/development/browser-tests.md."
+    else
+      _light -> nil
+    end
   end
 
   @doc """
@@ -116,7 +105,7 @@ defmodule Expresso.E2E do
   """
   @spec open(map(), String.t()) :: map()
   def open(page, url) do
-    {:ok, _response} = Frame.goto(page.main_frame.guid, timeout: @timeout, url: url)
+    Page.goto!(page, url)
     page
   end
 
@@ -125,9 +114,7 @@ defmodule Expresso.E2E do
   """
   @spec press(map(), String.t()) :: map()
   def press(page, key) do
-    {:ok, _result} =
-      Frame.press(page.main_frame.guid, timeout: @timeout, selector: "body", key: key)
-
+    page |> Page.locator("body") |> Locator.press!(key)
     page
   end
 
@@ -145,7 +132,7 @@ defmodule Expresso.E2E do
   """
   @spec front(map()) :: map()
   def front(page) do
-    {:ok, _result} = Page.bring_to_front(page.guid, timeout: @timeout)
+    Page.bring_to_front!(page)
     page
   end
 
@@ -154,9 +141,10 @@ defmodule Expresso.E2E do
   """
   @spec click(map(), number(), number()) :: map()
   def click(page, x, y) do
-    {:ok, _result} = Page.mouse_move(page.guid, timeout: @timeout, x: x, y: y)
-    {:ok, _result} = Page.mouse_down(page.guid, timeout: @timeout)
-    {:ok, _result} = Page.mouse_up(page.guid, timeout: @timeout)
+    mouse = Page.mouse(page)
+    Mouse.move!(mouse, x, y)
+    Mouse.down!(mouse)
+    Mouse.up!(mouse)
     page
   end
 
@@ -166,9 +154,10 @@ defmodule Expresso.E2E do
   """
   @spec alt_click(map(), number(), number()) :: map()
   def alt_click(page, x, y) do
-    key(page, :keyboard_down, "Alt")
+    Keyboard.down!(Page.keyboard(page), "Alt")
     click(page, x, y)
-    key(page, :keyboard_up, "Alt")
+    Keyboard.up!(Page.keyboard(page), "Alt")
+    page
   end
 
   @doc """
@@ -178,16 +167,9 @@ defmodule Expresso.E2E do
   with the focus, such as an element in a dialog.
   """
   @spec press_focused(map(), String.t()) :: map()
-  def press_focused(page, key), do: key(page, :keyboard_press, key)
-
-  # Press or release one key of the keyboard of a page.
-  defp key(page, method, key) do
-    case PlaywrightEx.send(%{guid: page.guid, method: method, params: %{key: key}},
-           timeout: @timeout
-         ) do
-      %{error: error} -> raise "#{method} failed: #{inspect(error)}"
-      _response -> page
-    end
+  def press_focused(page, key) do
+    Keyboard.press!(Page.keyboard(page), key)
+    page
   end
 
   @doc """
@@ -199,13 +181,8 @@ defmodule Expresso.E2E do
   """
   @spec fix_clock(map(), non_neg_integer()) :: map()
   def fix_clock(context, time) do
-    case PlaywrightEx.send(
-           %{guid: context.guid, method: :clock_set_fixed_time, params: %{time_number: time}},
-           timeout: @timeout
-         ) do
-      %{error: error} -> raise "clock_set_fixed_time failed: #{inspect(error)}"
-      _response -> context
-    end
+    Clock.set_fixed_time!(BrowserContext.clock(context), time)
+    context
   end
 
   @doc """
@@ -215,13 +192,8 @@ defmodule Expresso.E2E do
   """
   @spec tap(map(), number(), number()) :: map()
   def tap(page, x, y) do
-    case PlaywrightEx.send(
-           %{guid: page.guid, method: :touchscreen_tap, params: %{x: x, y: y}},
-           timeout: @timeout
-         ) do
-      %{error: error} -> raise "touchscreen_tap failed: #{inspect(error)}"
-      _response -> page
-    end
+    Touchscreen.tap!(Page.touchscreen(page), x, y)
+    page
   end
 
   @doc """
@@ -255,39 +227,21 @@ defmodule Expresso.E2E do
 
   @doc """
   Give the value of a JavaScript expression in a page
+
+  Playwright returns `:null` for a `null` of JavaScript, and an `assert` takes
+  `:null` as true. This function returns `nil` for it, also in a list and in a
+  map.
   """
   @spec js(map(), String.t()) :: term()
-  def js(page, expression) do
-    {:ok, value} =
-      Frame.evaluate(page.main_frame.guid,
-        timeout: @timeout,
-        expression: clear_of_surrogates(expression),
-        is_function: false,
-        arg: nil
-      )
+  def js(page, expression), do: page |> Page.evaluate!(expression) |> null_to_nil()
 
-    value
-  end
+  defp null_to_nil(:null), do: nil
+  defp null_to_nil(list) when is_list(list), do: Enum.map(list, &null_to_nil/1)
 
-  # `playwright_ex` 0.16.0 writes the length of a message to the driver as one
-  # UTF-32 code point. A length from 55296 to 57343 is a surrogate and not a
-  # code point, so the transport stops for a message of that size. The message
-  # holds the expression as JSON and no more than 800 bytes of other fields.
-  # The function adds spaces to an expression that can give such a length, so
-  # the message is longer than 57343 bytes.
-  @surrogates 55_296..57_343
-  @other_fields 800
+  defp null_to_nil(map) when is_map(map) and not is_struct(map),
+    do: Map.new(map, fn {key, value} -> {key, null_to_nil(value)} end)
 
-  defp clear_of_surrogates(expression) do
-    size = expression |> JSON.encode!() |> byte_size()
-    first.._//_ = @surrogates
-
-    if size in (first - @other_fields)..@surrogates.last//1 do
-      expression <> String.duplicate(" ", @surrogates.last + 1 - size)
-    else
-      expression
-    end
-  end
+  defp null_to_nil(value), do: value
 
   @doc """
   Write a computed color as `rgb(r, g, b)`
@@ -357,10 +311,8 @@ defmodule Expresso.E2E do
   """
   @spec wait_for_texts(map(), String.t(), [String.t()]) :: map()
   def wait_for_texts(page, selector, texts) do
-    wait_for(page, """
-    JSON.stringify(Array.from(document.querySelectorAll(#{JSON.encode!(selector)}),
-      (element) => element.textContent)) === JSON.stringify(#{JSON.encode!(texts)})
-    """)
+    page |> Page.locator(selector) |> Expect.to_have_text!(texts)
+    page
   end
 
   @doc """
@@ -433,7 +385,7 @@ defmodule Expresso.E2E do
   """
   @spec reload(map()) :: map()
   def reload(page) do
-    {:ok, _response} = Page.reload(page.guid, timeout: @timeout)
+    Page.reload!(page)
     page
   end
 
@@ -446,56 +398,37 @@ defmodule Expresso.E2E do
   """
   @spec pdf_pages(map()) :: non_neg_integer()
   def pdf_pages(page) do
-    emulate(page, "print")
-
-    %{result: %{pdf: pdf}} =
-      PlaywrightEx.send(
-        %{guid: page.guid, method: :pdf, params: %{landscape: true}},
-        timeout: @timeout
-      )
-
-    emulate(page, "screen")
-    ~r{/Type\s*/Page\b(?!s)} |> Regex.scan(Base.decode64!(pdf)) |> length()
+    emulate(page, :print)
+    pdf = Page.pdf!(page, landscape: true)
+    emulate(page, :screen)
+    ~r{/Type\s*/Page\b(?!s)} |> Regex.scan(pdf) |> length()
   end
 
   @doc """
   Give a page the media of a printer or of a screen
   """
-  @spec emulate(map(), String.t()) :: map()
+  @spec emulate(map(), :print | :screen) :: map()
   def emulate(page, media) do
-    # The driver answers with no result for this method, and with an error
-    # when it fails.
-    case PlaywrightEx.send(
-           %{guid: page.guid, method: :emulate_media, params: %{media: media}},
-           timeout: @timeout
-         ) do
-      %{error: error} -> raise "emulate_media failed: #{inspect(error)}"
-      _response -> page
-    end
+    Page.emulate_media!(page, media: media)
+    page
   end
 
   @doc """
   Run a function that opens a second window, and give the page of that window
 
-  The function waits for the load of the document of the new page.
+  The function waits for the load of the document of the new page. The key
+  `s` opens the window at `about:blank` and then gives it the address, so the
+  function also waits until the window shows a different document.
   """
   @spec popup(map(), (-> term())) :: map()
   def popup(context, action) do
-    {:ok, waiter} = EventWaiter.arm(context.guid, :page, timeout: @timeout)
+    page = BrowserContext.expect_page!(context, action)
 
-    try do
-      action.()
-      {:ok, %{params: %{page: %{guid: guid}}}} = EventWaiter.await(waiter)
-      initializer = Connection.initializer!(PlaywrightEx.Supervisor.Connection, guid)
-      page = %{guid: guid, main_frame: initializer.main_frame}
-
-      {:ok, _result} =
-        Frame.wait_for_load_state(page.main_frame.guid, timeout: @timeout, state: "load")
-
-      page
-    after
-      EventWaiter.cancel(waiter)
-    end
+    # A navigation destroys the context of an evaluation, so the function waits
+    # for the address first.
+    Page.wait_for_url!(page, &(URI.to_string(&1) != "about:blank"))
+    Page.wait_for_load_state!(page, :load)
+    page
   end
 
   @doc """
@@ -503,15 +436,7 @@ defmodule Expresso.E2E do
   """
   @spec wait_for(map(), String.t()) :: map()
   def wait_for(page, expression) do
-    {:ok, _result} =
-      Frame.wait_for_function(page.main_frame.guid,
-        timeout: @timeout,
-        expression: expression,
-        is_function: false,
-        arg: nil,
-        polling: 50
-      )
-
+    Page.wait_for_function!(page, expression, nil, polling: 50)
     page
   end
 end

@@ -1,5 +1,5 @@
 defmodule Expresso.E2E.AudioTest do
-  use Expresso.E2E, async: false
+  use Expresso.E2E, async: true
 
   # Slide 2 plays a chime again and again from step 1. Slide 3 has no sound.
   # Slide 4 plays a chime one time, and its list has three steps. Slide 5
@@ -114,7 +114,8 @@ defmodule Expresso.E2E.AudioTest do
   test "a sound without loop plays one time, and a later step or key does not play it again",
        %{page: page} do
     count_plays(page, 4)
-    page |> keys(["j", "j", "j"])
+    # The list of slide 4 has a step 0, so one more key shows its first item.
+    page |> keys(["j", "j", "j", "j"])
     assert position(page) == "4.1"
     wait_for(page, "!#{sound(4)}.paused")
 
@@ -128,7 +129,7 @@ defmodule Expresso.E2E.AudioTest do
     assert js(page, "window.plays") == 1
 
     # A new visit to the slide plays it again from the start.
-    page |> keys(["k", "k", "k", "j"])
+    page |> keys(["k", "k", "k", "k", "j", "j"])
     assert position(page) == "4.1"
     wait_for(page, "!#{sound(4)}.paused")
     # The browser sends the `play` event as a later task.
@@ -136,7 +137,7 @@ defmodule Expresso.E2E.AudioTest do
   end
 
   test "a pause from the controls stays after a step and after a cover", %{page: page} do
-    page |> keys(["j", "j", "j", "j", "j", "j"])
+    page |> keys(List.duplicate("j", 8))
     assert position(page) == "5.1"
     wait_for(page, "!#{sound(5)}.paused && #{sound(5)}.currentTime > 0")
 
@@ -157,7 +158,7 @@ defmodule Expresso.E2E.AudioTest do
     })()
     """)
 
-    page |> keys(["j", "j", "j", "j", "j", "j"])
+    page |> keys(List.duplicate("j", 8))
     assert position(page) == "5.1"
     wait_for(page, "#{sound(5)}.paused")
 

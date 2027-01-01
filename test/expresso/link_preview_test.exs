@@ -304,10 +304,10 @@ defmodule Expresso.LinkPreviewTest do
 
         name "preview"
         root "test/fixtures"
-        url("https://example.com/talk/")
-        card(image: "dot.png", alt: "A dot")
-        favicon("badge.svg")
-        robots("noindex")
+        url "https://example.com/talk/"
+        card image: "dot.png", alt: "A dot"
+        favicon "badge.svg"
+        robots "noindex"
 
         slide "one" do
           heading "One"

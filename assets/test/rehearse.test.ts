@@ -65,15 +65,23 @@ test("rows gives the time of each step of each slide, and the sum", () => {
   const table = rows(deck, [undefined, 3000, 2000, undefined, 9000]);
 
   assert.deepEqual(table, [
-    { place: 1, name: "slide 1", number: 1, steps: [0], time: 0 },
+    { place: 1, name: "slide 1", number: 1, firstStep: 1, steps: [0], time: 0 },
     {
       place: 2,
       name: "slide 2",
       number: 2,
+      firstStep: 1,
       steps: [3000, 2000, 0],
       time: 5000,
     },
-    { place: 3, name: "slide 3", number: 3, steps: [9000], time: 9000 },
+    {
+      place: 3,
+      name: "slide 3",
+      number: 3,
+      firstStep: 1,
+      steps: [9000],
+      time: 9000,
+    },
   ]);
   assert.equal(total(table), 14_000);
 });

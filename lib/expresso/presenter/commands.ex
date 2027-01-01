@@ -47,11 +47,11 @@ defmodule Expresso.Presenter.Commands do
   @spec step(integer()) :: Definition.command()
   def step(count), do: {:step, count}
 
-  @doc "Go to the step at an index in the deck, or to step 1 of `first_slide/0` or of `last_slide/0`"
+  @doc "Go to the step at an index in the deck, or to the first step of `first_slide/0` or of `last_slide/0`"
   @spec goto(non_neg_integer() | :first_slide | :last_slide) :: Definition.command()
   def goto(index), do: {:goto, index}
 
-  @doc "Go to step 1 of a slide, or of the selected slide with `:selected`"
+  @doc "Go to the first step of a slide, or of the selected slide with `:selected`"
   @spec goto_slide(pos_integer() | :selected) :: Definition.command()
   def goto_slide(slide), do: {:goto_slide, slide}
 
@@ -75,7 +75,7 @@ defmodule Expresso.Presenter.Commands do
   @spec go(Definition.field()) :: Definition.command()
   def go(field), do: {:go, field}
 
-  @doc "Go to step 1 of the slide that the typed digits give, and remove the digits"
+  @doc "Go to the first step of the slide that the typed digits give, and remove the digits"
   @spec go_typed() :: Definition.command()
   def go_typed, do: :go_typed
 

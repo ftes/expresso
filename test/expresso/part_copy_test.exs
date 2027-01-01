@@ -208,6 +208,36 @@ defmodule Expresso.Element.CopyTest do
     end
   end
 
+  describe "a copy of a copy at step 0" do
+    defp wait_rule(html),
+      do: Regex.run(~r/section\[data-step="0"\][^{]*\{ --x: 300px; --y: 100px; \}/, html)
+
+    defp nested(first),
+      do: [
+        Builder.part("token", copies: [Builder.copy("target", at: [from: 1])]),
+        Builder.part("token@target", copies: [Builder.copy("station", at: [from: first])])
+      ]
+
+    test "waits at its start place at step 0, also when its first step is 1" do
+      list = Builder.list(reveal: true, elements: [Builder.item("A")])
+
+      for first <- [1, 3] do
+        slide = Builder.slide("a", elements: [list, diagram(nested(first))])
+        deck = Builder.deck([slide])
+        assert Expresso.Overlay.Render.first_step(hd(deck.slides)) == 0
+        assert wait_rule(Expresso.Deck.render(deck)), "first step #{first}"
+      end
+    end
+
+    test "a wait before step 2 covers steps 0 and 1" do
+      html =
+        Builder.deck([Builder.slide("a", elements: [diagram(nested(3))])])
+        |> Expresso.Deck.render()
+
+      assert html =~ ~r/section\[data-step="0"\] \[data-el="s1-e\d+"\], section\[data-step="1"\]/
+    end
+  end
+
   describe "the render" do
     test "the copy of the element follows its source, with new ids and no screen reader" do
       document =

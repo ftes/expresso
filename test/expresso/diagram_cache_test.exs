@@ -56,6 +56,19 @@ defmodule Expresso.Element.DiagramCacheTest do
     assert_received {:called, 3}
   end
 
+  test "fetch/2 keeps no entry for a function that raises, so the next run calls its function" do
+    {_error, cache} =
+      Cache.run(%{}, fn ->
+        assert_raise ArgumentError, fn ->
+          Cache.fetch(:a, fn -> raise ArgumentError, "no result" end)
+        end
+      end)
+
+    assert cache == %{}
+    assert {1, _cache} = Cache.run(cache, fn -> Cache.fetch(:a, counted(1)) end)
+    assert_received {:called, 1}
+  end
+
   # A function of many keys that sends the keys of each call, so a test sees
   # which keys it made.
   defp many do

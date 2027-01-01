@@ -2,7 +2,7 @@ defmodule Examples.OverlayDimColor do
   use Expresso
 
   css ~S"""
-  .callout {
+  .accent {
     color: color-mix(
       in srgb,
       var(--accent-dim) calc(var(--dimmed) * 100%),
@@ -19,7 +19,7 @@ defmodule Examples.OverlayDimColor do
       dim true
 
       item "A point in the accent color" do
-        class "callout"
+        class "accent"
       end
 
       item "The next point"

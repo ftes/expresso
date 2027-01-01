@@ -34,6 +34,10 @@ style of the other slides. For each value of the option, see
 
 The other slides keep the size of the theme.
 
+Use a class name that the theme does not use. The compiler gives a warning for a name of the
+theme, such as `note` or `sources`. See
+[Classes of the theme](../reference/class-option.md#classes-of-the-theme).
+
 ## Give one element a different look
 
 Give the element a class name. Write a rule for it:
@@ -77,7 +81,7 @@ defmodule Examples.OverlayDimColor do
   use Expresso
 
   css ~S"""
-  .callout {
+  .accent {
     color: color-mix(
       in srgb,
       var(--accent-dim) calc(var(--dimmed) * 100%),
@@ -94,7 +98,7 @@ defmodule Examples.OverlayDimColor do
       dim true
 
       item "A point in the accent color" do
-        class "callout"
+        class "accent"
       end
 
       item "The next point"
@@ -106,7 +110,10 @@ end
 Examples.OverlayDimColor
 ```
 
-![The item in the accent color dims when the next item shows](https://raw.githubusercontent.com/rellen/expresso/media/overlay-dim-color.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/overlay-dim-color-dark.gif">
+  <img alt="The item in the accent color dims when the next item shows" src="https://raw.githubusercontent.com/rellen/expresso/media/overlay-dim-color.gif">
+</picture>
 
 The text then dims as the text of the theme does, and it keeps 3:1 and Lc 30 on its
 background. Each built-in role has a dimmed color. For the names, see
@@ -177,4 +184,7 @@ end
 Examples.StyleHeading
 ```
 
-![The first slide has its heading in the center, and the second slide has its heading at the left](https://raw.githubusercontent.com/rellen/expresso/media/style-heading.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/style-heading-dark.gif">
+  <img alt="The first slide has its heading in the center, and the second slide has its heading at the left" src="https://raw.githubusercontent.com/rellen/expresso/media/style-heading.gif">
+</picture>

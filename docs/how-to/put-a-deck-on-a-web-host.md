@@ -43,7 +43,10 @@ Give `external true` to each large video and to each large sound of a deck for a
 host. [Keep a long video next to the document](show-a-video.md#keep-a-long-video-next-to-the-document)
 gives the steps, with this deck as its example:
 
-![A slide with a heading and a video](https://raw.githubusercontent.com/rellen/expresso/media/video-external.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/video-external-dark.png">
+  <img alt="A slide with a heading and a video" src="https://raw.githubusercontent.com/rellen/expresso/media/video-external.png">
+</picture>
 
 An image file is also a part of the document. For a deck with many photographs, give the
 `external` option to the deck. Each image, video and sound then stays out of the document:

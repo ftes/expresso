@@ -80,6 +80,90 @@ defmodule Expresso.OverlayDslTest do
     end
   end
 
+  defmodule StepZeroDeck do
+    use Expresso
+
+    slide "inherits" do
+      list do
+        reveal true
+        item "one"
+        item "two"
+      end
+    end
+
+    slide "with the slide" do
+      reveal_with_slide true
+
+      list do
+        reveal true
+        item "one"
+        item "two"
+      end
+    end
+  end
+
+  defmodule StepZeroWithSlideDeck do
+    use Expresso
+
+    reveal_with_slide true
+
+    slide "inherits" do
+      list do
+        reveal true
+        item "one"
+      end
+    end
+
+    slide "replaces" do
+      reveal_with_slide false
+
+      list do
+        reveal true
+        item "one"
+      end
+    end
+  end
+
+  describe "step 0 and reveal_with_slide" do
+    alias Expresso.Overlay.Render
+
+    defp first_steps(deck),
+      do: deck |> Expresso.parse() |> Map.fetch!(:slides) |> Enum.map(&Render.first_step/1)
+
+    test "the option of a slide turns off the step 0 of a deck module" do
+      [open, together] = Expresso.parse(StepZeroDeck).slides
+
+      assert {Render.first_step(open), Render.steps(open)} == {0, 0..2//1}
+      assert {Render.first_step(together), Render.steps(together)} == {1, 1..2//1}
+    end
+
+    test "the option of the deck gives the default, and a slide replaces it" do
+      assert first_steps(StepZeroWithSlideDeck) == [1, 0]
+    end
+
+    test "the builder takes the option on a slide and on the deck" do
+      alias Expresso.Builder
+
+      list = fn ->
+        Builder.list(reveal: true, elements: [Builder.item("one"), Builder.item("two")])
+      end
+
+      deck = fn slide_opts, deck_opts ->
+        Builder.deck([Builder.slide("s", [elements: [list.()]] ++ slide_opts)], deck_opts)
+      end
+
+      first = fn deck -> deck.slides |> hd() |> Render.first_step() end
+      steps = fn deck -> deck.slides |> hd() |> Render.steps() end
+
+      assert first.(deck.([], [])) == 0
+      assert steps.(deck.([], [])) == 0..2//1
+      assert first.(deck.([reveal_with_slide: true], [])) == 1
+      assert steps.(deck.([reveal_with_slide: true], [])) == 1..2//1
+      assert first.(deck.([], reveal_with_slide: true)) == 1
+      assert first.(deck.([reveal_with_slide: false], reveal_with_slide: true)) == 0
+    end
+  end
+
   describe "the labels of the steps" do
     test "the labels option and the label of a pause name the steps of the slide" do
       [slide] = Expresso.parse(LabelDeck).slides
@@ -511,6 +595,31 @@ defmodule Expresso.OverlayDslTest do
       error = assert_raise Spark.Error.DslError, fn -> Code.compile_string(source) end
 
       assert Exception.message(error) =~ "is not an overlay specification"
+    end
+
+    test "tells the author of a note at step 0 that step numbers start at 1" do
+      source = """
+      defmodule Expresso.OverlayDslTest.NoteAtStepZero do
+        use Expresso
+
+        slide "one" do
+          heading "One"
+
+          list do
+            reveal true
+            item "First"
+          end
+
+          note "The words before the first item", at: 0
+        end
+      end
+      """
+
+      error = assert_raise Spark.Error.DslError, fn -> Code.compile_string(source) end
+
+      assert Exception.message(error) =~
+               "invalid value for :at option: 0 is not valid in an overlay specification: " <>
+                 "step numbers start at 1. To show an element or a note from the start"
     end
   end
 end

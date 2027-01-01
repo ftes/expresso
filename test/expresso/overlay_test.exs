@@ -46,20 +46,33 @@ defmodule Expresso.OverlayTest do
   end
 
   describe "new/1 gives an error for a different term" do
-    test "zero and a negative step" do
-      assert {:error, message} = Overlay.new(0)
-      assert message =~ "0 is not an overlay specification"
-      assert {:error, _} = Overlay.new(-2)
+    test "a step below 1, with the first step number and with the way to show from step 0" do
+      for {term, named} <- [
+            {0, "0"},
+            {-2, "-2"},
+            {0..2, "0..2"},
+            {-3..-1//1, "-3..-1"},
+            {[from: 0], "[from: 0]"},
+            {[from: -2], "[from: -2]"},
+            {[2, 0], "0"},
+            {[2, 0..3], "0..3"},
+            {[2, from: 0], "[from: 0]"}
+          ] do
+        assert Overlay.new(term) ==
+                 {:error,
+                  "#{named} is not valid in an overlay specification: step numbers start at 1. " <>
+                    "To show an element or a note from the start, also at step 0, " <>
+                    "leave out the at option"},
+               inspect(term)
+      end
     end
 
     test "a range that goes down, or with a step" do
       assert {:error, message} = Overlay.new(4..2//-1)
       assert message =~ "a range goes up with a step of 1"
       assert {:error, _} = Overlay.new(1..9//2)
-    end
-
-    test "a range from zero" do
-      assert {:error, _} = Overlay.new(0..3)
+      assert {:error, message} = Overlay.new(3..0//-1)
+      assert message =~ "a range goes up with a step of 1"
     end
 
     test "an empty list" do
@@ -77,9 +90,9 @@ defmodule Expresso.OverlayTest do
       assert message =~ ":later is not an overlay specification"
     end
 
-    test "a from: item with a bad value" do
-      assert {:error, _} = Overlay.new(from: 0)
-      assert {:error, _} = Overlay.new(from: "2")
+    test "a from: item with a value that is not a step" do
+      assert {:error, message} = Overlay.new(from: "2")
+      assert message =~ ~s({:from, "2"} is not an overlay specification)
     end
   end
 

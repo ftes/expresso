@@ -48,7 +48,10 @@ end
 Examples.Accessible
 ```
 
-![The deck moves to the second slide, then the menu opens and its cursor moves to the third slide](https://raw.githubusercontent.com/rellen/expresso/media/accessible.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/accessible-dark.gif">
+  <img alt="The deck moves to the second slide, then the menu opens and its cursor moves to the third slide" src="https://raw.githubusercontent.com/rellen/expresso/media/accessible.gif">
+</picture>
 
 ### A slide with no heading
 
@@ -75,7 +78,8 @@ title.
 
 The `labels` option of a slide names its steps. The menu shows each name, and a screen
 reader reads it after the number of the step, such as "Step 1 The crash". A step without a
-name is only "Step 2". See [Step labels](../reference/step-labels.md).
+name is only "Step 2". The slide "restart" opens at step 0, which has no name: a screen reader
+reads "Step 0 of 2". See [Step labels](../reference/step-labels.md).
 
 ## Give each picture a text
 
@@ -105,6 +109,17 @@ diagram "examples/flow.svg" do
 end
 ```
 
+A graph from Graphviz, D2 or Mermaid without the `alt` option gives a screen reader
+[a list of its nodes and edges](../reference/diagram-element.md#a-graph-and-a-screen-reader).
+The list has the title of a Mermaid diagram as its name, and it holds the values of a chart, such
+as "Slides, 40%" for a part of a pie. The list of a Mermaid Gantt chart does not hold its dates,
+and the list of a Wardley map does not hold the place of each component. Give such a diagram an
+`alt` option when that text is important.
+
+A diagram with `alt ""` is decorative, and a screen reader does not read it. Write `alt ""`
+only for a diagram that gives no information. See
+[A decorative diagram](../reference/diagram-element.md#a-decorative-diagram).
+
 ## Add captions to a video
 
 Write the captions in a WebVTT file. Give the path of the file in the `captions` option. The
@@ -130,7 +145,10 @@ end
 Examples.VideoCaptions
 ```
 
-![A video with a line of captions at its bottom](https://raw.githubusercontent.com/rellen/expresso/media/video-captions.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/video-captions-dark.png">
+  <img alt="A video with a line of captions at its bottom" src="https://raw.githubusercontent.com/rellen/expresso/media/video-captions.png">
+</picture>
 
 `examples/animations/clip.vtt` holds the captions:
 

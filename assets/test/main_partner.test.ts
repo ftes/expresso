@@ -51,6 +51,26 @@ test("a message with a very large time does not stop the next messages", () => {
   assert.equal(page.location.hash, "#1.1");
 });
 
+test("a message from a page of a different origin in the speaker window has no effect", () => {
+  const speaker = nth(page.opened, 0).window;
+  mock.timers.tick(5_000);
+  page.receive(
+    position({ slide: 2, blank: true, time: Date.now() }),
+    speaker,
+    "https://demo.example",
+  );
+
+  assert.equal(page.location.hash, "#1.1");
+  assert.equal(body.dataset.blank, undefined);
+});
+
+test("a document from a file sends each message with the target origin *", () => {
+  const speaker = nth(page.opened, 0).window;
+
+  assert.ok(speaker.targets.length > 0);
+  assert.ok(speaker.targets.every((target) => target === "*"));
+});
+
 test("a second s shows the open speaker view again, and does not load it again", () => {
   const speaker = nth(page.opened, 0).window;
   const count = speaker.received.length;

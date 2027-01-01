@@ -15,15 +15,17 @@ defmodule Expresso.Test.PresenterFixtures do
     * `"fields"` - the fields of the state, in the order of each state array.
     * `"help"` - the rows in the list of keys for each mode.
     * `"decks"` - the list of the steps and the program of each deck that a test
-      uses. The key of a deck is the number of steps for each slide, such as
-      `"1,3,2"`. When the deck has transitions, the kinds of its transitions
+      uses. The key of a deck is the steps of each slide, such as `"1,3,2"`: a
+      plain count `3` means the steps 1 to 3. A count such as `0-3` means a
+      slide with a step 0, and so the steps 0 to 3. The key `"1,0-3,2"` is a
+      deck with a step 0 on slide 2. When the deck has transitions, the kinds of its transitions
       follow after a space. A deck with a hidden slide has the place of each
       hidden slide after the word `hidden`, such as `"1,3,2 hidden 2"`. A deck
       with the option `loop` has the word `loop` at the end.
     * `"cases"` - random events on random decks, and the result of the Elixir
       interpreter after each event.
 
-  An event is one of these arrays: `["key", key]`, `["click", region,
+  An event is one of these arrays: `["key", key]`, `["key", key, code]`, `["click", region,
   commands]`, `["swipe", direction]`, `["hash", fragment]` and `["message",
   slide, step, fields]`. The fields of a message are an object with a value
   for each field of the option `sync`. The commands of a click are the
@@ -35,6 +37,10 @@ defmodule Expresso.Test.PresenterFixtures do
   alias Expresso.Presenter.{Definition, Help, Interpreter, Program, Schema}
 
   @path "assets/test/fixtures/presenter.json"
+
+  # The steps of a slide: a count `n` means the steps 1 to n, and `{0, n}`
+  # means the steps 0 to n.
+  @typep count :: pos_integer() | {0, pos_integer()}
 
   # The fields of the state, in the order of each state array.
   @fields Keyword.keys(Schema.fields())
@@ -51,10 +57,17 @@ defmodule Expresso.Test.PresenterFixtures do
     {[1, 2, 1, 2], [], [2], false},
     {[2, 1, 1], [], [1], false},
     {[2, 1], [], [], true},
-    {[1, 2, 1], [:slide, :fade, :zoom], [], true}
+    {[1, 2, 1], [:slide, :fade, :zoom], [], true},
+    {[{0, 2}, 1, 2], [], [], false},
+    {[1, {0, 3}, 2], [], [], false},
+    {[2, 1, {0, 1}], [], [], false},
+    {[1, {0, 2}, 1], [:slide, :fade, :zoom], [2], false},
+    {[{0, 2}, 1, {0, 2}], [], [1], true},
+    {[1, {0, 2}, 2], [], [], true}
   ]
 
-  @keys ~w(j k ArrowRight ArrowLeft ArrowUp ArrowDown PageDown PageUp Home End Enter b w d m p s r f g a o ? / Escape x Tab) ++
+  # Each key of the definition, and `Tab`, which has no binding.
+  @keys ~w(j k ArrowRight ArrowLeft ArrowUp ArrowDown PageDown PageUp Home End Enter b w d m p s r f g a o ? / Escape x l z h c t e Tab) ++
           [" "] ++ Enum.map(0..9, &Integer.to_string/1)
 
   @kinds [:none, :fade, :slide, :zoom]
@@ -103,10 +116,18 @@ defmodule Expresso.Test.PresenterFixtures do
   end
 
   # A deck of 0 to 8 slides with 1 to 5 steps each, and a kind for each slide.
-  # One slide in four is hidden, and one deck in four has the option `loop`.
+  # One slide in three has a step 0, one slide in four is hidden, and one deck
+  # in four has the option `loop`.
   defp random_deck(r) do
     {size, r} = uniform(9, r)
-    {counts, r} = Enum.map_reduce(1..(size - 1)//1, r, fn _slide, r -> uniform(5, r) end)
+
+    {counts, r} =
+      Enum.map_reduce(1..(size - 1)//1, r, fn _slide, r ->
+        {count, r} = uniform(5, r)
+        {zero, r} = uniform(3, r)
+        {if(zero == 1, do: {0, count}, else: count), r}
+      end)
+
     {kinds, r} = Enum.map_reduce(counts, r, fn _count, r -> pick(@kinds, r) end)
 
     {hidden, r} =
@@ -122,10 +143,10 @@ defmodule Expresso.Test.PresenterFixtures do
   end
 
   @doc "Return the key of a deck in the fixture file"
-  @spec key({[pos_integer()], [atom()], [pos_integer()], boolean()}) :: String.t()
+  @spec key({[count()], [atom()], [pos_integer()], boolean()}) :: String.t()
   def key({counts, kinds, hidden, loop}) do
     [
-      Enum.join(counts, ","),
+      Enum.map_join(counts, ",", &count_key/1),
       if(kinds != [], do: Enum.join(kinds, ",")),
       if(hidden != [], do: "hidden " <> Enum.join(hidden, ",")),
       if(loop, do: "loop")
@@ -133,6 +154,9 @@ defmodule Expresso.Test.PresenterFixtures do
     |> Enum.reject(&is_nil/1)
     |> Enum.join(" ")
   end
+
+  defp count_key({0, last}), do: "0-#{last}"
+  defp count_key(count), do: Integer.to_string(count)
 
   defp deck_json(shape) do
     deck = deck(shape)
@@ -149,12 +173,22 @@ defmodule Expresso.Test.PresenterFixtures do
   defp deck({counts, kinds, hidden, loop}) do
     counts
     |> Enum.with_index(1)
-    |> Enum.map(fn {steps, number} ->
+    |> Enum.map(fn {count, number} ->
       transition = for kind <- [Enum.at(kinds, number - 1)], kind, do: {:transition, kind}
-      Builder.slide("slide #{number}", [steps: steps, hidden: number in hidden] ++ transition)
+      options = [hidden: number in hidden] ++ transition
+      Builder.slide("slide #{number}", options ++ slide_steps(count))
     end)
     |> Builder.deck(name: "deck", loop: loop)
   end
+
+  # A slide with a step 0 has a list with the option `reveal`. `Expand` then
+  # writes the first step 0, so the fixture comes from the real pipeline.
+  defp slide_steps({0, last}) do
+    items = for n <- 1..last, do: Builder.item("Item #{n}")
+    [elements: [Builder.list(reveal: true, elements: items)]]
+  end
+
+  defp slide_steps(count), do: [steps: count]
 
   # The random part of a case: the options of the start, and the events.
   defp plan({counts, _kinds, _hidden, _loop} = shape, r) do
@@ -197,12 +231,29 @@ defmodule Expresso.Test.PresenterFixtures do
     }
   end
 
+  # A key event in the fixture file, and the same event for the Elixir
+  # interpreter. A letter key has two more variants: in upper case, and as a
+  # Cyrillic letter with the code of the key, as a Cyrillic layout sends it.
+  defp key_event(key, variant) when variant in [2, 3] and byte_size(key) == 1 do
+    if key =~ ~r/^[a-z]$/ do
+      case variant do
+        2 -> {["key", String.upcase(key)], {:key, String.upcase(key)}}
+        3 -> {["key", "я", "Key" <> String.upcase(key)], {:key, "я", "Key" <> String.upcase(key)}}
+      end
+    else
+      key_event(key, 0)
+    end
+  end
+
+  defp key_event(key, _variant), do: {["key", key], {:key, key}}
+
   # An event in the fixture file, and the same event for the Elixir interpreter.
   defp event(slides, r) do
     case uniform(20, r) do
       {n, r} when n <= 14 ->
         {key, r} = pick(@keys, r)
-        {{["key", key], {:key, key}}, r}
+        {variant, r} = uniform(4, r)
+        {key_event(key, variant), r}
 
       {15, r} ->
         {region, r} = pick([:right, :left_third], r)
@@ -230,7 +281,7 @@ defmodule Expresso.Test.PresenterFixtures do
         {a, r} = near(slides, r)
         {b, r} = near(slides, r)
         {c, r} = near(6, r)
-        {hash, r} = pick(["#", "#x", "#2.2.1", "##{a}", "##{b}.#{c}"], r)
+        {hash, r} = pick(["#", "#x", "#2.2.1", "##{a}", "##{b}.#{c}", "##{a}.0", "##{b}.1"], r)
         {{["hash", hash], {:hash, hash}}, r}
 
       {_message, r} ->

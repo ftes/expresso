@@ -83,6 +83,15 @@ test("a key on an element in the table goes to the browser, and the step stays",
   page.press("e");
 });
 
+test("a swipe in the table scrolls its lines, and the step stays", () => {
+  page.press("e");
+  page.swipe({ x: 800, y: 300 }, { x: 600, y: 300 }, "#times");
+
+  assert.equal(open(), true);
+  assert.equal(page.location.hash, "#1.1");
+  page.press("e");
+});
+
 test("the record counts the time of each step from the first change of the step", () => {
   page.press("j");
   pass(12_300);

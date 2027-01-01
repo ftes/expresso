@@ -68,7 +68,10 @@ end
 Examples.GraphGraphviz
 ```
 
-![The graph of a system: web, then api, then the database and the queue, then the worker](https://raw.githubusercontent.com/rellen/expresso/media/graph-graphviz.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/graph-graphviz-dark.gif">
+  <img alt="The graph of a system: web, then api, then the database and the queue, then the worker" src="https://raw.githubusercontent.com/rellen/expresso/media/graph-graphviz.gif">
+</picture>
 
 The graph takes the colors and the font of the theme. A part of an edge has the name of its
 two ends, such as `part "api->db"`. A part of a cluster has the name of the subgraph, such as
@@ -126,7 +129,10 @@ end
 Examples.GraphD2
 ```
 
-![The graph of a system from D2: the app, then the api and the database, then the queue and the worker, then the app in focus](https://raw.githubusercontent.com/rellen/expresso/media/graph-d2.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/graph-d2-dark.gif">
+  <img alt="The graph of a system from D2: the app, then the api and the database, then the queue and the worker, then the app in focus" src="https://raw.githubusercontent.com/rellen/expresso/media/graph-d2.gif">
+</picture>
 
 D2 draws the graph with the layout engine ELK. For a large graph, `layout :dagre` is faster.
 
@@ -162,7 +168,7 @@ end
 To change one color of the theme for a graph of D2, change its custom property with the
 [css option](../reference/css-option.md). An example is
 `.diagram-d2 { --graph-B4: var(--chart-4); }`.
-[The colors and the font of a graph](../reference/diagram-element.md#the-colors-and-the-font-of-a-graph)
+[The colors and the font of a graph](../reference/diagram-element.md#colors-and-font-of-a-graph)
 lists the properties.
 
 ## Give the graph the font of your theme

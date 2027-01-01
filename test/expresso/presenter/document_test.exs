@@ -68,6 +68,12 @@ defmodule Expresso.Presenter.DocumentTest do
              |> Enum.flat_map(&LazyHTML.attribute(&1, "data-step")) ==
                ["1", "3", "2"]
 
+      # The accessibility check reads the number of the slide of a copy.
+      assert menu
+             |> LazyHTML.query("section.menu-thumb")
+             |> Enum.flat_map(&LazyHTML.attribute(&1, "data-slide")) ==
+               ["1", "2", "3"]
+
       assert texts(menu, ".menu-name") ==
                ["slide 1", "slide 2", "slide 3"]
     end
@@ -112,6 +118,17 @@ defmodule Expresso.Presenter.DocumentTest do
                [["overview"], ["menu"], ["present"], ["speaker"], ["handout"]]
 
       assert Enum.all?(sections, &(LazyHTML.attribute(&1, "open") == []))
+    end
+
+    test "holds an empty live region for the result of the search" do
+      # `showModal` makes each element outside the dialog inert, so the
+      # region must be in it.
+      assert [status] =
+               with_steps()
+               |> LazyHTML.query("dialog#help p#help-status[role=status]")
+               |> Enum.to_list()
+
+      assert LazyHTML.text(status) == ""
     end
 
     test "holds the rows of Help.groups/1, with a heading for each group and the words of each row" do

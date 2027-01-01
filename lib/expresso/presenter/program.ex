@@ -34,8 +34,8 @@ defmodule Expresso.Presenter.Program do
   `steps` holds `{slide, step}` for each step. `moves` holds
   `{previous, next}` for each step: the index of the step before it and of the
   step after it in the talk, or `nil`. `slides` holds a map for each slide:
-  the index of its step 1, its number of steps, its transition and its number
-  in the talk. The three are tuples, so the interpreter reads an entry by its
+  the index of its first entry, the number of its first step (0 or 1), its
+  number of entries, its transition and its number in the talk. The three are tuples, so the interpreter reads an entry by its
   index.
   """
   @type t :: %__MODULE__{
@@ -65,8 +65,8 @@ defmodule Expresso.Presenter.Program do
   `progress false` hides the progress bar at the start. A deck from the
   imperative API with no such key in its metadata shows the bar.
 
-  The first value of the field `index` is step 1 of the first slide of the
-  talk, so a deck that starts with a hidden slide does not show that slide
+  The first value of the field `index` is the first step of the first slide of
+  the talk, so a deck that starts with a hidden slide does not show that slide
   first.
   """
   @spec compile(Definition.t(), Expresso.Deck.t()) :: t()
@@ -92,7 +92,7 @@ defmodule Expresso.Presenter.Program do
   end
 
   @doc """
-  Return the index of step 1 of the first slide of the talk
+  Return the index of the first step of the first slide of the talk
 
   `slides` is the list of `Expresso.Steps.slides/1`. A deck with no slide of
   the talk returns 0.
@@ -216,7 +216,7 @@ defmodule Expresso.Presenter.Program do
   @doc """
   Return the commands that a page in the overview holds for a slide
 
-  A click on the page goes to step 1 of the slide, and it closes the overview.
+  A click on the page goes to the first step of the slide, and it closes the overview.
   """
   @spec element(pos_integer()) :: [Definition.command()]
   def element(slide), do: [{:goto_slide, slide}, {:set, :overview, false}]

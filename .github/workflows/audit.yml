@@ -1,14 +1,16 @@
 # The audit of the dependencies of main, each day.
 #
-# `.github/workflows/check.yml` runs `mix hex.audit` for each pull request and
-# each push to main. Hex can publish an advisory after a merge, and then no
-# check runs until the next pull request. This workflow runs the audit on main
-# each day, so a new advisory fails a run. GitHub sends an email for a failed
-# scheduled run to the person who last changed the schedule. A person can also
-# start the workflow from the tab "Actions".
+# `.github/workflows/check.yml` runs `mix hex.audit` and `npm run audit` for
+# each pull request and each push to main. Hex or npm can publish an advisory
+# after a merge, and then no check runs until the next pull request. This
+# workflow runs the two audits on main each day, so a new advisory fails a run.
+# GitHub sends an email for a failed scheduled run to the person who last
+# changed the schedule. A person can also start the workflow from the tab
+# "Actions".
 #
 # `mix hex.audit` fails for a dependency with a security advisory or a
-# retirement. `docs/development/dependencies.md` tells how to act on a failure.
+# retirement. `npm audit` fails for an npm package with a security advisory.
+# `docs/development/dependencies.md` tells how to act on a failure.
 
 name: audit
 
@@ -40,3 +42,19 @@ jobs:
         with:
           cache: audit
       - run: mix hex.audit
+
+  # `npm audit` reads `package-lock.json` only, so the job installs no package.
+  npm:
+    name: npm audit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      # This step takes the version of Node from `.tool-versions`, as the job
+      # `hex` does for Erlang and Elixir.
+      - name: Read the version of Node from .tool-versions
+        run: echo "NODE_VERSION=$(awk '$1 == "nodejs" { print $2 }' .tool-versions)" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - run: npm audit

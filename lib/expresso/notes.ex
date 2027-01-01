@@ -10,14 +10,14 @@ defmodule Expresso.Notes do
 
   The text of a note is Markdown. `html/1` makes its HTML with MDEx.
 
-  MDEx is a NIF, and it is a dependency with `runtime: false`. A release, such
-  as the binary of Burrito, does not hold MDEx. The reason is that the
-  precompiled library of MDEx does not load in the ERTS of that binary.
+  MDEx is a NIF, and it is a dependency with `runtime: false`. A release does
+  not hold MDEx. The precompiled library of MDEx did not load in the ERTS of
+  the Burrito binary that Expresso made before, and it can fail in the ERTS of
+  another release too.
 
   With `config :expresso, notes_markdown: false` in the application
-  environment, the notes also have no Markdown. A test of the binary uses this
-  value to make the document that the binary writes. `docs/speaker-notes.md`
-  gives the design.
+  environment, the notes also have no Markdown. `docs/speaker-notes.md` gives
+  the design.
   """
 
   alias Expresso.Element.Note
@@ -148,7 +148,7 @@ defmodule Expresso.Notes do
         %{html: "<p>Three</p>", label: nil}
       ]
   """
-  @spec of_page(notes(), pos_integer(), [pos_integer()]) :: [entry()]
+  @spec of_page(notes(), non_neg_integer(), [pos_integer()]) :: [entry()]
   def of_page(notes, step, printed) do
     earlier = earlier(step, printed)
 

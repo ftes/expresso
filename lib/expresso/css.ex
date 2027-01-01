@@ -11,7 +11,8 @@ defmodule Expresso.Css do
 
   `scan/1` returns the names in a style sheet that the compiler examines.
   `Expresso.Theme` scans the theme in the same way, and the verifiers join the
-  two results.
+  two results. `classes/1` returns the class names of a style sheet, and
+  `Expresso.Theme` calls it for the theme only.
   """
 
   alias Shoddy.Result
@@ -326,6 +327,23 @@ defmodule Expresso.Css do
       effects: effects(css),
       transitions: transitions(css)
     }
+  end
+
+  @doc """
+  Give the class names that the selectors of a style sheet use
+
+  A dot and a letter also occur in a comment, in a string and in a `url()`,
+  such as `main.ts` in a comment. The function does not read these parts.
+
+      iex> Expresso.Css.classes(".note > .item { margin: .5rem; } /* main.ts */")
+      MapSet.new(["note", "item"])
+  """
+  @spec classes(String.t()) :: MapSet.t(String.t())
+  def classes(css) do
+    for {:code, code} <- pieces(css, [], []),
+        [name] <- Regex.scan(~r/\.(-?[_a-zA-Z][\w-]*)/, code, capture: :all_but_first),
+        into: MapSet.new(),
+        do: name
   end
 
   @doc """

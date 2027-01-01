@@ -75,9 +75,12 @@ step of its own:
     end
 ```
 
-Render the deck again, and reload the page. The slide "Two points" now has two steps. Step 1
-shows the first point, and `j` shows the second point. The next `j` goes to the slide
-"Thank you". `auto_reveal true` on a slide does the same for each element of the slide.
+Render the deck again, and reload the page. Press `Home`, then `j`. The slide "Two points"
+opens at step 0 with no point, and the address ends with `#2.0`. The next `j` shows the first
+point at step 1, and the one after it shows the second point. The next `j` goes to the slide
+"Thank you". `auto_reveal true` on a slide does the same for each element of the slide. To
+show the first point with the slide, write `reveal_with_slide true` in the slide. See
+[the reveal_with_slide option](../reference/reveal-with-slide-option.md).
 
 ## Write the deck while you watch it
 

@@ -1,5 +1,5 @@
 defmodule Expresso.E2E.MathReduceTest do
-  use Expresso.E2E, async: false
+  use Expresso.E2E, async: true
 
   # A β-reduction that a reduce writes. At step 2, the λ gets the color of the
   # binder and the argument gets the color of the argument. At step 3, each
@@ -105,6 +105,9 @@ defmodule Expresso.E2E.MathReduceTest do
       page,
       "document.querySelector('.screen .math #{copy("arg-2@link-3")}').hasAttribute('data-placed')"
     )
+
+    # The slide opens at step 0 with no line, and step 1 shows the first line.
+    step(page, 1)
 
     binder = role(page, "binder")
     argument = role(page, "argument")

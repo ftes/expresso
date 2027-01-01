@@ -3,15 +3,24 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import fc from "fast-check";
-import { accepts, side, stamp, swipe, SWIPE } from "../src/state.ts";
+import * as fc from "fast-check";
+import {
+  accepts,
+  DRIFT,
+  fresh,
+  limit,
+  side,
+  stamp,
+  swipe,
+  SWIPE,
+} from "../src/state.ts";
 import { RUNS } from "./property.ts";
 
 // A time in milliseconds. The small times give two windows the same time.
 const time = fc.oneof(fc.nat({ max: 3 }), fc.nat());
 
-test("of two windows at the times p and q, exactly one takes the state of the other", () => {
-  fc.assert(
+test("of two windows at the times p and q, exactly one takes the state of the other", async () => {
+  await fc.assert(
     fc.property(time, time, (p, q) => {
       assert.notEqual(accepts(p, q, false), accepts(q, p, true));
     }),
@@ -19,8 +28,8 @@ test("of two windows at the times p and q, exactly one takes the state of the ot
   );
 });
 
-test("stamp is more than the last time, and not less than the clock", () => {
-  fc.assert(
+test("stamp is more than the last time, and not less than the clock", async () => {
+  await fc.assert(
     fc.property(fc.nat(), fc.nat(), (last, now) => {
       const time = stamp(last, now);
       assert.ok(time > last);
@@ -31,8 +40,25 @@ test("stamp is more than the last time, and not less than the clock", () => {
   );
 });
 
-test("a click on the left third of a window is on the left third, and each other click is on the right", () => {
-  fc.assert(
+test("a window with an own time more than DRIFT after the clock takes a message stamped at the clock", async () => {
+  await fc.assert(
+    fc.property(
+      fc.nat(),
+      fc.nat(),
+      fc.nat(),
+      fc.boolean(),
+      (now, after, last, speaker) => {
+        const own = now + DRIFT + 1 + after;
+        const incoming = limit(stamp(fresh(last, now), now), now);
+        assert.ok(accepts(fresh(own, now), incoming, speaker));
+      },
+    ),
+    { numRuns: RUNS },
+  );
+});
+
+test("a click on the left third of a window is on the left third, and each other click is on the right", async () => {
+  await fc.assert(
     fc.property(
       fc
         .integer({ min: 1, max: 4000 })
@@ -47,8 +73,8 @@ test("a click on the left third of a window is on the left third, and each other
   );
 });
 
-test("a swipe has the direction of the finger, a short or a vertical movement is not a swipe, and the opposite swipe has the other direction", () => {
-  fc.assert(
+test("a swipe has the direction of the finger, a short or a vertical movement is not a swipe, and the opposite swipe has the other direction", async () => {
+  await fc.assert(
     fc.property(
       fc.integer({ min: -500, max: 500 }),
       fc.integer({ min: -500, max: 500 }),

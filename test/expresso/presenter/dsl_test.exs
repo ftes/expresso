@@ -99,7 +99,7 @@ defmodule Expresso.Presenter.DslTest do
 
     test "Expresso.Presenter.Default holds each mode of the presenter" do
       assert Enum.map(Definition.presenter().modes, & &1.name) ==
-               [:blank, :help, :overview, :menu, :present, :speaker, :handout]
+               [:help, :blank, :overview, :menu, :present, :speaker, :handout]
     end
   end
 
@@ -155,6 +155,13 @@ defmodule Expresso.Presenter.DslTest do
       for {option, fields} <- [sync: "sync [:blank]", reset: "reset [:undim]"] do
         message = error(String.replace(@state, fields, "#{option} [:index]"))
         assert message =~ "the option #{option} cannot name the field index"
+      end
+    end
+
+    test "refuses the field view in the option sync or in the option reset" do
+      for {option, fields} <- [sync: "sync [:blank]", reset: "reset [:undim]"] do
+        message = error(String.replace(@state, fields, "#{option} [:blank, :view]"))
+        assert message =~ "the option #{option} cannot name the field view"
       end
     end
 

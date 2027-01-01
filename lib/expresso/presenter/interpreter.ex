@@ -3,8 +3,8 @@ defmodule Expresso.Presenter.Interpreter do
   Runs the program of the presenter on a state
 
   This module is the reference interpreter that
-  `docs/research/elixir-presenter-report.md` describes in its section "The
-  interpreter". Each function is pure. `run/3` takes a state and an event,
+  `docs/research/elixir-presenter-report.md` describes in its section
+  "Interpreter". Each function is pure. `run/3` takes a state and an event,
   and it returns the next state. Thus the tests of the presenter behavior
   need no browser.
 
@@ -32,12 +32,15 @@ defmodule Expresso.Presenter.Interpreter do
   An event
 
   A click can hold the commands of the element under it, such as a page of the
-  overview. A message holds the slide and the step of the other window, and
-  its fields of the option `sync`, such as the black screen. The script
-  already made sure of their types.
+  overview. A key can hold the value of `KeyboardEvent.code` as a third element.
+  The interpreter then finds the binding of a letter key in upper case, and of a
+  letter key on a layout of another script. A message holds the slide and the
+  step of the other window, and its fields of the option `sync`, such as the
+  black screen. The script already made sure of their types.
   """
   @type event ::
           {:key, String.t()}
+          | {:key, String.t(), String.t()}
           | {:click, :left_third | :right}
           | {:click, :left_third | :right, [term()] | nil}
           | {:swipe, :left | :right}
@@ -64,9 +67,15 @@ defmodule Expresso.Presenter.Interpreter do
   """
   @spec run(Program.t(), state(), event()) :: {state(), [atom()]}
   def run(program, state, {:hash, fragment}) do
-    case Regex.run(~r/^#(\d+)(?:\.(\d+))?$/, fragment) do
+    # `\z`: in PCRE, `$` also matches before a final newline, but in JavaScript it does not.
+    case Regex.run(~r/^#(\d+)(?:\.(\d+))?\z/, fragment) do
       [_all, slide] ->
-        {position(program, state, number(slide), 1, %{blank: false, white: false}), []}
+        slide = number(slide)
+
+        {position(program, state, slide, in_slide(program, slide, 0), %{
+           blank: false,
+           white: false
+         }), []}
 
       [_all, slide, step] ->
         slide = number(slide)
@@ -121,7 +130,7 @@ defmodule Expresso.Presenter.Interpreter do
   @doc """
   Return the slide and the step of the current state, or nil for a deck with no slide
   """
-  @spec entry(Program.t(), state()) :: {pos_integer(), pos_integer()} | nil
+  @spec entry(Program.t(), state()) :: {pos_integer(), non_neg_integer()} | nil
   def entry(program, state) do
     if state.index < tuple_size(program.steps), do: elem(program.steps, state.index)
   end
@@ -129,7 +138,8 @@ defmodule Expresso.Presenter.Interpreter do
   @doc """
   Return the fragment of the address for a state, such as `#4.2`
 
-  For a deck with no slide, the function returns `#1.1`.
+  For a deck with no slide, the function returns `#1.1`. A slide with a step 0
+  has the address `#4.0` at that step.
   """
   @spec hash(Program.t(), state()) :: String.t()
   def hash(program, state) do
@@ -184,7 +194,8 @@ defmodule Expresso.Presenter.Interpreter do
     do: Enum.all?(condition, fn {key, value} -> state[key] == value end)
 
   defp commands(%{any: any}, _event) when is_list(any), do: any
-  defp commands(mode, {:key, key}), do: Map.get(mode.keys, key) || mode.other || []
+  defp commands(mode, {:key, key}), do: commands(mode, {:key, key, nil})
+  defp commands(mode, {:key, key, code}), do: keyed(mode, key, code) || mode.other || []
 
   defp commands(%{element: each}, {:click, _region, element})
        when is_list(each) and is_list(element),
@@ -192,6 +203,24 @@ defmodule Expresso.Presenter.Interpreter do
 
   defp commands(mode, {:click, region, _element}), do: Map.get(mode.click, region, [])
   defp commands(mode, {:swipe, direction}), do: Map.get(mode.swipe, direction, [])
+
+  # The commands of a key in a mode, or nil. The lookup tries the value of
+  # `KeyboardEvent.key`, as it is. Then it tries the same value in lower case,
+  # when it is one character. Last, when the value is not a Latin letter, it
+  # tries the Latin letter of `KeyboardEvent.code`, such as "b" for "KeyB".
+  defp keyed(mode, key, code) do
+    with nil <- Map.get(mode.keys, key),
+         1 <- String.length(key),
+         lower = String.downcase(key),
+         nil <- Map.get(mode.keys, lower),
+         false <- lower =~ ~r/^[a-z]$/,
+         [_, letter] <- Regex.run(~r/^Key([A-Z])$/, code || "") do
+      Map.get(mode.keys, String.downcase(letter))
+    else
+      found when is_list(found) -> found
+      _no -> nil
+    end
+  end
 
   defp apply_command(_program, _event, {:builtin, name}, {state, effects}),
     do: {state, effects ++ [name]}
@@ -211,6 +240,9 @@ defmodule Expresso.Presenter.Interpreter do
     do: %{state | selected: slide(program, state)}
 
   defp command(_program, {:key, key}, {:append, :digits}, state),
+    do: %{state | digits: state.digits <> key}
+
+  defp command(_program, {:key, key, _code}, {:append, :digits}, state),
     do: %{state | digits: state.digits <> key}
 
   defp command(program, _event, {:step, by}, state), do: step(program, state, by)
@@ -282,7 +314,7 @@ defmodule Expresso.Presenter.Interpreter do
     end
   end
 
-  # Go to step 1 of the slide of the talk with a number. A hidden slide has no
+  # Go to the first step of the slide of the talk with a number. A hidden slide has no
   # number, and a number that no slide has makes no change.
   defp goto_number(program, state, number) do
     program.slides
@@ -315,22 +347,28 @@ defmodule Expresso.Presenter.Interpreter do
   end
 
   # A step of a fragment that the slide does not have becomes its nearest step:
-  # step 1 for 0, and the last step for a number past the last step. An old
-  # bookmark then shows the right slide after the slide loses a step.
+  # the first step for a smaller number, and the last step for a number past
+  # the last step. Thus `#3.0` goes to step 1 of a slide with no step 0, and an
+  # old bookmark shows the right slide after the slide loses a step.
   defp in_slide(program, slide, step) do
     if slide >= 1 and slide <= tuple_size(program.slides) do
-      step |> max(1) |> min(elem(program.slides, slide - 1).steps)
+      %{first_step: first_step, steps: steps} = elem(program.slides, slide - 1)
+      step |> max(first_step) |> min(first_step + steps - 1)
     else
       step
     end
   end
 
-  defp first_index(program, slide), do: index_of(program, slide, 1)
+  # The index of the first entry of a slide, or nil.
+  defp first_index(program, slide) do
+    if slide >= 1 and slide <= tuple_size(program.slides),
+      do: elem(program.slides, slide - 1).first
+  end
 
   defp index_of(program, slide, step) do
     if slide >= 1 and slide <= tuple_size(program.slides) do
-      %{first: first, steps: steps} = elem(program.slides, slide - 1)
-      if step >= 1 and step <= steps, do: first + step - 1
+      %{first: first, first_step: first_step, steps: steps} = elem(program.slides, slide - 1)
+      if step >= first_step and step < first_step + steps, do: first + step - first_step
     end
   end
 

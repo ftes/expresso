@@ -63,11 +63,8 @@ test("the auto morph pairs a signature that occurs one time on each slide", () =
   assert.deepEqual(pairs(slide(stat), slide(partner), "named"), []);
 });
 
-test("the slide with the higher number gives the mode, in the two directions", () => {
-  const first = element(["slide"], { "data-morph": "off" });
-  const second = element(["slide"], { "data-morph": "named" });
-  assert.equal(modeOf(first, second, 1, 2), "named");
-  assert.equal(modeOf(second, first, 2, 1), "named");
-  assert.equal(modeOf(second, first, 1, 2), "off");
-  assert.equal(modeOf(element(["slide"]), element(["slide"]), 1, 2), "auto");
+test("modeOf returns the mode of the slide, and auto for a slide with no mode", () => {
+  assert.equal(modeOf(element(["slide"], { "data-morph": "off" })), "off");
+  assert.equal(modeOf(element(["slide"], { "data-morph": "named" })), "named");
+  assert.equal(modeOf(element(["slide"])), "auto");
 });

@@ -54,10 +54,8 @@ updates:
           - minor
           - patch
     ignore:
-      # Each minor version of Zigler needs a new Zig, and Burrito needs exactly
-      # the Zig of `.tool-versions`. Remove this rule when a version of Burrito
-      # takes the Zig of the new Zigler, and change the toolchain in its four
-      # places together.
+      # Each minor version of Zigler needs a new Zig. Change the toolchain in its
+      # four places together, and then update Zigler by hand.
       - dependency-name: zigler
         update-types:
           - version-update:semver-minor

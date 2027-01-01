@@ -6,7 +6,7 @@ diagram in Node, and the deck animates its parts with the parts of the `diagram`
 as for a graph from Graphviz or D2. The document records ten decisions, and each is
 settled. Issue #409 holds the same plan.
 
-## The problem
+## Problem
 
 Many developers write their diagrams in Mermaid, because GitHub, GitLab, Obsidian and many
 documentation tools draw it. A deck can take a graph from Graphviz or D2, as
@@ -17,14 +17,14 @@ Mermaid.js itself is a poor fit for a render outside a browser. It needs a brows
 measure its text, its bundle is approximately 1.6 MB with gzip, and its SVG has generated
 ids.
 
-## The constraints
+## Constraints
 
 The constraints of `docs/graph-diagrams.md` apply: the output stays one HTML file, a diagram
 obeys the overlay contract, the same deck gives the same document, a deck without Mermaid
 needs no tool, a missing tool stops the render with a message, and the watch mode renders
 again after a change of the source.
 
-## The facts about Pele
+## Facts about Pele
 
 These facts come from Pele 1.8.0 in Node 24, in a session on Linux x86_64.
 
@@ -49,7 +49,7 @@ These facts come from Pele 1.8.0 in Node 24, in a session on Linux x86_64.
   file. The output is the same in each run.
 - A syntax error throws an error with the line of the error, such as `Parse error on line 3`.
 
-## The decisions
+## Decisions
 
 | Number | Question | Decision |
 | --- | --- | --- |
@@ -66,7 +66,7 @@ These facts come from Pele 1.8.0 in Node 24, in a session on Linux x86_64.
 
 Decision 9 changes the example of issue #409, which named an edge `L_web_api_0`.
 
-## The design
+## Design
 
 - `Expresso.Element.Diagram.Pele` runs `priv/pele/render.mjs` through
   `Expresso.Element.Diagram.Tool`. The script reads `source.mmd` and `options.json` from a
@@ -80,11 +80,14 @@ Decision 9 changes the example of issue #409, which named an edge `L_web_api_0`.
 - The class `diagram-pele` of the style sheet sets the custom properties of Pele from the
   roles of the theme. `colors :tool` leaves them out, so the fallbacks of Pele apply.
 - `Expresso.Element.Diagram.Outline` reads the label of an edge from `data-graph-label`,
-  because the label of Pele is not inside the group of the edge.
+  because the label of Pele is not inside the group of the edge. It reads the values of a
+  node of a chart from `data-graph-value`, which the plan writes from the model.
+- `Pele.name/1` gives the title of the diagram the kind `title`, and the title is the name of
+  the list for a screen reader.
 - The tests that run Node have the tag `:mermaid`. The other tests read the output of the
   script in `test/fixtures/mermaid/`.
 
-## The stack
+## Stack
 
 1. The tool: the copy of Pele, the script, the `source` and `lang` options, the flowchart
    with its marks, the colors and the cache.
@@ -95,7 +98,7 @@ Decision 9 changes the example of issue #409, which named an edge `L_web_api_0`.
    swimlane, eventmodeling, agentflow, cynefin, railroad, wardley.
 4. The guide, the example decks and their GIFs.
 
-## The progress
+## Progress
 
 | Pull request | State |
 | --- | --- |
@@ -134,7 +137,7 @@ Decision 9 changes the example of issue #409, which named an edge `L_web_api_0`.
 | 33. Wardley | Done. An anchor or a component is a node with the arrow of its evolution, and a link is an edge such as `Deck->Renderer`. Each type of Pele now has a plan. |
 | 34. The guide, the example decks and their GIFs | Done. `docs/how-to/draw-a-diagram-from-mermaid.md` shows a flowchart from a `.mmd` file and a sequence diagram from the `source` option, with their GIFs. |
 
-## The result
+## Result
 
 The stack of pull requests #410 to #445 and the pull request of the guide holds the code.
 These parts are different from the plan:
@@ -159,6 +162,17 @@ These parts are different from the plan:
 - **A group around a shape.** The edges and the list for a screen reader read groups. Pele
   draws some parts as a `path`, a `rect` or a `circle`, such as a slice of a pie, so
   `Pele.name/1` puts such a part into a group with its name and its marks.
+- **The values of a chart.** The list for a screen reader first held only the labels of the
+  parts, because the values are not in the group of a part. The plans of the pie, the XY
+  chart, the quadrant chart, the radar chart, the user journey and the packet diagram now
+  add the values from the model. The model of a Gantt chart holds the dates only as the text
+  of the source, such as `after write`, so the list does not hold them. The list also does
+  not hold the place of a component of a Wardley map.
+- **The label of a container.** Pele puts the tasks of a user journey, the cards of a kanban
+  board and the events of a timeline into the group of their container. The list for a screen
+  reader leaves the text of these parts out of the label of the container. The label of a rule
+  of a railroad diagram keeps the text of its references, because a terminal is not a part, and
+  the order of the symbols gives the meaning of the rule.
 - **A wrapped label.** Pele wraps a long label on two lines. The list for a screen reader now
   puts a space between the lines.
 - **A collapsed flow.** An agent flow can draw a flow as one node. An edge to a member of

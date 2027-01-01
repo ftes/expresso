@@ -68,7 +68,10 @@ end
 Examples.QrCodeAt
 ```
 
-![The list shows at step 1, and the QR code shows with the grow effect at step 2](https://raw.githubusercontent.com/rellen/expresso/media/qr-code-at.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/qr-code-at-dark.gif">
+  <img alt="The list shows at step 1, and the QR code shows with the grow effect at step 2" src="https://raw.githubusercontent.com/rellen/expresso/media/qr-code-at.gif">
+</picture>
 
 ## Change the colors of the code
 

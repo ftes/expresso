@@ -9,11 +9,13 @@
 // A player runs after each change of the state. A medium plays only in the
 // present view, while its slide shows and the element shows at the current
 // step. A black screen, the menu and the overview pause it. A medium gets its
-// source the first time that it plays, and it starts again from the start
-// when its slide shows again. `video.ts` and `audio.ts` make a player each.
+// source the first time that it plays. When its slide shows again, it starts
+// again from the start at the first step where it shows. `video.ts` and
+// `audio.ts` make a player each.
 //
 // A player starts a medium only at the start of its slide, at the first step
-// where it shows, and after the player paused it. A medium that ended, or that
+// where it shows, and after the player paused it. The wrap of `loop` on a
+// deck with one slide is a new visit for a medium that is paused. A medium that ended, or that
 // the presenter paused with the controls, stays paused at a later step.
 
 // The part of a media element that this module uses. A test gives a fake.
@@ -26,6 +28,7 @@ export type Media = {
   parentElement: Element | null;
   play: () => Promise<void>;
   pause: () => void;
+  blur: () => void;
 };
 
 // True when the element and each of its parents with an overlay show at the
@@ -58,11 +61,14 @@ function aborted(error: unknown): boolean {
 // present view, or null in the speaker view and in the handout view.
 // `covered` is true while a black screen, the menu or the overview covers the
 // slide: each medium then pauses, and it goes on from the same time after. A
-// move to another slide and back starts it again from the start.
+// move to another slide and back starts it again from the start. `wrapped` is
+// true for the wrap of `loop` from the last step to the first step: a medium
+// that is paused then starts again, also on the same slide.
 export type Player = (
   slide: number | null,
   step: number,
   covered: boolean,
+  wrapped?: boolean,
 ) => void;
 
 // Make the player of one kind of media: the id of its JSON element, such as
@@ -91,20 +97,31 @@ export function player(list: string, key: string): Player {
       // each file. The browser thus runs the script before it received the
       // list. While the browser reads the document, a list that is not
       // there can still come, so the next call looks again.
-      if (element === null && document.readyState === "loading") {
-        return null;
+      const loading = document.readyState === "loading";
+      if (element === null) {
+        if (loading) {
+          return null;
+        }
+        sources = null;
+        return sources;
       }
       // The renderer writes the list and this script into the same document,
-      // so the script trusts the list, as it trusts the program.
-      sources =
-        element === null
-          ? null
-          : (JSON.parse(element.textContent ?? "[]") as readonly string[]);
+      // so the script trusts the list, as it trusts the program. While the
+      // browser reads the document, the element can hold only a part of the
+      // list, so the next call reads it again.
+      try {
+        sources = JSON.parse(element.textContent ?? "[]") as readonly string[];
+      } catch (error) {
+        if (loading) {
+          return null;
+        }
+        throw error;
+      }
     }
     return sources;
   }
 
-  return (slide, step, covered) => {
+  return (slide, step, covered, wrapped = false) => {
     const files = read();
     const section =
       files === null || slide === null || covered
@@ -114,6 +131,15 @@ export function player(list: string, key: string): Player {
     shown = slide;
     if (entered) {
       begun.clear();
+    } else if (wrapped && slide !== null && !covered) {
+      // The wrap of `loop` from the last step to the first step stays on the
+      // same slide in a deck with one slide. It is a new visit for each
+      // medium that is paused. A medium that plays goes on.
+      for (const medium of Array.from(begun)) {
+        if (medium.paused) {
+          begun.delete(medium);
+        }
+      }
     }
     const playing = new Set<Media>();
     if (files !== null && section !== null) {
@@ -127,7 +153,8 @@ export function player(list: string, key: string): Player {
         }
         if (medium.src === "") {
           medium.src = source;
-        } else if (entered) {
+        } else if (!begun.has(medium)) {
+          // The first start in a visit, also at a later step of the slide.
           medium.currentTime = 0;
         }
         playing.add(medium);
@@ -152,7 +179,13 @@ export function player(list: string, key: string): Player {
       }
     }
     for (const medium of started) {
-      if (!playing.has(medium) && !medium.paused) {
+      if (playing.has(medium)) {
+        continue;
+      }
+      // The controls of a medium that hides can have the focus. The browser
+      // then uses the space bar for them, or it keeps each key.
+      medium.blur();
+      if (!medium.paused) {
         medium.pause();
         held.add(medium);
       }

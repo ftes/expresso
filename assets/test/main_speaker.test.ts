@@ -1,6 +1,6 @@
 import { test, before, mock } from "node:test";
 import assert from "node:assert/strict";
-import { fakePage, fakeWindow, lastPosition } from "./page.ts";
+import { SPEAKER_BOX, fakePage, fakeWindow, lastPosition } from "./page.ts";
 import { nth } from "./nth.ts";
 import { position } from "./messages.ts";
 
@@ -122,4 +122,20 @@ test("? lists r in the speaker view, and r then only closes the list", () => {
   nth(page.timers, 0)();
   assert.equal("help" in page.body.dataset, false);
   assert.notEqual(text("speaker-timer"), "0:00");
+});
+
+// The list of keys is open in this window when the present view gets a black
+// screen. A click on its backdrop must not remove the black screen.
+test("over a black screen of the present view, a click closes only the list of keys", () => {
+  page.press("?");
+  page.receive(position({ slide: 2, blank: true, time: 2_000_000 }), opener);
+  assert.equal(page.body.dataset.help, "true");
+  assert.equal(page.body.dataset.blank, "true");
+  const sent = opener.received.length;
+
+  page.click(SPEAKER_BOX.left + SPEAKER_BOX.width - 10);
+
+  assert.equal("help" in page.body.dataset, false);
+  assert.equal(page.body.dataset.blank, "true");
+  assert.equal(opener.received.length, sent);
 });

@@ -1,8 +1,8 @@
 defmodule Expresso.CommandLine do
   @moduledoc """
-  Reads and runs the command line of `mix expresso` and of the binary
+  Reads and runs the command line of `mix expresso`
 
-  The two commands take the same arguments:
+  The command takes these arguments:
 
       <input> [output] [--watch [--port <port>] | --check[=<level>] [--size <size>]...]
               [--pdf <file> [--pdf-pages <pages>] [--pdf-steps all] [--pdf-paper <paper>]]
@@ -10,12 +10,12 @@ defmodule Expresso.CommandLine do
               [--card <file> [--card-slide <number>]]
               [--help | -h] [--version] [--install-check-tools]
 
-  `parse/1` reads the arguments, and `run/3` runs them. The mix task and the
-  binary both call `run/3`, so the two commands agree.
+  `parse/1` reads the arguments, and `run/3` runs them. `Mix.Tasks.Expresso`
+  calls `run/3`.
   """
 
-  # The version in `mix.exs`. The binary has no `Mix`, so the value comes in at
-  # compile time.
+  # The version in `mix.exs`. The value comes in at compile time, so a release
+  # with no `Mix` also has it.
   @version Mix.Project.config()[:version]
 
   # The levels of `--check`. Each level runs the checks of the level before it.
@@ -210,17 +210,25 @@ defmodule Expresso.CommandLine do
     end
   end
 
-  # A size of the window, such as `1280x720`. Each side is from 200 to 8000
-  # pixels.
+  @size_limits 200..8000
+
+  @doc """
+  Return the range of pixels that each side of a `--size` can have
+  """
+  @spec size_limits() :: Range.t()
+  def size_limits, do: @size_limits
+
+  # A size of the window, such as `1280x720`. Each side is in `size_limits/0`.
   defp take_size(value, rest, options, args) do
     with [width, height] <- String.split(value, ["x", "×"]),
-         {width, ""} when width in 200..8000 <- Integer.parse(width),
-         {height, ""} when height in 200..8000 <- Integer.parse(height) do
+         {width, ""} when width in @size_limits <- Integer.parse(width),
+         {height, ""} when height in @size_limits <- Integer.parse(height) do
       take_options(rest, %{options | sizes: options.sizes ++ [{width, height}]}, args)
     else
       _other ->
         {:error,
-         "Invalid size: #{value}. Give a width and a height from 200 to 8000, such as 1280x720."}
+         "Invalid size: #{value}. Give a width and a height from " <>
+           "#{@size_limits.first} to #{@size_limits.last}, such as 1280x720."}
     end
   end
 
@@ -415,9 +423,9 @@ defmodule Expresso.CommandLine do
   @doc """
   Run a command line, and return its exit status
 
-  `Mix.Tasks.Expresso` and `Expresso.BurritoEntryPoint` both call this
-  function. `program` is the name of the command in the usage text, and `help`
-  is the text for `--help`. For each result of `parse/1`:
+  `Mix.Tasks.Expresso` calls this function. `program` is the name of the
+  command in the usage text, and `help` is the text for `--help`. For each
+  result of `parse/1`:
 
     * `:help` writes `help` to the standard output. The exit status is 0.
     * `:version` writes the version to the standard output. The exit status
@@ -438,8 +446,7 @@ defmodule Expresso.CommandLine do
     * `{:export, input, output, options}` calls `Expresso.Export.run/3`. The
       exit status is 1 for an error, and 0 otherwise.
 
-  The function does not catch an exception from the deck. The binary catches
-  it and writes the message, and Mix writes it for the mix task.
+  The function does not catch an exception from the deck. Mix writes it.
   """
   @spec run([String.t()], String.t(), String.t()) :: 0 | 1
   def run(args, program, help) do

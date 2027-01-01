@@ -48,9 +48,8 @@ defmodule Expresso.Check.Document do
   Return a note for a deck whose notes of the speaker show with no Markdown
 
   The notes of a slide are Markdown, and MDEx makes their HTML.
-  `Expresso.Notes.markdown?/0` tells if MDEx is available. The binary of
-  Expresso does not hold MDEx, so the notes there show as plain text. A deck
-  with no notes gets no note.
+  `Expresso.Notes.markdown?/0` tells if MDEx is available. A release with no
+  MDEx shows the notes as plain text. A deck with no notes gets no note.
   """
   @spec notes(Expresso.Deck.t()) :: result()
   def notes(deck) do
@@ -115,8 +114,15 @@ defmodule Expresso.Check.Document do
 
     * an image with an empty `alt`. A screen reader skips such an image. The
       image of the `background` option of a slide is decoration, so it gives
-      no note.
-    * a diagram with no `alt` option. A screen reader reads the text of its SVG.
+      no note. The poster of a video and the fallback image of an embed take
+      their `alt` from the `title` option, so they give no note either.
+    * a video, a sound or an embed with an empty `title` option. A screen
+      reader finds no name for it.
+    * a diagram with no `alt` option and no list for a screen reader. A screen
+      reader reads the text of its SVG. A graph with a list gives no note,
+      because a screen reader reads the list and not the SVG.
+    * a diagram with an empty `alt` option. A screen reader skips such a
+      diagram.
     * a slide with only a hidden heading. A screen reader reads the heading,
       but the slide shows no title.
     * a slide with no `h1`, from the option `sr_heading false`.
@@ -137,14 +143,19 @@ defmodule Expresso.Check.Document do
 
     [
       count(
-        section,
-        ~s{img[alt=""]:not(.slide-background-image)},
+        Floki.find(section, ~s{img[alt=""]:not(.slide-background-image):not(.embed-fallback)}),
         "an image with no alt text, so a screen reader skips it"
       ),
+      untitled(section, ~s{video[aria-label=""]}, "a video"),
+      untitled(section, ~s{audio[aria-label=""]}, "a sound"),
+      untitled(section, ~s{iframe[title=""]}, "an embed"),
       count(
-        section,
-        ".diagram:not([aria-label])",
+        unnamed_diagrams(section),
         "a diagram with no alt text, so a screen reader reads the text of its SVG"
+      ),
+      count(
+        Floki.find(section, ~s{.diagram[aria-hidden="true"]}),
+        "a diagram with an empty alt text, so a screen reader skips it"
       ),
       heading(section)
     ]
@@ -152,8 +163,24 @@ defmodule Expresso.Check.Document do
     |> Enum.map(&"Slide #{number}: #{&1}.")
   end
 
-  defp count(section, selector, text) do
-    case length(Floki.find(section, selector)) do
+  # The videos, the sounds or the embeds with an empty `title` option.
+  defp untitled(section, selector, name) do
+    section
+    |> Floki.find(selector)
+    |> count("#{name} with an empty title option, so a screen reader finds no name for it")
+  end
+
+  # The diagrams with no `alt` option and no list of a graph. The SVG of a graph
+  # with a list is hidden from a screen reader. Floki does not support a `:has`
+  # inside a `:not`, so the function looks for the list itself.
+  defp unnamed_diagrams(section) do
+    section
+    |> Floki.find(".diagram:not([aria-label]):not([aria-hidden])")
+    |> Enum.reject(&(Floki.find(&1, ".graph-list") != []))
+  end
+
+  defp count(elements, text) do
+    case length(elements) do
       0 -> nil
       1 -> "1 × " <> text
       n -> "#{n} × " <> text

@@ -8,7 +8,7 @@ defmodule Expresso.Check do
   | Level | Option | Checks | Needs |
   | --- | --- | --- | --- |
   | `:basic` | `--check` | The render, the contrast of the theme, the size of the document, and the text for a screen reader | Nothing |
-  | `:layout` | `--check=layout` | Each element in the window, each line of code on one line, and the text of each chart and diagram at 1/60 of the window height or more, at each step at 1920 × 1080, or at each size of `--size` | Chrome or Chromium |
+  | `:layout` | `--check=layout` | Each element in the window, each line of code on one line, no element under the slide number, and the text of each chart, diagram and tree at 1/60 of the window height or more, at each step at 1920 × 1080, or at each size of `--size` | Chrome or Chromium |
   | `:a11y` | `--check=a11y` | The rules of axe-core at each step, and in the menu, the list of keys, the overview and the handout view | Chrome or Chromium, and axe-core |
   | `:browser` | `--check=browser` | The checks of `:a11y` in Playwright, and the keys of the presenter: each step, each view, the focus and the errors of the script | Node, the npm packages `playwright` and `axe-core`, and the Hex package `playwright_ex` |
 
@@ -59,18 +59,48 @@ defmodule Expresso.Check do
   @spec check(Path.t(), Path.t() | nil, level(), [size()]) ::
           {:ok, %{text: String.t(), problems: non_neg_integer()}} | {:error, String.t()}
   def check(input, output, level, sizes \\ []) do
+    with {:ok, tools} <- tools(level, input),
+         {:ok, deck} <- Expresso.load_file(input) do
+      paths = %{
+        name: input,
+        directory: Expresso.MediaFiles.directory(output || input),
+        output: output
+      }
+
+      report(deck, paths, level, tools, sizes)
+    end
+  end
+
+  @doc """
+  Check a deck, write its HTML to `output`, and return the text of the report and the number of problems
+
+  The function does the work of `check/4` with a deck that the caller already has, such
+  as the deck of `Expresso.write!/2`. It does not run a script. It finds the tools of the
+  level before the render, so a missing tool returns its error before the function writes
+  the HTML. The report names `output` in its first line. The function looks for the npm
+  packages in the current directory and in the directory of `output`.
+  """
+  @spec check_deck(Expresso.Deck.t(), Path.t(), level(), [size()]) ::
+          {:ok, %{text: String.t(), problems: non_neg_integer()}} | {:error, String.t()}
+  def check_deck(%Expresso.Deck{} = deck, output, level, sizes \\ []) when is_binary(output) do
+    with {:ok, tools} <- tools(level, output) do
+      paths = %{name: output, directory: Expresso.MediaFiles.directory(output), output: output}
+      report(deck, paths, level, tools, sizes)
+    end
+  end
+
+  # Render the deck, write the HTML, run the checks, and return the report.
+  # `paths.name` is the name in the first line of the report. A file of an element
+  # with `external true` goes into `paths.directory`, next to the output file, and next
+  # to the private document of a browser level.
+  defp report(deck, paths, level, tools, sizes) do
     sizes = if sizes == [], do: [@default_size], else: Enum.uniq(sizes)
 
-    # A file of an element with `external true` goes next to the output file,
-    # and next to the private document of a browser level.
-    directory = Expresso.MediaFiles.directory(output || input)
+    {html, files} =
+      Expresso.MediaFiles.collect(paths.directory, fn -> Expresso.Deck.render(deck) end)
 
-    with {:ok, tools} <- tools(level, input),
-         {:ok, deck} <- Expresso.load_file(input),
-         {html, files} =
-           Expresso.MediaFiles.collect(directory, fn -> Expresso.Deck.render(deck) end),
-         :ok <- write(html, output),
-         :ok <- Expresso.MediaFiles.write(files, output),
+    with :ok <- write(html, paths.output),
+         :ok <- Expresso.MediaFiles.write(files, paths.output),
          {:ok, page} <- page({html, files}, deck, tools, sizes) do
       checks = [
         Document.theme(deck),
@@ -81,7 +111,7 @@ defmodule Expresso.Check do
 
       problems = named(Enum.flat_map(checks, & &1.problems) ++ page_problems(page), deck)
       notes = named(Enum.flat_map(checks, & &1.notes), deck)
-      text = text(input, deck, {level, browser(tools)}, page, notes, problems)
+      text = text(paths.name, deck, {level, browser(tools)}, page, notes, problems)
       {:ok, %{text: text, problems: length(problems)}}
     end
   end
@@ -114,27 +144,28 @@ defmodule Expresso.Check do
   defp name(all, _number, nil), do: all
   defp name(_all, number, name), do: "Slide #{number} “#{name}”"
 
-  # Find each tool of the level before the render, so a missing tool gives
-  # its error at once.
-  defp tools(:basic, _input), do: {:ok, nil}
+  # Find each tool of the level before the render, so a missing tool returns
+  # its error at once. `path` is the input file, or the output file of
+  # `check_deck/4`. The check looks for the npm packages in its directory.
+  defp tools(:basic, _path), do: {:ok, nil}
 
-  defp tools(:layout, _input) do
+  defp tools(:layout, _path) do
     with {:ok, browser} <- Browser.find(), do: {:ok, {browser, nil}}
   end
 
-  defp tools(:a11y, input) do
+  defp tools(:a11y, path) do
     with {:ok, browser} <- Browser.find(),
-         {:ok, axe} <- Browser.find_axe(directories(input)),
+         {:ok, axe} <- Browser.find_axe(directories(path)),
          do: {:ok, {browser, axe}}
   end
 
-  defp tools(:browser, input) do
-    with {:ok, tools} <- Session.find(directories(input)), do: {:ok, {:session, tools}}
+  defp tools(:browser, path) do
+    with {:ok, tools} <- Session.find(directories(path)), do: {:ok, {:session, tools}}
   end
 
   # The directories where the check looks for the npm packages.
   defp directories("-"), do: [File.cwd!()]
-  defp directories(input), do: [File.cwd!(), Path.dirname(input)]
+  defp directories(path), do: [File.cwd!(), Path.dirname(path)]
 
   defp write(_html, nil), do: :ok
 

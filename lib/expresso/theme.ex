@@ -1,6 +1,6 @@
 defmodule Expresso.Theme do
   @moduledoc """
-  Reads the custom properties, the effects and the transitions of the theme
+  Reads the custom properties, the effects, the transitions and the classes of the theme
 
   `assets/style.css` is the theme of this project, and the theme defines the
   custom properties. This module reads the file at compile time with
@@ -10,11 +10,16 @@ defmodule Expresso.Theme do
   `Expresso.Overlay.PropertyVerifier` then gives a warning for a property that
   the theme does not use. The CSS of a deck adds its own names.
   `docs/overlays.md` gives the contract.
+
+  `Expresso.ClassVerifier` gives a warning for a `class` option with a class of
+  the theme.
   """
 
   @external_resource "./assets/style.css"
 
   @names "./assets/style.css" |> File.read!() |> Expresso.Css.scan()
+
+  @classes "./assets/style.css" |> File.read!() |> Expresso.Css.classes()
 
   @doc """
   Give the names of the theme, for `Expresso.Css.merge/2`
@@ -73,4 +78,10 @@ defmodule Expresso.Theme do
   """
   @spec transitions() :: MapSet.t(String.t())
   def transitions, do: names().transitions
+
+  @doc """
+  Give the class names that a selector of the theme uses
+  """
+  @spec classes() :: MapSet.t(String.t())
+  def classes, do: @classes
 end

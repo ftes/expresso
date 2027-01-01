@@ -3,11 +3,11 @@
 This document tells you how Expresso makes an HTML document from a deck. It gives the
 structure of the code at this time. It also names the parts that are not complete.
 
-## The two input paths
+## Two input paths
 
 Expresso has two ways to make an `Expresso.Deck` struct. Both paths reach HTML.
 
-### The imperative path
+### Imperative path
 
 A script makes a deck with the functions of `Expresso.Builder`, and the script returns the
 deck.
@@ -26,7 +26,7 @@ deck(
 )
 ```
 
-`Expresso.main/2` reads a file of this kind. The section "The render pipeline" gives the
+`Expresso.main/2` reads a file of this kind. The section "Render pipeline" gives the
 steps.
 
 The functions come from the DSL. `Expresso.Builder.Generator` reads the definition of
@@ -42,7 +42,7 @@ Spark has no public function for this work, so the generator depends on two part
 Spark that are not public: `Spark.Dsl.Entity.build/5` and the form of the DSL state.
 After an update of Spark, the parity tests find a change of either part.
 
-### The DSL path
+### DSL path
 
 A module declares a deck with the Spark DSL. The script returns the module.
 
@@ -103,7 +103,7 @@ heading from the metadata. Therefore `Expresso.from_dsl_state/1` calls `Expresso
 slide, and that function puts the heading into the metadata. The default slide template
 writes the heading container only when the metadata contains a heading.
 
-## The render pipeline
+## Render pipeline
 
 `Expresso.main/2` does these steps:
 
@@ -122,8 +122,8 @@ error tuple. The standard output then holds no text. A failed write of the outpu
 also an error.
 
 The function also has a clause for `nil`, which writes the usage text of the mix task to
-the standard error and returns an error tuple. The two commands never call the function
-with `nil`: "The two commands" below tells what they do for a command with no argument.
+the standard error and returns an error tuple. `Mix.Tasks.Expresso` never calls the
+function with `nil`: "Command line" below tells what it does for a command with no argument.
 
 `Expresso.to_deck/1` accepts three values:
 
@@ -138,7 +138,13 @@ that declares a deck module needs no other line.
 
 `Expresso.to_deck/1` reads `spark_is/0` to know a module of the DSL. Spark writes this
 function into each module that uses `Expresso`. For a different value the function returns
-an error tuple, and `Expresso.main/2` writes the message.
+an error tuple, and `Expresso.main/2` writes the message. `Expresso.to_deck!/1` accepts the
+same values. It returns the deck, or it raises an `ArgumentError` with the same message.
+
+`Expresso.write!/2` renders a deck to an HTML file. With `:pdf`, `:png` or `:card`, it
+calls `Expresso.Export.export_deck/4`. With `:check`, it calls
+`Expresso.Check.check_deck/4`. These functions take the deck, so a script that calls
+`write!/2` does not run again.
 
 `Expresso.Deck.render/1` does these steps:
 
@@ -152,22 +158,17 @@ an error tuple, and `Expresso.main/2` writes the message.
 
 The wildcard of step 1 is relative to the working directory of the command. This
 repository has no `priv/templates/` directory, so step 1 compiles no file here. A deck
-that needs a custom template gives a module instead. See "The templates".
+that needs a custom template gives a module instead. See "Templates".
 
 Step 5 is necessary because Floki drops a doctype node. Therefore the renderer cannot
 write the doctype, and the deck function adds it after step 4. Without the doctype a
 browser uses the quirks mode, and the layout is not correct.
 
-### The two commands
+### Command line
 
-Two entry points run a command line:
-
-- `Mix.Tasks.Expresso`, for `mix expresso`.
-- `Expresso.BurritoEntryPoint`, for the binary that Burrito makes.
-
-Each entry point calls `Expresso.CommandLine.run/3` with the name of the command and its
-help text, so the two commands take the same arguments. `run/3` reads the arguments with
-`Expresso.CommandLine.parse/1`, runs them, and returns the exit status:
+`Mix.Tasks.Expresso` runs the command line of `mix expresso`. It calls
+`Expresso.CommandLine.run/3` with the name of the command and its help text. `run/3` reads
+the arguments with `Expresso.CommandLine.parse/1`, runs them, and returns the exit status:
 
 | Arguments | Operation | Exit status |
 | --- | --- | --- |
@@ -177,9 +178,9 @@ help text, so the two commands take the same arguments. `run/3` reads the argume
 | An output path that names the input file, also through a link, in each mode | Writes `The output file is the input file`, and the usage text, to the standard error. The deck does not change. | 1 |
 | No input path | Writes the usage text to the standard error. | 1 |
 | `<input> [output]` | Calls `Expresso.main/2`. | 0, or 1 for an error |
-| `<input> [output] --watch` | Calls `Expresso.Watch.run/3`. See "The watch mode". | 1, after an error |
-| `<input> [output] --check[=<level>]` | Calls `Expresso.Check.run/3`. See "The check mode". | 0, or 1 for a problem or an error |
-| `<input> [output] --pdf <file>`, `--png <directory>` or `--card <file>` | Calls `Expresso.Export.run/3`. See "The export". | 0, or 1 for an error |
+| `<input> [output] --watch` | Calls `Expresso.Watch.run/3`. See "Watch mode". | 1, after an error |
+| `<input> [output] --check[=<level>]` | Calls `Expresso.Check.run/3`. See "Check mode". | 0, or 1 for a problem or an error |
+| `<input> [output] --pdf <file>`, `--png <directory>` or `--card <file>` | Calls `Expresso.Export.run/3`. See "Export". | 0, or 1 for an error |
 
 Each argument that starts with `-` is an option, except `-` alone. `-` is a path, and
 `Expresso.main/2` reads it as the standard input or the standard output. A path that
@@ -197,56 +198,13 @@ function runs `deps.loadpaths` again, and `deps.loadpaths` changes the working d
 of the VM for a moment. In `mix test`, the tests that run at the same time then do not
 find their files.
 
-The launcher of Burrito starts the VM with `-s elixir start_cli`. After the boot, the CLI of
-Elixir runs the first argument as a script, and then it halts the VM. Therefore
-`Expresso.BurritoEntryPoint.start/2` runs the command before it returns, and it halts the
-VM with the exit status. The CLI of Elixir then does not start. The binary also catches an
-exception from the deck, writes the message, and gives the exit status 1. For the mix
-task, Mix writes the exception.
+The standard output can close before the command writes all the HTML, as for `| head`.
+In `mix expresso`, the writer of the VM gets `epipe` and stops. `IO.puts/1` then raises
+`:terminated`, and `Expresso.main/2` returns `{:error, :closed}`. The task stops with no
+message and the exit status 0. A filter of the logger drops the report of OTP about the
+writer, because the logger cannot write that report to the standard output either.
 
-The standard output can close before the command writes all the HTML, as for `| head`:
-
-- In `mix expresso`, the writer of the VM gets `epipe` and stops. `IO.puts/1` then raises
-  `:terminated`, and `Expresso.main/2` returns `{:error, :closed}`. The task stops with no
-  message and the exit status 0. A filter of the logger drops the report of OTP about the
-  writer, because the logger cannot write that report to the standard output either.
-- In the binary, the launcher of Burrito 1.6 passes the standard output of the VM through a
-  pipe. When the reader stops, the launcher stops the read of that pipe, and it sends
-  SIGTERM to the VM. The default handler of OTP then stops the VM in order, and that stop
-  waits for ever, because each write to the standard output waits. `Expresso.SignalHandler`
-  halts the VM at once for SIGTERM, with the exit status 0. The moduledoc of that module
-  tells why the status is 0.
-
-The launcher of Burrito 1.6 also stops the VM for a write that fails for a different
-reason. A pipe that does not block gives `EAGAIN` when it is full, and the launcher reads
-that error as a closed pipe. It sends SIGTERM to the VM, so the HTML stops at a multiple of
-the pipe size, and the exit status is 0. A file, a terminal and a pipe that blocks do not
-give `EAGAIN`, so the HTML is then complete. An Erlang port, as in `System.cmd/3`, can give
-a pipe that does not block. Therefore the release tests read the standard output of the
-binary from a file. The VM cannot see this error, so a fix must be in the launcher of
-Burrito.
-
-The launcher of Burrito 1.6 does not send SIGTERM or SIGINT on to the VM. Before
-2026-10-18, a SIGTERM to the binary, as from `kill`, `systemctl stop` or `docker stop`,
-stopped only the launcher. The VM then continued with no parent. In the watch mode, it kept
-the port. In `--check`, it waited for ever on the closed standard output.
-`Expresso.LauncherWatch` now halts the VM when the launcher stops:
-
-1. At the start of the binary, `ps` gives the process id of the parent of the VM, which is
-   the launcher.
-2. A port runs a shell loop. The loop reads the parent of the VM with `ps`, and it exits
-   when the parent is different. The operating system gives a new parent to the VM at once
-   when the launcher stops.
-3. The VM halts with the exit status 143 when the port closes.
-
-The loop does not use `kill -0` on the launcher, because `kill -0` succeeds for a zombie
-process. A launcher that stopped is a zombie until its own parent waits for it.
-
-The VM stops in less than one second after the launcher. This watch works with each version
-of Burrito, so Expresso does not wait for a change in the launcher. Two tests of
-`test/release/` send SIGTERM to the launcher, in the watch mode and in `--check`.
-
-## The check mode
+## Check mode
 
 `mix expresso deck.exs --check` checks a deck, and writes a report to the standard output.
 `docs/reference/check-option.md` gives the levels and the report. `Expresso.Check` runs a
@@ -268,6 +226,11 @@ Playwright driver of the npm package `playwright` with `playwright_ex`, and it o
 in a page of 1920 × 1080. The page runs `?check=a11y`. Then the session opens the copy again,
 presses the key of the next step at each step, and opens and closes each view with its key.
 A script that runs before the script of the page keeps each error and each `console.error`.
+A script of the deck can block the page, and a read of a value in Playwright has no time limit.
+Thus the session reads each value in a process of its own, and it stops that process after 15 s.
+
+`Expresso.Check.check_deck/4` does each step for a deck that the caller already has. In
+step 2, it renders that deck and does not load a deck.
 
 These are the reasons for its design:
 
@@ -280,7 +243,7 @@ These are the reasons for its design:
 - **The browser runs with `--dump-dom`, and not with a protocol.** The command waits for
   the end of the check with `--virtual-time-budget`. The browser advances the time of the
   page only when the page waits, so a slow computer does not stop the check early. The
-  check needs no client of the DevTools protocol, and the binary can run it too.
+  check needs no client of the DevTools protocol.
 - **A small page measures the window.** A headless Chrome keeps a part of its window for
   itself, and the part changes with the version. The first run opens a page that writes its
   size, and the second run makes the window larger by the difference. A Chrome window is
@@ -291,7 +254,7 @@ These are the reasons for its design:
   script. The session finds each key in the program of the presenter, and it presses the key
   on the keyboard of the page, so the key goes to the element with the focus.
 - **`playwright_ex` is an optional dependency.** A project that uses Expresso fetches it only
-  when it adds it. The binary holds it. The module of the session tells the compiler that
+  when it adds it. The module of the session tells the compiler that
   the modules of `playwright_ex` can be absent.
 - **Each size of `--size` gets its own run.** A slide grows with the page, so the
   proportions of the page change the layout, and the size alone does not. A problem of
@@ -312,15 +275,23 @@ These are the reasons for its design:
   with only the rules of the WCAG tags, or with `color-contrast` only at the later steps
   of a slide, was not faster, because the fixed cost stays. Each of the 80 example decks
   gave the same findings before and after.
+- **A finding knows the slide of its element.** The report gives each rule on each element
+  one time. The name of an element is its kind and the start of its text, so two slides can
+  have two elements with the same name. `first` in `check.ts` thus compares the rule, the name
+  and the number of the slide. A copy of a slide in the menu, in the overview or in the handout
+  view has the number in `data-slide`, so a view gives only the elements that no step gave. An
+  element outside each element of a slide, such as an entry of the menu, has no slide. The
+  check then compares its name only.
 - **The page measures the text on the background of a slide.** axe-core gives no contrast
   for a text on an image or on a gradient. At each step, `measure` in `background.ts`
   draws the layers of the `background` option on a canvas, and it compares the color of
-  each text with the pixels behind it. A text under its minimum is a finding with the rule
-  `background-contrast`. The function does not wait for a promise, because the virtual
-  clock of the browser does not wait for the decode of an image. `docs/slide-backgrounds.md`
-  gives the design.
+  each text with the pixels behind it. It blends a text color that has an alpha into each
+  pixel, and it skips a transparent text and a text that only a screen reader reads. A text
+  under its minimum is a finding with the rule `background-contrast`. The function does not
+  wait for a promise, because the virtual clock of the browser does not wait for the decode
+  of an image. `docs/slide-backgrounds.md` gives the design.
 
-## The export
+## Export
 
 `mix expresso deck.exs --pdf deck.pdf` writes a PDF of the deck, `--png slides` writes
 a PNG file of each slide, and `--card card.png` writes the picture of a link preview.
@@ -328,6 +299,9 @@ a PNG file of each slide, and `--card card.png` writes the picture of a link pre
 or Chromium writes the files. The export uses three functions of
 `Expresso.Check.Browser`: `find/3` finds the browser, `command/4` runs it with a time
 limit, and `window/4` finds the size of the window that gives a page of a size.
+
+`Expresso.Export.export_deck/4` does the same export for a deck that the caller already
+has. It does not load a deck.
 
 - **The PDF.** `Expresso.Export.print_document/2` makes a copy of the document with
   `data-print` and `data-print-steps` on its `html` element, and with a rule `@page` for
@@ -344,13 +318,14 @@ limit, and `window/4` finds the size of the window that gives a page of a size.
   the `card` option of the deck can name the file that the export writes.
 
 The browser writes each file into a private directory, and the export then writes it to
-its path. `docs/export.md` gives the design.
+its path. An error of one picture stops the export and each of its browsers.
+`docs/export.md` gives the design.
 
-## The watch mode
+## Watch mode
 
 `mix expresso deck.exs --watch` serves the document at `http://127.0.0.1:4100/`. After
 each change to a file of the deck, it renders the deck again, and the page reloads on the
-same step. `--port` gives a different port, and the binary takes the same options.
+same step. `--port` gives a different port.
 
 `Expresso.Watch.run/3` does these steps:
 
@@ -359,7 +334,7 @@ same step. `--port` gives a different port, and the binary takes the same option
    records each file that the render reads. `render_file/1` returns an error tuple for each
    failure and does not raise, so a deck with an error does not stop the watch mode. The
    render also runs inside `Expresso.Element.Diagram.Cache.run/2`, which keeps the SVG of
-   each graph from the render before. See "The diagram".
+   each graph from the render before. See "Diagram".
 3. After a good render, `Expresso.Watch.Server.publish/2` serves the new document, and the
    page reloads. With an output path, the watch mode also writes that file.
 4. After a failed render, the watch mode writes the error to the standard error. The page
@@ -375,7 +350,7 @@ The watch mode watches these files:
   sound, a chart file, a code file, an icon file and a style sheet. Each module that reads
   one of these files calls `Expresso.DeckFile.read/1`, which records the path only inside
   `Expresso.DeckFile.track/1`. Thus no module needs code for the watch mode.
-- The custom templates in `./priv/templates/`. See "The templates".
+- The custom templates in `./priv/templates/`. See "Templates".
 
 Each element that reads a file gives the same message for a file that it cannot read.
 `Expresso.DeckFile.read!/2` raises it at render time, for an image, a diagram, a page, a
@@ -402,7 +377,7 @@ The transformer is the first place that knows the option. An entity of the DSL i
 before the options of the deck are known, so an entity cannot join a path to the root.
 The image, the diagram, the embed and the style sheet read their files at render time, so
 the joined path is enough for them. The code element reads its file at compile time, as
-"The code" tells, so the transformer also reads that file.
+"Code" tells, so the transformer also reads that file.
 
 The watch mode does not see a file that the deck script reads by itself, for example with
 `File.read!/1` or `Code.require_file/1`. A failed render can stop before it reads each file
@@ -412,7 +387,7 @@ Each render evaluates the deck file again, so a deck module gets a new definitio
 time. During the render only, the watch mode sets the compiler option
 `ignore_module_conflict`, so the compiler does not warn about the new definition.
 
-### The contract and the parts that can change
+### Contract and parts that can change
 
 The user sees these parts of the watch mode, and a later version must keep them:
 
@@ -435,14 +410,14 @@ Two parts are internal, and a later version can replace each one:
   of the contract.
 
 The first version reads the file system and uses `:httpd`, because the two need no
-dependency. They also work in the same way on each operating system and in the binary.
+dependency. They also work in the same way on each operating system.
 A deck has a small number of files, so a snapshot two times each second costs little.
 The cost is a delay of 500 milliseconds or less before each render and each reload.
 
-### The server
+### Server
 
 The server is `:httpd` from the `inets` application of OTP. `mix.exs` puts `:inets` in
-`extra_applications`, so the release of the binary holds it. The server listens on
+`extra_applications`, so a release holds it. The server listens on
 127.0.0.1 only, so a different computer cannot read the deck.
 
 But a web page that the user opens can try DNS rebinding. The page's host name first
@@ -477,15 +452,15 @@ file next to the document".
 
 The address holds the slide and the step, so a reload shows the same step. The speaker
 view opens the same address, so it gets the script and reloads too. `window.opener` stays
-after a reload, and the present view finds the speaker view again from its next message.
-See "The messages between the windows".
+after a reload, and the present view finds the open speaker view again.
+See "Messages between the windows".
 
 `/` with a query, such as `/?speaker=` or `/?scheme=dark`, also gets `index.html`.
 `mod_alias` of OTP looks for the directory index with the query still in the path, so it
 does not add `index.html`, and `mod_get` then refuses the directory with the status 403. A
 `re_write` rule of `mod_alias` therefore changes `/?` to `index.html?`.
 
-### The private directory
+### Private directory
 
 The watch mode and the browser levels of `--check` write a copy of the deck into a
 directory from `Expresso.PrivateDir`. Many computers have one `/tmp` for all the users, so
@@ -502,14 +477,15 @@ input. When the VM halts or the owner process stops, the operating system closes
 pipe. The `sh` process then removes the directory. `Expresso.PrivateDir.close/1` removes
 the directory at once, and `Expresso.Watch.Server.stop/1` calls it.
 
-## The document
+## Document
 
 `Expresso.Deck.render/1` writes one HTML document with this structure. Each part below
 the doctype comes from `Expresso.Renderer.render/1`:
 
 ```
 <!DOCTYPE html>
-html               lang "en", and data-variants for a theme with two variants
+html               lang "en", data-variants for a theme with two variants, and
+                   data-scale "fit" for a deck with scale :fit
   head
     meta             charset "utf-8"
     meta             name "viewport", so a phone gives the document the width of
@@ -531,7 +507,8 @@ html               lang "en", and data-variants for a theme with two variants
       main           the main landmark, class "views", with no box
       div            the present view, class "screen"
         section      one for each slide, class "slide", id "slide-<number>",
-                     data-step "1", data-max-step from the slide, data-morph
+                     data-step the first step of the slide (0 or 1),
+                     data-max-step from the slide, data-morph
                      from the slide or the deck, role "group",
                      aria-roledescription "slide" and aria-label
           div        the background of the slide, class "slide-background", with
@@ -540,7 +517,9 @@ html               lang "en", and data-variants for a theme with two variants
           div        the body, from the slide template. Each character of an
                      element with effect :type is in its own span, from
                      Expresso.Overlay.Typewriter
-          ol         the footnotes of the slide, class "footnotes", when it has some
+          ol         the footnotes of the slide, class "footnotes", when it has some,
+                     data-longest-number the longest slide number of the deck,
+                     when the slide shows a number
           div        the shapes of the slide, class "shapes", when it has some
           div        the footer, from the deck template
             span     the slide number, class "slide-number", with slide_numbers: true
@@ -550,7 +529,7 @@ html               lang "en", and data-variants for a theme with two variants
                      data-step from the step, data-slide from the slide,
                      data-index from the index of the step in the list of the
                      steps, data-omit when the handout option does not select
-                     the step, data-thumbnail and data-commands on the page of
+                     the step, and always for step 0 of a slide, data-thumbnail and data-commands on the page of
                      the last step of the slide
           div        the same parts as a slide of the present view
           aside      the notes of the page, class "notes", when the step has notes,
@@ -574,6 +553,7 @@ html               lang "en", and data-variants for a theme with two variants
           div        one for each group of bindings, class "help-set"
             ul
               li     one for each binding, data-words with the words of the search
+        p            the result of the search, id "help-status", role "status"
       dialog         the time of each slide, id "times", with an empty table and
                      an empty code element. The key e of the speaker view fills
                      them.
@@ -596,7 +576,9 @@ video file of 20 MB is 27 MB as a data URI. A browser runs a script when it read
 the presenter starts before the browser received these elements. `media.ts` and
 `embed.ts` read an element only when a slide needs it. While the browser reads the
 document, they look again for an element that is not there, and `main.ts` plays the video
-of the current step at `DOMContentLoaded`. On 2026-11-15, a deck with a video of 20 MB
+of the current step at `DOMContentLoaded`. The browser adds the text of an element as it
+receives the text. Thus `media.ts` also reads a list again when its text is not complete
+JSON while the browser reads the document. On 2026-11-15, a deck with a video of 20 MB
 answered a key after 2.7 s on a network of 1.6 Mbit/s. With the elements in front of the
 bundle, it answered after 97.5 s.
 
@@ -609,7 +591,7 @@ The two views hold the same slides. Therefore a selector on the full document fi
 element two times. A test that counts an element, or that reads its text, must select
 inside `.screen` or inside `.handout`.
 
-### The font
+### Font
 
 The document of a deck is one file, and a font cannot be a second file.
 `assets/fonts.css` holds one `@font-face` rule for each face of the theme, and each rule
@@ -655,7 +637,7 @@ a document with a `math` element. The font of Latin Modern Math, the default, ad
 approximately 540 kilobytes to such a document. `priv/fonts/math/SOURCE` names the origin
 and the license of each file.
 
-### The style sheets and the bundle
+### Style sheets and bundle
 
 The renderer holds `assets/style.css` and the presenter bundle in module attributes.
 It reads them with `File.read!/1` at compile time. The style sheet, and each source of the
@@ -690,9 +672,9 @@ directory. Thus a CSS file that works in a browser next to its files also works 
 gives the names of the custom properties, the effects and the transitions of the theme to
 three verifiers: `Expresso.Overlay.PropertyVerifier`, `Expresso.Overlay.EffectVerifier`
 and `Expresso.TransitionVerifier`. `docs/overlays.md` gives the rules of the first two, and
-"The transitions" gives the rules of the third.
+"Transitions" gives the rules of the third.
 
-### The colors
+### Colors
 
 `assets/style.css` declares no color. Each color is a custom property of a role, such as
 `--text`, `--accent` or `--code-keyword`. The renderer writes the roles of the theme of
@@ -708,7 +690,7 @@ warning for a scheme of a deck that fails, and `Expresso.Color` calculates the c
 and the lightness. `docs/reference/theme-option.md` gives the roles, the minimums and the
 built-in themes.
 
-### The contrast of a theme
+### Contrast of a theme
 
 This section gives the formulas of `Expresso.Color` and `Expresso.Palette`, and it tells
 why the minimums have their values. Each constant of a formula is a module attribute with
@@ -754,7 +736,7 @@ This table shows why a theme needs both measures:
 The second and the fourth row have the same contrast ratio. On white, APCA gives Lc 72. On
 the dark background, it gives Lc 37, which is less than its minimum for large text.
 
-#### The adjustment of a color
+#### Adjustment of a color
 
 `Color.adjust/4` changes the lightness of a color until the color meets a contrast ratio
 and an `Lc`:
@@ -853,7 +835,7 @@ The change is a second set of values and not a rule of the style sheet, because 
 renderer calculates the dimmed colors for each deck. `assets/style.css` holds only the
 rule that makes the outlines of the menu and of the search field 3 pixels wide.
 
-#### The dimmed colors
+#### Dimmed colors
 
 An opacity `o` changes each channel of a color to `o × color + (1 - o) × background`, and
 the contrast of the color becomes less:
@@ -921,9 +903,9 @@ rule, so it renders as before. Decision 5 of `docs/dim-state.md` gives the reaso
 A series of a chart dims in a different way. Its marks fade to `--chart-dim-opacity`, 0.3
 by default, and its texts take the dimmed color of the text. A colored bar at
 `--dim-opacity` looked almost the same as a bar in full color, and the texts keep the
-minimums of a dimmed text. "The chart" tells how the series gets the state.
+minimums of a dimmed text. "Chart" tells how the series gets the state.
 
-### The style of a slide
+### Style of a slide
 
 The renderer writes an inline `style` attribute on each `section` of the present view.
 The first slide gets `display: flex`, and each other slide gets `display: none`. A
@@ -945,6 +927,12 @@ of a phone show. Each rule of a screen with the height of the window uses it, an
 with `vh` comes first for a browser that does not know it. The rules of paper keep `vh`.
 `docs/small-windows.md` gives the reason.
 
+The font size of the `html` element is the scale of a slide, because each size of a slide is
+in `rem`. It follows the window, with a limit of 48 pixels. The deck option `scale :fit`
+writes `data-scale="fit"` on the `html` element, and a rule for that attribute has no limit.
+`--px` is one pixel of a slide, and `--line-px` is one pixel of a line of a slide. "A large
+window" in `docs/small-windows.md` gives the design.
+
 The body of a slide takes the height that the header and the footer leave. The boxes from
 the slide to an element have `min-height: 0`, because a flex item is otherwise as high as
 its content and cannot become smaller. An image, a diagram, a QR code and a chart then take
@@ -965,7 +953,7 @@ its content. The custom property `--slide-padding` gives the space between the e
 content, `0 1rem` by default. The default slide template writes the heading with no inline
 style, so a rule `h1` of the `css` option can align it.
 
-## The templates
+## Templates
 
 A template makes the HTML for a part of the document. There are two kinds.
 
@@ -1021,7 +1009,7 @@ end
 
 `Expresso.Builder` takes the same option, such as `slide("first", template: MySlideTemplate)`.
 
-## The elements
+## Elements
 
 An element is the content of a slide. These are the elements at this time:
 
@@ -1048,7 +1036,7 @@ An element is the content of a slide. These are the elements at this time:
 - `Expresso.Element.Stat`
 - `Expresso.Element.Icon`
 
-### The parts of an element module
+### Parts of an element module
 
 An element module has `use Expresso.Element`, and these parts:
 
@@ -1069,7 +1057,7 @@ copy of it. Before, `use Temple.Component` defined a copy in each element module
 
 The dispatch is on the module of a struct, and each element struct is the target of one
 Spark entity. A behaviour fits this dispatch. A protocol would need a `defimpl` block for
-each element, and the protocols would need consolidation in the build of the binary.
+each element, and the protocols would need consolidation in the build of a release.
 
 The struct of an element adds the overlay fields to its own fields:
 
@@ -1096,7 +1084,14 @@ so each rule of the theme still selects the element. The option is not part of t
 attributes, because the root tag already has a `class` attribute, and HTML takes only the
 first of two.
 
-### The kinds of element in the script
+A name of the theme in the option, such as `sources`, gives an element the rules of a
+different part of the document. Thus `Expresso.ClassVerifier` gives a warning for each such
+name. `Expresso.Theme.classes/0` returns the names of the theme. `Expresso.Css.classes/1`
+reads them from the selectors of `assets/style.css` when Expresso compiles, so the project
+keeps no second list. The verifier does not read a `class` attribute of a template, because a
+template uses the classes of the theme intentionally.
+
+### Kinds of element in the script
 
 `Expresso.Element.kinds/0` holds one table of the kinds of element. Each row gives the
 module, the class of the root tag, the name of the kind, and the content that the auto
@@ -1116,7 +1111,7 @@ These are the reasons for this design:
 - **A list item, a row and a spacer have no row.** The first two are parts of an element,
   and a spacer shows nothing.
 
-### The walks over the tree of elements
+### Walks over the tree of elements
 
 A container, such as a text box, a column or a list, holds its children under the key
 `:elements`. `Expresso.Element.Tree` gives the walks over this tree, and each one reads the
@@ -1148,7 +1143,7 @@ The tree is not a protocol. Each container keeps its children under the same key
 `Map.get/2` reads each one in the same way. A protocol would need about 30 `defimpl`
 blocks, or a `@fallback_to_any` that calls the same `Map.get/2`.
 
-### The text box and the text area
+### Text box and text area
 
 A `text_box` contains other elements. A `text_area` contains text. The renderer writes the
 text with `Phoenix.HTML.raw/1`, so the text can contain HTML.
@@ -1159,7 +1154,7 @@ text with an inline element, such as `<b>`, breaks into more than one line. The 
 function of a text area puts the text in one block element, which is one flex item. A
 custom element that writes text from the deck must do the same.
 
-### The image
+### Image
 
 An `image` shows an image file. The document of a deck is one file, so the image cannot be
 a second file. `Expresso.Image` reads the file at render time, and it makes a data URI from
@@ -1193,15 +1188,21 @@ An image with no `width` option takes its natural size, and the theme makes it s
 a slide that is too small. Use a length, such as `900px`, or a percentage, such as `60%`,
 for a larger image. A percentage is a part of the width of the slide.
 
-The render function writes a percentage as a viewport unit, so `60%` becomes `60vw`. CSS
-resolves a percentage against the container of the image, and that container takes the
-natural width of the image. Therefore a percentage in CSS makes an image smaller only, and
-`100%` changes nothing. A slide takes the full width of the screen and of the page, so a
-viewport unit gives the meaning that an author expects.
+The render function writes a percentage as a part of the window, so `60%` becomes
+`calc(60 * var(--vw))`. CSS resolves a percentage against the container of the image, and
+that container takes the natural width of the image. Therefore a percentage in CSS makes an
+image smaller only, and `100%` changes nothing. A slide takes the full width of the screen
+and of the page, so a part of the window gives the meaning that an author expects.
+
+`--vw` is `1vw`. In the speaker view, it is one percent of the width of the present window,
+so the image has the same part of the slide in the two windows. A length of one number in
+`vw`, `vh` or `svh` becomes a number of `--vw`, `--vh` or `--svh` for the same reason, as
+`Expresso.Element.slide_viewport/1` tells. This is true for a `width` option, for the width
+of a column and for a value of `set`.
 
 The function changes a value that is one number and a percent sign only. The number takes
-each form that CSS permits, so `60%`, `33.5%`, `.5%`, `+60%` and `6e1%` each become a
-viewport unit. A value such as `calc(50% + 10px)` holds a percentage inside a function, and
+each form that CSS permits, so `60%`, `33.5%`, `.5%`, `+60%` and `6e1%` each become a part
+of the window. A value such as `calc(50% + 10px)` holds a percentage inside a function, and
 it goes into the document as it is. `Expresso.Test.CSS` makes a random width for the
 property tests of this rule.
 
@@ -1209,17 +1210,17 @@ The theme does not register `--image-width` with the `@property` at-rule. A regi
 property always has a value, so the fall back to `auto` would not work, and each image
 would take the width zero.
 
-### The list
+### List
 
 A `list` holds `item` elements, and an item holds text and nested lists. A list can nest
 to each depth, because the `list` macro of the slide stays in scope in the block of an
-item. See "The definitions of the elements" below. `Expresso.ElementPagesTest` makes sure
+item. See "Definitions of the elements" below. `Expresso.ElementPagesTest` makes sure
 of a fourth level. The
 `ordered` option gives an `ol` element, and the default is a `ul` element. The `reveal`
 option shows the items one after the other, and `docs/overlays.md` gives its rules. The
 text of an item goes into one block element, as in a text area, and it can contain HTML.
 
-### The table
+### Table
 
 A `table` holds `row` elements, and a row takes a list of strings as its cells. Each cell
 can contain HTML. The `header` option makes the first row the header, and the renderer
@@ -1234,14 +1235,14 @@ empty `th` element has no name. The `caption` option writes a `caption` element 
 first child of the table. `Expresso.Element.Table.check/1` refuses `caption_hidden`
 without `caption`.
 
-### The quotation
+### Quotation
 
 A `quotation` takes its text as its first argument, and the `by` option gives the name of
 the source. The renderer writes a `figure` element with a `blockquote` element, and the
 source goes into a `figcaption` element. The entity is not named `quote`, because
 `Kernel.SpecialForms.quote/2` has that name, and a call of the DSL would be ambiguous.
 
-### The spacer
+### Spacer
 
 A `spacer` has no content. The theme gives it `flex-grow: 1`, so it takes the free space
 of its container and pushes the elements after it to the end. Two spacers around an
@@ -1249,7 +1250,7 @@ element put the element in the middle. Write `spacer()` with parentheses, as for
 The `auto_reveal` option of the slide skips a spacer, as it skips a footnote. A spacer
 with a step of its own gives a step at which the presenter sees no change.
 
-### The code
+### Code
 
 A `code` element shows source code. The entity takes the name of the language as its
 optional first argument. The `text` option holds the source, or the `src` option names a
@@ -1306,8 +1307,8 @@ each of these languages:
 - diff
 
 Hex has no Makeup lexer for many other languages. The modules of `Expresso.Lexers` are
-lexers of this project, and "The languages" in `docs/reference/code-element.md` lists them.
-Each one is pure Elixir with NimbleParsec, so the binary of Burrito needs no native
+lexers of this project, and "Languages" in `docs/reference/code-element.md` lists them.
+Each one is pure Elixir with NimbleParsec, so a release needs no native
 library. A package with a native library, such as `makeup_syntect`, was the other choice.
 It also registers approximately 200 names, and some of those names would replace the
 lexers of Hex.
@@ -1356,7 +1357,7 @@ A lexer gives each pair of delimiters, such as `(` and `)`, a `data-group-id`. W
 option `group_prefix`, the id starts with a random prefix, and two renders of one deck are
 not equal. `Expresso.Highlight` gives the prefix `:erlang.phash2/1` of the text and the
 language. This hash is the same on each computer and each ERTS version. Therefore a deck
-gives the same HTML on each render, also from the binary that Burrito makes.
+gives the same HTML on each render, also from a release.
 
 The `reveal` option of a code element takes a list of line numbers and of ranges, such
 as `[1..3, 4..8, 10]`. `Expresso.Element.Code.build/1` makes one `Expresso.Element.Lines`
@@ -1390,7 +1391,7 @@ that share a parent do not grow, and their code starts at the left edge of the p
 rule `.code:has(~ .code), .code ~ .code` of `assets/style.css` finds them.
 
 
-### The window
+### Window
 
 The `window` option puts a code element, an image or an embed into a frame that looks like
 a window of an operating system. `Expresso.Element.Window` gives the rules:
@@ -1404,7 +1405,12 @@ a window of an operating system. `Expresso.Element.Window` gives the rules:
   attributes and its place, so the steps, the morph and the layout check do not change.
 - **The colors of the theme.** The dots take the roles `danger`, `warning` and `success`,
   so each theme gives them a color with its own contrast.
-### The columns
+- **The defaults in `var()`.** The class of an element is on its root tag, outside the frame.
+  A rule of the theme that sets a custom property on the frame thus replaces the value from
+  the class. Therefore each default is in the `var()` that reads the property, such as
+  `var(--window-bar, 1.1rem)`.
+
+### Columns
 
 A `columns` element puts its `column` elements side by side, and a column holds the same
 elements as a text box. The theme makes the element a flex row. A column without a
@@ -1416,7 +1422,7 @@ A column takes the `at` option and the `on` entity. The extension does not give 
 or `text_box` as a child of a column, but the DSL accepts both in a column, and they
 render in the column. `Expresso.ElementPagesTest` makes sure of it.
 
-### The math
+### Math
 
 A `math` element takes MathML as its first argument, from the `<math>` tag to the
 `</math>` tag. A browser renders MathML Core without a script and without a font file,
@@ -1442,12 +1448,12 @@ the slide, as `Expresso.Element.slide_pixels/1` tells. A length of a part of a d
 the units of its SVG file, so it keeps its pixels. `Expresso.Overlay.Render` walks each
 element with its parent, and the parent tells which rule applies.
 
-### The diagram
+### Diagram
 
 A `diagram` shows an SVG file. The `src` option gives the path, as for an image. The
 render function puts the SVG into the document as an element, and not as a data URI.
 Therefore the rules of the theme reach the parts of the diagram. The `alt` option gives the
-diagram the role `img` and a name. See "The accessibility".
+diagram the role `img` and a name. See "Accessibility".
 
 A `part` entity names an element of the file by its `id`, and its `at` option and `on`
 entities give the steps. The parts are the children of the diagram, so the transformer
@@ -1481,8 +1487,7 @@ before a selector, so `#my-svg .node` cannot match a root with the id `my-svg`.
 
 `Expresso.Renderer.render/1` makes each document in `Expresso.Copies.number/1`, which
 counts from 1. Thus two renders of one deck give the same document, also in two different
-VMs. The release tests compare the document of the binary with the document of
-`Expresso.main/2`, so the numbers must not depend on the VM.
+VMs.
 
 The document passes Floki, and Floki writes each name of an SVG in lowercase, such as
 `viewbox`. A browser reads the lowercase names inside an `svg` element as the names of
@@ -1517,7 +1522,9 @@ code:
 - **The tool is outside Expresso.** `Expresso.Element.Diagram.Tool` finds the program on
   the `PATH`, or at the path of a variable such as `EXPRESSO_DOT`. `System.cmd/3` cannot
   keep the standard error apart, so the tool writes the SVG to a file in a private
-  directory. The output of a tool that fails goes into the message of the error.
+  directory. The output of a tool that fails goes into the message of the error. For a
+  source with more than one board, D2 writes a directory with a file for each board. That
+  directory tells `Tool` the cause, so no code parses the source.
 - **The names come from the source.** `Expresso.Element.Diagram.Graphviz.name/1` replaces
   each `id` that Graphviz numbers, such as `node1`, with the text of the `<title>` of its
   element. D2 gives no `id`, and it puts the key of each element in Base64 into its class.
@@ -1552,11 +1559,16 @@ code:
   into the group of its cluster, so the parent is the smallest cluster that holds the center
   of the node. `Expresso.Element.Diagram.Outline` reads the marks, and the render writes a
   nested list with the class `graph-list`. The SVG then gets `aria-hidden`. The style sheet
-  hides the list as it hides the list of a `tree`, and the layout check skips it.
+  hides the list as it hides the list of a `tree`, and the layout check skips it. In an SVG
+  with a link, `Expresso.Element.Diagram.Links` writes `aria-hidden` on each part that holds
+  no link, because the `Tab` key goes to a link in a hidden element too.
+  `Expresso.Element.Diagram.Pele` also marks the title of a diagram with the kind `title`,
+  and the render uses that title as the name of the list. The module writes the values of a
+  chart, such as `40%` for a part of a pie, into `data-graph-value`.
 - **The source is a file of the deck.** The render reads the source with
   `Expresso.DeckFile`, so the watch mode renders again after a change to the source.
 
-### The embed
+### Embed
 
 An `embed` shows a web page in a frame. `docs/reference/embed-element.md` gives the options
 for the user. These are the reasons for its design:
@@ -1591,7 +1603,7 @@ for the user. These are the reasons for its design:
   callout is a flex column with an automatic height, so an embed or a video in a callout
   is not a size container either. It uses the same width in each view and on paper.
 
-### The video
+### Video
 
 A `video` plays a WebM or an MP4 file. `docs/reference/video-element.md` gives the options
 for the user. It follows the design of the embed, with these differences:
@@ -1610,15 +1622,21 @@ for the user. It follows the design of the embed, with these differences:
   shows at the step, so `at` gives the step where it starts.
 - **A cover pauses it, and a new visit starts it again.** A black screen, the menu and the
   overview pause the video, and it goes on after them. A move to another slide and back
-  starts it from the start, because the presenter shows it again from the beginning.
+  starts it from the start, because the presenter shows it again from the beginning. The
+  player sets the time to 0 at the first start in each visit, so a video with `at` also
+  starts from the start at its step.
 - **A step does not start it again.** The player calls `play()` only at the start of the
   slide, at the first step where the video shows, and after the player paused it for a
   cover or a step. A video that ended, or that the presenter paused with the controls,
-  stays paused until the next visit to its slide.
+  stays paused until the next visit to its slide. With `loop`, the
+  next step of the last step is the first step. A deck with one slide stays on its slide,
+  so `show` in `main.ts` tells the player about this wrap, and a video that ended plays
+  again in each round. A key for the previous step is not a wrap. A video that plays goes
+  on at a wrap.
 - **It has no sound.** A browser plays a video automatically only when it is muted. With
   `controls`, the video takes the clicks, and the presenter can turn the sound on.
 - **The captions are a `track`.** The `captions` option gives a WebVTT file, and the
-  renderer writes it as a data URI into a `track` of each copy. See "The accessibility".
+  renderer writes it as a data URI into a `track` of each copy. See "Accessibility".
 - **It uses the box of an embed.** The element has the classes of an embed, so the size,
   the poster under the video, and the rules that hide the frame in the handout view and in
   the menu apply to it.
@@ -1660,7 +1678,7 @@ into the document. `docs/external-media.md` gives the design. The parts are:
   element. `Expresso.Media.external/1` gives each element with no option that value
   before the renderer gives the elements their numbers.
 
-### The audio
+### Audio
 
 An `audio` element plays a sound file. `docs/reference/audio-element.md` gives the options
 for the user. It shares the design of the video: `Expresso.Media` numbers the files and
@@ -1670,15 +1688,17 @@ are the differences:
 
 - **It has sound.** A browser refuses to play a sound before the first key or click of the
   user in the document. The player then leaves the sound paused, and the next change of
-  the state tries again. A key of the presenter is such a change, so a sound of the first
-  slide starts at the first key.
+  the state tries again while the sound shows. A key of the presenter is such a change, so
+  a sound of the first slide starts at the first key that does not hide it. The first key
+  of a one-step first slide goes to slide 2, so the player does not try the sound again
+  there. The presenter presses `b` two times first, and the reference tells this.
 - **It shows nothing in the present view.** A sound has no picture, so the element shows
   only the controls of the browser with `controls true`. The handout view and paper cannot
   play it, and each of their pages shows the title with a note symbol, in a `figcaption`.
 - **It does not loop by default.** A signal or a clip of speech plays one time. A video
   loops by default, because a video of a demonstration usually repeats.
 
-### The QR code
+### QR code
 
 A `qr_code` shows a QR code of a text. `Expresso.Element.QrCode` calls `EQRCode.encode/2`
 at render time, and it writes the matrix of the code as SVG. These are the reasons for this
@@ -1698,9 +1718,9 @@ design:
   render function removes it and draws a border of four modules, as the standard asks.
 
 The `size` option goes into the custom property `--qr-size`, with the rule of the width of
-an image: `Expresso.Element.viewport_unit/1` writes a percentage as `vw`.
+an image: `Expresso.Element.slide_length/1` writes a percentage as a number of `--vw`.
 
-### The footnote
+### Footnote
 
 A `footnote` gives a source at the bottom of a slide. It shows nothing in its place:
 `Expresso.Template.render_elements/1` skips it, as it skips a `pause`. The renderer
@@ -1720,7 +1740,7 @@ for this design:
   after the last page. It is not a `handout-page`, so the script does not count it as a
   step, and the style sheet hides it in the speaker view and in the overview.
 
-### The shape
+### Shape
 
 A `shape` draws a rectangle, an ellipse, a line or an arrow over a slide. It shows nothing
 in its place, as a footnote does. The renderer collects the shapes of a slide with
@@ -1751,7 +1771,7 @@ in its place, as a footnote does. The renderer collects the shapes of a slide wi
 - **The layer takes no click.** `pointer-events: none` sends a click on a shape to the
   slide, so a click still shows the next step.
 
-### The chart
+### Chart
 
 A `chart` draws a bar chart, a line chart or a pie chart as SVG in the document.
 `Expresso.Element.Chart` writes the SVG, and `Expresso.Element.Chart.Plot` holds the
@@ -1765,7 +1785,7 @@ to the items of a list. These are the reasons for this design:
 - **A box of 800 by 450 units.** The SVG scales the box to the width of the element. The
   width is `--chart-width`, and `--chart-height` limits the height. The height that is
   left in the slide also limits it, so the chart fits under the heading and the name of
-  the deck. "The style of a slide" tells how. A line, the edge of a mark and a line of the
+  the deck. "Style of a slide" tells how. A line, the edge of a mark and a line of the
   grid keep their width in pixels with `vector-effect: non-scaling-stroke`.
 - **Colors of their own.** The colors of a theme are colors of text. A measure of five
   colors of each built-in theme, with a simulation of each deficit of color vision in
@@ -1815,7 +1835,7 @@ to the items of a list. These are the reasons for this design:
   The state `dim` sets `--dim: 1`, and a series reads it into `--chart-dim`, so
   `dim true` and `highlight` dim in the same way.
 
-### The kinds of a chart
+### Kinds of a chart
 
 `Expresso.Element.Chart.Kinds` holds one table of the kinds of a chart. Each kind has a
 family, and the family decides which code draws it:
@@ -1850,7 +1870,7 @@ line differ in their marks, in their box and in the place of a category.
 `single/1` checks the frames of a chart of flows with the whole timeline. The check of each
 later frame therefore does not call it again for such a chart.
 
-### The treemap and the sunburst
+### Treemap and sunburst
 
 A treemap and a sunburst show the parts of a whole in groups.
 `Expresso.Element.Chart.Hierarchy` builds the tree, places the parts and draws them. These
@@ -1878,7 +1898,7 @@ are the reasons for this design:
 - **A label shows only when it fits.** The renderer estimates the width of the text of each
   label in each frame, and a channel hides a label that does not fit.
 
-### The Voronoi treemap
+### Voronoi treemap
 
 A Voronoi treemap fills a convex container with the parts of a whole in groups.
 `Expresso.Element.Chart.Voronoi` makes the layout, and `Expresso.Element.Chart.Hierarchy`
@@ -1892,7 +1912,10 @@ design:
   for each other site of a power diagram. Each iteration moves a site to the centroid of its
   cell and changes its weight by the ratio of its target area to its area. After 50
   iterations, the sites stay, and only the weights change, because a moving site can keep
-  small cells in a cycle. The algorithm needs no library, and it runs in the compiler.
+  small cells in a cycle. The weights of fixed sites then come from the damped Newton
+  method of Kitagawa, Mérigot and Thibert. The ratio alone did not bring a large cell to its
+  target when a small site was near its site. The algorithm needs no library, and it runs in
+  the compiler.
 - **A deterministic layout.** The first sites come from the Halton sequence, and a layout
   that stays above its limit starts again from the next sites of the sequence. Thus the same
   deck gives the same HTML, and a test can compare the output.
@@ -1912,7 +1935,7 @@ design:
   14px and 12px, then the name alone in each size. In the samples of the guide, these forms
   labeled each cell that the first form left with no label.
 
-### The charts of flows
+### Charts of flows
 
 A chart of flows shows how an amount goes between the nodes of a graph. A sankey is a chart
 of flows. `Expresso.Element.Chart.Sankey` makes the links, places the nodes and draws them.
@@ -1994,7 +2017,7 @@ has one drawing with no layer around it. `Layers` also holds these functions:
 private functions in each module, and Credo, Dialyzer and the coverage would point at the
 macro.
 
-### The scatter plot
+### Scatter plot
 
 A scatter plot holds `point` entities, or `series` that hold points, in place of
 categories and series of values. `Expresso.Element.Chart` sends each of its functions for
@@ -2015,7 +2038,7 @@ file, the assigns, the layout, the marks, the rules of the frames and the table.
   `Scatter.Trend` give the legends, the places of the labels, the points of a CSV file
   and the trend lines.
 
-### The waterfall chart
+### Waterfall chart
 
 A waterfall chart has one series. Its first value is the start, each other number is a
 change, and `:total` or `{:total, value}` marks a total column. `Expresso.Element.Chart`
@@ -2047,7 +2070,7 @@ the layout, the marks and the table to `Expresso.Element.Chart.Waterfall`.
   for each later frame. A text that changes, such as the signed change, has one copy for
   each state, and the label of the frame has the label of the frame of each state.
 
-### The table of a chart
+### Table of a chart
 
 Each chart writes a table of its values for a screen reader, because the SVG has
 `role="img"` and only the title. `Expresso.Element.Chart.Table.render/1` writes the table
@@ -2065,7 +2088,7 @@ The first cell of each row is the header of the row. The first header of the col
 `nil`: the corner then names nothing, so it is a `td` cell. A header with no text has no
 name for a screen reader. `Table.caption/2` puts the name of the values after the title.
 
-### The motion of a chart
+### Motion of a chart
 
 A chart with frames moves its marks from the values of one frame to the values of the next,
 and a chart with the effect `:grow` grows its marks when it shows.
@@ -2115,7 +2138,7 @@ browser runs no script for a mark. These are the reasons for this design:
   present view. A small chart has no morph key, because the morph between two slides pairs
   a key only when it occurs one time.
 
-### The tree
+### Tree
 
 A `tree` shows a hierarchy of nodes as boxes and lines, such as an org chart or the folders
 of a disk. `docs/tree.md` gives the design and the plan of its pull requests. These are the
@@ -2140,9 +2163,11 @@ reasons for this design:
   `:top_down`, `:left_right` or `:stacked`, and a mix of layouts needs no special case. A
   line is a list of points with horizontal and vertical parts only, and the renderer writes
   it as an SVG path.
-- **HTML boxes in an SVG.** The lines are paths in one SVG, and each box is a
-  `foreignObject` with the HTML of the box. The SVG scales the whole tree to the box of the
-  element, and the text of a box ends with an ellipsis as HTML does.
+- **HTML boxes in an SVG.** The lines are paths in one SVG, and the text of each box is HTML
+  in a `foreignObject`. The SVG scales the whole tree to the box of the element, and the
+  text of a box ends with an ellipsis as HTML does. The border, the background and the bars
+  of a box are a `rect` each. The browser gives a CSS `border` a whole number of pixels, and
+  the border was thus too wide in the small copies of a slide.
 - **One assembly for each flat list.** `Expresso.Element.Hierarchy.Data.assemble/1` makes
   a tree from the parent of each node. The parent form of a file, the path form and the
   `parent` option of the DSL each make a flat list, so the three give the same errors for a
@@ -2153,10 +2178,10 @@ reasons for this design:
   returns the result. The layout, the colors and the HTML read that tree only. The node of
   the rest of a `limit` has a name that starts with a NUL character, so no name of the data
   is the same.
-- **The steps of a box from its node.** A box is a `foreignObject` and not a child of the
-  box of its parent, so the overlay contract cannot hide the boxes under a node with the
-  node. `Expresso.Element.Hierarchy.Steps.effective/1` gives each box the steps of its node,
-  or of the nearest node above it with steps, and the line to a node takes the same steps.
+- **The steps of a box from its node.** A box is a `g` and not a child of the box of its
+  parent, so the overlay contract cannot hide the boxes under a node with the node.
+  `Expresso.Element.Hierarchy.Steps.effective/1` gives each box the steps of its node, or of
+  the nearest node above it with steps, and the line to a node takes the same steps.
 - **The groups of `reveal` in the expansion.** `Expresso.Overlay.Expand` calls
   `Expresso.Element.Hierarchy.Steps.groups/2` before the counter walk. Each group of
   `:levels` or `:branches` takes one step, and its nodes get an absolute specification. A
@@ -2192,7 +2217,7 @@ reasons for this design:
   the title as its `aria-label` holds the same tree, and the style sheet hides it from the
   eye, as it hides the live region.
 
-### The callout
+### Callout
 
 A `callout` is a box with a kind, a header and the elements of a text box.
 `Expresso.Element.Callout` writes a `div` with the role `note`, a header, and the elements
@@ -2217,10 +2242,10 @@ in a body. These are the reasons for this design:
   is a part of the slide that it can skip.
 - **The elements of a text box, and no nest.** A callout holds the elements of a text box,
   and not a callout or `columns`. A slide, a text box and a column hold a callout.
-  `Expresso.PlacementTransformer` refuses a callout or `columns` in a callout. See "The
-  definitions of the elements".
+  `Expresso.PlacementTransformer` refuses a callout or `columns` in a callout. See
+  "Definitions of the elements".
 
-### The table of contents
+### Table of contents
 
 A `toc` lists the sections of the deck. A slide with the `section` option starts a section.
 `Expresso.SectionTransformer` puts one `Expresso.Element.TocEntry` for each section into
@@ -2243,10 +2268,16 @@ this design:
   the toc, so each entry gets `toc-earlier`, `toc-current`, `toc-later` or `toc-none`. The
   class of the `progress` option selects the rules that dim, check or strike, and a deck
   can write rules of its own for the same classes.
+- **A landmark in the present view only.** The `nav` is a landmark with the name
+  "Contents". The overview shows a copy of each slide, and the handout view can show a copy
+  of each step. Two landmarks with one name do not pass axe-core, and the user cannot select
+  one of them by its name. `Expresso.Element.Toc.copy/1` thus makes the toc of a copy a
+  `div` with the role `group` and the same name. A name with the number of the slide is not
+  sufficient, because two pages of the handout view can show one slide.
 - **The metadata holds the section of each slide.** A template reads `:section` and writes
   it in a header. The `meta` option of a slide can still give a value of its own.
 
-### The stat
+### Stat
 
 A `stat` is a big number with a label. `Expresso.Element.Stat` writes a `figure`, and the
 style sheet and `assets/src/chart.ts` make the count. These are the reasons for this
@@ -2263,17 +2294,22 @@ design:
   than the six significant digits that Chromium keeps in the text of `--chart-n`.
 - **`@starting-style` for a count when the slide shows.** A slide shows with `display`,
   and a transition does not run from `display: none`. `@starting-style` gives the start
-  of the count to a stat that shows with its slide. `--shown` does not inherit, so each
-  element with steps copies it into `--on-shown`, which inherits. A stat reads
-  `--on-shown` into `--stat-shown`, so it counts at its own step or at the step of its
-  nearest container with steps, such as a column.
+  of the count to a stat that shows with its slide. The rule selects only a stat in a
+  `.slide`. A copy in a page of the handout view or in a row of the menu thus shows the
+  value at once when its view opens. `--shown` does not inherit, so each element with
+  steps copies it into `--on-shown`, which inherits. A stat reads `--on-shown` into
+  `--stat-shown`, so it counts at its own step or at the step of its nearest container
+  with steps, such as a column. The presenter script writes `data-enter="back"` on a slide
+  that comes into view from a later slide. A second rule in `@starting-style` then gives a
+  stat with steps, or in an element with steps, the value of its step at once. A stat with
+  no steps still counts.
 - **A text for a screen reader.** The number that counts is hidden from a screen reader,
   and a text that the style sheet hides from the eye holds the value. A screen reader
   thus never reads a number in the middle of the count.
 - **A size from the box.** The number is at most a quarter of the width of its box, with a
   container query, so three stats fit in the columns of a slide without a change of size.
 
-### The icons
+### Icons
 
 An `icon` element shows an icon, and `:icon:name:` puts an icon into a text.
 `Expresso.Icon` holds the Lucide icons, and `Expresso.IconTransformer` puts the SVG into
@@ -2281,7 +2317,7 @@ the elements at compile time. These are the reasons for this design:
 
 - **The icons in the package.** A document needs no network, so the SVG of each icon must
   be in Expresso. `priv/icons/lucide.json` holds the paths of the Lucide icons, about
-  420 KB, and `Expresso.Icon` reads it at compile time. A document holds only the icons
+  480 KB, and `Expresso.Icon` reads it at compile time. A document holds only the icons
   that its deck uses.
 - **A transformer, and not the render.** The `icons` option of the deck names files, and
   an element does not know the deck. The transformer reads the files once, with the `root`
@@ -2301,16 +2337,16 @@ the elements at compile time. These are the reasons for this design:
   signature of a text area or of an item does not read the text of a `<style>`, so an
   inline icon with a `<style>` does not change it.
 
-## The DSL
+## DSL
 
 `Expresso.Extension` gives the Spark extension. It contains one section, `deck`, which is a
 top level section. The section holds `slide` entities.
 
-### The entities
+### Entities
 
 - A `slide` holds the definition of each element entity, and the `pause` entity.
 - A `text_box`, a `column`, a `callout` and an `item` declare the key `elements` with no
-  definitions. Their blocks use the macros of the slide. See "The definitions of the
+  definitions. Their blocks use the macros of the slide. See "Definitions of the
   elements".
 - A `list` holds `item` entities, a `table` holds `row` entities, a `diagram` holds `part`
   entities, and a `columns` element holds `column` entities.
@@ -2321,7 +2357,7 @@ top level section. The section holds `slide` entities.
 The `slide` entity takes an optional name as its first argument. The DSL accepts `slide do`
 and `slide "name" do`.
 
-### The definitions of the elements
+### Definitions of the elements
 
 `Expresso.Extension` defines each element one time, as a child of the `slide` entity. A
 container, such as `text_box`, `column`, `callout` and `item`, declares the key `elements`
@@ -2362,12 +2398,13 @@ The check reads the structs that Spark makes. An entity keeps only the children 
 that it declares, so an element in the block of a leaf, such as a `text_area` in a `code`
 block, is lost before the check, with no error.
 
-### The options of the overlays
+### Options of the overlays
 
 `docs/overlays.md` gives the meaning of each of these options:
 
 - Each element has an `at` option.
-- A slide has a `steps` option and an `auto_reveal` option.
+- A slide has a `steps` option, an `auto_reveal` option and a `reveal_with_slide` option.
+  The deck has a `reveal_with_slide` option too. See "Step 0".
 - A list, a table, a chart and a toc have a `reveal` option and a `dim` option.
 - A code element has a `reveal` option with a list of lines, and a `dim` option.
 
@@ -2385,12 +2422,35 @@ To add an overlay option, do these steps:
 3. Read the field in `Expresso.Overlay.Render`, and write its attribute or its rule.
 4. Give its meaning in `docs/overlays.md` and in `docs/reference/overlay-options.md`.
 
+### Step 0
+
+A slide has a step 0 when a child of `reveal`, or an element that gets its step from
+`auto_reveal`, takes step 1. `docs/reveal-first-step.md` gives the design.
+
+- `Expresso.Overlay.implicit_next/0` returns the specification `[from: :next]` with the mark
+  `implicit`. `auto_reveal`, the `reveal` option, `Expresso.Element.Code.build/1`,
+  `Expresso.Element.Math` and the groups of a tree write it. A specification of the author
+  has no mark.
+- `Expresso.Overlay.Expand.slide/2` takes the option `reveal_with_slide` of the deck. When a
+  marked specification takes step 1, it writes `first_step: 0` into the metadata of the
+  slide, and it clears the marks. The counter walk still starts at 1. A `reveal` element
+  under `auto_reveal` takes the counter value and no step of its own.
+- `Expresso.Overlay.Render.first_step/1` returns 0 or 1, and `Render.steps/1` returns the
+  range of the steps of a slide. `Render.reveals/1` writes the rule for step 0 only for a
+  deck that has a slide with a step 0.
+- An element cannot read the metadata of its slide. The first frame of a tree, the layouts
+  of `reflow` and the wait of a copy therefore cover step 0 on each slide.
+- The document holds a page of the handout view for step 0, because the speaker view reads
+  the notes and the name of a step from the page of that step. `omit/4` in
+  `Expresso.Renderer` gives that page the value `"hidden"`, so the handout view, a print,
+  the key `a` and the exports never show it.
+
 A slide also has a `heading` option, a `notes` option and a `handout` option, and
 `Expresso.Slide.put_options_in_metadata/1` puts each into the metadata of the slide. The
 `section` option starts a section, and `Expresso.SectionTransformer` puts the section of
 each slide into its metadata.
 
-### The notes
+### Notes
 
 The `notes` option holds the notes of the speaker for each step of a slide, and a `note`
 entity holds a note for the steps of its `at` option. `Expresso.Element.Note` is the struct
@@ -2400,8 +2460,8 @@ step to the slide.
 
 The text of a note is Markdown. `Expresso.Notes.html/1` makes its HTML with MDEx, with a
 line break for each line break of the text, and with the HTML of the text as text. MDEx is
-a dependency with `runtime: false`, because its library does not load in the binary of
-Burrito. Without MDEx, the function returns the text in one paragraph.
+a dependency with `runtime: false`, so a release does not hold it.
+Without MDEx, the function returns the text in one paragraph.
 
 The handout view shows the notes in an `aside` element under each page of the slide, and
 the present view does not show them. `Expresso.Notes.of_page/3` gives the notes of the page
@@ -2415,7 +2475,7 @@ deck: `false` for `print_notes: false`, and `true` otherwise. The style sheet th
 each `aside` in the handout view and on paper. The renderer still writes each `aside`,
 because the speaker view takes a copy of the notes of the page of the current step.
 
-### The slide numbers
+### Slide numbers
 
 The `slide_numbers` option of the deck shows the number of each slide and the number of
 slides, such as `3 / 12`. The renderer writes a `span` with the class `slide-number` into
@@ -2430,46 +2490,60 @@ number in the talk, or `nil`. `docs/hidden-slides.md` gives the design.
 
 In the present view, the style sheet puts the number in the corner of the window.
 
-### The transformer and the verifiers
+The number has an absolute position, so it takes no space from the footnotes above it. The
+renderer therefore writes `data-longest-number` on the list of the footnotes of a slide with a
+number. Its value is the longest number of the deck, such as `128 / 128`. The style sheet makes
+a grid of the list, and a hidden copy of that text gives the width of the second column. The
+browser thus measures the number, for each font and size. The space is the same on each slide,
+so a footnote on two slides has the same lines on both. The style sheet does not know if a deck
+moves the number away from the footnotes, so the list keeps the space in such a deck too.
 
-The extension imports nothing, and it lists seven transformers and four verifiers:
+### Transformer and verifiers
+
+The extension imports nothing, and it lists seven transformers and seven verifiers:
 
 - `Expresso.PlacementTransformer` refuses an element in a wrong place. It runs first, and it
-  changes nothing. See "The definitions of the elements".
+  changes nothing. See "Definitions of the elements".
 - `Expresso.PathTransformer` joins each relative path of the deck to the `root` option, and
-  it builds each code element and each chart with `src`. See "The watch mode".
+  it builds each code element and each chart with `src`. See "Watch mode".
 - `Expresso.CssTransformer` reads and scans the `css` option of the deck one time, and it
   persists the names under `:css_names`. It runs after the path transformer, which gives
   the path of the file.
 - `Expresso.IconTransformer` reads the files of the `icons` option of the deck, and it puts
   the SVG of each icon into its element and into the text of each text area and item. See
-  "The icons".
+  "Icons".
 - `Expresso.SectionTransformer` puts the section of each slide into its metadata, and the
-  entries into each `toc`. It runs before the overlay transformer. See "The table of
+  entries into each `toc`. It runs before the overlay transformer. See "Table of
   contents".
 - `Expresso.Overlay.Transformer` expands the overlay specifications of each slide at
-  compile time.
+  compile time. It passes the option `reveal_with_slide` of the deck to
+  `Expresso.Overlay.Expand.slide/2`. See "Step 0".
 - `Expresso.VerifierTransformer` runs the four checks that give only errors. It runs last,
   and it changes nothing. The four checks follow this list.
 - `Expresso.Overlay.PropertyVerifier` gives a warning for a custom property that neither
   the theme nor the CSS of the deck uses.
 - `Expresso.Overlay.SizeVerifier` gives a warning for a slide of very many steps.
 - `Expresso.ThemeVerifier` gives a warning for each role of a theme from a map that does
-  not meet its minimum, with a color that passes. See "The contrast of a theme".
+  not meet its minimum, with a color that passes. See "Contrast of a theme".
 - `Expresso.CodeVerifier` gives a warning for a language that no lexer registers. See
-  "The code".
+  "Code".
+- `Expresso.ClassVerifier` gives a warning for a `class` option with a class of the theme.
+  See "Parts of an element module".
+- `Expresso.LinkPreviewVerifier` reports a deck with a `card` option and no `url` option.
+- `Expresso.TimeVerifier` gives a warning for planned times that are longer than the
+  `duration` of the deck. See "Speaker view".
 
 `Expresso.VerifierTransformer` calls `verify/1` of each of these four checks:
 
-- `Expresso.GotoVerifier` refuses a `goto` option that names no slide. See "The links".
+- `Expresso.GotoVerifier` refuses a `goto` option that names no slide. See "Links".
 - `Expresso.Overlay.Verifier` reports a specification that breaks a rule.
 - `Expresso.Overlay.EffectVerifier` gives an error for a `css` file that the CSS transformer
   cannot read, and for an effect without a rule in the theme or in that style sheet.
 - `Expresso.TransitionVerifier` gives an error for a transition without a rule in the theme
-  or in the CSS of the deck. See "The transitions".
+  or in the CSS of the deck. See "Transitions".
 
-The four checks run in a transformer and not as verifiers, for the reason that "The
-definitions of the elements" gives. Spark reports the error of a verifier as a warning. The
+The four checks run in a transformer and not as verifiers, for the reason that
+"Definitions of the elements" gives. Spark reports the error of a verifier as a warning. The
 module then compiles, and `mix expresso` renders the deck as if the check gave no error.
 When more than one check gives an error, the transformer raises one error with each
 message. A verifier gives errors or warnings, and not both, so each kind of warning has its
@@ -2506,7 +2580,7 @@ holds the step labels in `labels`, a map from a step number to its name. The `la
 option of the slide and the `label` option of each `pause` give them.
 `docs/overlays.md` gives the rules.
 
-## The presenter
+## Presenter
 
 The presenter has an Elixir part and a TypeScript part. The Elixir part tells what each
 key, click and swipe does. The TypeScript part runs these rules in the browser.
@@ -2555,8 +2629,8 @@ The TypeScript part is under `assets/src/`. It has these modules:
   scale and the move of the slide for an area, and the message `zoom` between the
   windows. It does not touch the document.
 - `advance.ts` holds the rules of the clock of the steps: the time that a step used, the
-  time left of a step with a time of the `advance` option, and the text of the speaker
-  view. It does not touch the document.
+  time left of a step with a time of the `advance` option, the text of the speaker
+  view, and the message `clock` between the windows. It does not touch the document.
 - `rehearse.ts` holds the rules of the rehearsal: the record of the time that each step
   used, the rows of the table of the slides, and the lines of the `advance` option. It
   does not touch the document.
@@ -2565,11 +2639,11 @@ The TypeScript part is under `assets/src/`. It has these modules:
 - `layout.ts` makes the layout check of `?check`. It shows each step with `dom.ts`, it
   measures the elements of the slide, and it writes a report into the document.
 - `check.ts` runs axe-core for `?check=a11y`, and it writes the result of the two checks
-  for the check mode. See "The check mode".
+  for the check mode. See "Check mode".
 - `background.ts` measures the contrast of each text on the background of its slide, for
   `?check=a11y`.
 - `search.ts` filters the list of keys, and `scheme.ts` changes the variant of a theme.
-- `morph.ts` finds the elements that two slides share. See "The morph".
+- `morph.ts` finds the elements that two slides share. See "Morph".
 - `chart.ts` writes the numbers that count, of a chart and of a stat.
 - `move.ts` measures each `move_to` of a part of a formula, and it sets the distance as
   custom properties of the part.
@@ -2581,7 +2655,7 @@ The TypeScript part is under `assets/src/`. It has these modules:
 The first slide is slide 1, and the first step is step 1. `docs/overlays.md` gives the
 rules of a step.
 
-### The list of the steps
+### List of the steps
 
 `Expresso.Steps` makes a list of each step of the deck, and the renderer writes it as JSON
 into the element `script#expresso-deck`. The element comes before the presenter bundle, so
@@ -2592,13 +2666,20 @@ deck:
   slide, the step, `fraction`, `done`, the position text of the speaker view, `previous`
   and `next`, and `advance`. The position text ends with the label of the step, when the
   step has one. `advance` is the time of the step in milliseconds, from the `advance`
-  option of the slide or of the deck, or `null` for a step that waits for a key.
-- `slides` has one object for each slide. It gives the index of step 1 of the slide in
-  `steps`, the number of steps, the kind of the transition, the number of the slide in
+  option of the slide or of the deck, or `null` for a step that waits for a key. `done` is
+  the part of the talk that the pace compares with the time. It comes from the options
+  `duration` and `time`. See "Speaker view".
+- `slides` has one object for each slide. It gives `first`, the index of the first entry of
+  the slide in `steps`, `first_step`, which is 0 for a slide with a step 0 and 1 for each
+  other slide, `steps`, the number of entries (the last step number is
+  `first_step + steps - 1`), the kind of the transition, the number of the slide in
   the talk, or `null` for a hidden slide, and the name of the slide.
 - `duration_ms` gives the length of the talk in milliseconds, or `null`.
 
-The state holds the index of the current step in `steps`. A move forward goes to the index
+The two interpreters find the index of a step with the rule `first + step - first_step`.
+A command that goes to a slide with no step goes to the first step of the slide, so a
+click on a page of the overview, a typed slide number and the key for the last slide use
+`first`. The state holds the index of the current step in `steps`. A move forward goes to the index
 in `next` of the current entry, and a move back goes to the index in `previous`. In a deck
 with no hidden slide, they are the index plus 1 and the index minus 1. A hidden slide is
 not a part of the talk, so `previous` and `next` go around it, and `fraction`, `done` and
@@ -2610,7 +2691,7 @@ program of the next section. `validateDeck` in `assets/test/validate.ts` decodes
 list of the fixture file.
 `docs/research/elixir-presenter-report.md` gives the reason for the list.
 
-### The program
+### Program
 
 The renderer writes the program of the deck as JSON into the element
 `script#expresso-program`, after the list of the steps. The program holds the first state
@@ -2632,6 +2713,7 @@ only. Only this module uses the DSL, and a deck cannot change the keys. The Type
 interpreter must return the result of the Elixir interpreter.
 `assets/test/interpreter.test.ts` runs the fixtures of the Elixir interpreter, and
 `docs/development/presenter-script.md` tells how to write them again.
+`assets/test/interpreter_property.test.ts` runs random events on the fixture decks.
 `docs/research/elixir-presenter-report.md` gives the reason for the design.
 
 The script trusts the program, because the renderer writes the program and the script
@@ -2677,10 +2759,10 @@ order. Thus the order has one owner. Before, the renderer and the script each ha
 of the order, and nothing compared the two copies.
 
 The schema also gives the constants of the script. `ELEMENT_KINDS` holds the kinds of
-element from `Expresso.Element.kinds/0`, and the layout check reads it. See "The kinds of
+element from `Expresso.Element.kinds/0`, and the layout check reads it. See "Kinds of
 element in the script".
 
-### The projections
+### Projections
 
 A **projection** is a rule that writes one part of the state to the document.
 `Expresso.Presenter.Default` declares each projection, and the program holds them. After
@@ -2702,7 +2784,7 @@ The renderer writes each part that does not change during the talk. Examples are
 The script still writes the parts that need the document: the slide of the current step,
 the list of keys of the mode, and the texts of the speaker view.
 
-### The options sync and reset
+### Options `sync` and `reset`
 
 Two options of `Expresso.Presenter.Default` tell what happens to a field outside the
 commands:
@@ -2715,9 +2797,11 @@ commands:
 The program holds the two lists, and the two interpreters read them. A field with one of
 these rules is therefore a change to `Expresso.Presenter.Default` only, and neither
 interpreter changes. Neither option can name `index`: the message always holds the slide
-and the step, and a change of `index` starts the reset.
+and the step, and a change of `index` starts the reset. Neither option can name `view`:
+each window sets `view` from its address, and the speaker view must not become a present
+view.
 
-### The tests and the bundle
+### Tests and bundle
 
 The unit tests of `assets/test/` test these modules with no browser. The browser tests of
 `test/e2e/` open a rendered deck in Chromium and operate the presenter with its keys, with
@@ -2729,7 +2813,7 @@ and `docs/development/browser-tests.md` gives the browser tests.
 not hold the bundle. The module is in `mix.exs`, because Mix runs the compilers before it
 compiles `lib/`. `docs/typescript.md` gives the design.
 
-### The keys
+### Keys
 
 `Expresso.Presenter.Default` holds the keys of each mode. The list of keys that `?` or `/`
 shows comes from it, and so do the tables of keys in
@@ -2749,11 +2833,19 @@ The tables do not give these rules:
   `body`, and the style sheet shows them in the top right corner. A theme can set
   `--digits-color` and `--digits-background`.
 - The key after `b` closes the black screen, and it does nothing more.
+- A modifier key or a lock key alone, such as `Shift`, `CapsLock` or `AltGraph`, does not
+  get to the program. `main.ts` gives it to the browser, and it does the same with a key
+  while an input method composes a character. Thus `Shift` between two digits keeps the
+  digits, and it does not close the black screen.
 - A second `s` shows the window of the speaker view again with `focus()`, and it opens no
   second window. It does not change the address of an open speaker view, because a new
   address loads the window again, and the timer then starts again at `0:00`. After a
-  reload of the present view, the present view has no partner until the next message of
-  the speaker view, and a second `s` then loads the speaker view again.
+  reload of the present view, the present view finds the open speaker view at once. If a
+  browser blocked that search, the present view has no partner. `s` then calls
+  `window.open` with no address, which returns the open speaker view and does not load
+  it again. When the present view opened that window, the present view takes it as its
+  partner and sends its position. Each other window, such as a new window at
+  `about:blank`, gets the address of the speaker view.
 - `d` toggles the field `undim`. The projection of the attribute `data-undim` writes it on
   the `body`, and the attribute is present only while the field is true. While the
   attribute is present, a rule of the style sheet sets `--dim` and `--dimmed` to 0 on each
@@ -2763,22 +2855,41 @@ The tables do not give these rules:
   The rules of a step select the slide by its id, so this rule needs `!important`. The
   option `reset [:undim]` sets `undim` to `false` at each change of the step, so the next
   step dims the code again. The presenter does not have to press `d` again after an
-  answer. See "The options sync and reset".
+  answer. See "Options `sync` and `reset`".
 - `l` toggles the field `laser`, which is the laser pointer, and it sets `draw` to
   `false`. The field is in the options `sync` and `reset`, so the two windows have the
   same value, and a change of the step turns the pointer off. While the field is true, `main.ts` puts the element `laser` at
   the mouse, and it sends the place of the dot to the other window in a message
   `pointer`. The place is a part of the box of the slide, from 0 to 1, so the dot is on
   the same part of the slide in a window of a different size. A click and a swipe then
-  move the dot only, because `main.ts` does not give them to the interpreter.
+  move the dot only, because `main.ts` does not give them to the interpreter. `main.ts`
+  also stops the browser at a click on a link, so the window stays on the deck.
   `docs/laser-pointer.md` gives the design.
+- The speaker view has the layout of the present window. The present view sends the
+  message `size` with `innerWidth` and `innerHeight` after each request of the speaker
+  view and after each `resize`. The speaker view writes `--mirror-width` and
+  `--mirror-height` on the `html` element, with the attribute `data-mirrored`. The style
+  sheet then gives each page of the speaker view that width and height, scales it with
+  `zoom`, and takes the root font size from the same size. A length of a slide uses
+  `--vw`, `--vh` and `--svh` in place of `vw`, `vh` and `svh`, and so does a length that the
+  deck gives in percent or in a viewport unit. The page of the current step and the page of
+  the next step set the three properties from the size of the present window. The pages of
+  the overview and the copies in the menu have the size of the speaker window, and
+  paper has its own size, so `--vw` stays `1vw` there. A part of the slide then holds the
+  same content in the two windows, and the places of the laser pointer, of the drawing and
+  of the zoom agree. Before the first message, the speaker view keeps its own layout. In a
+  deck with `scale :fit`, the overview and the menu of the speaker view also lay out their
+  pages at the size of the present window, and these pages set the three properties too. The
+  property `--mirror-fit` scales them to the window.
 - `x` toggles the field `draw`, which is the drawing, and it sets `laser` to `false`. `h`
   toggles the field `highlighter`, which gives the tool of the next line. The two fields
   are in the option `sync`. While `draw` is true, a drag of the mouse or of a finger makes
   a line. `main.ts` keeps the lines of the slide that shows, and `showDrawing` in `dom.ts`
   writes a path for each line into the SVG element `drawing`, which it puts on the box of
-  the slide. Each change goes to the other window in a message `drawing` with each line.
-  A change of the slide removes the lines. `docs/drawing.md` gives the design.
+  the slide. Each change goes to the other window in a message `drawing` with each line
+  and the number of the slide. A change of the slide removes the lines. As for the laser
+  pointer, a click does not go to the interpreter, and a click on a link does not go to
+  the link. `docs/drawing.md` gives the design.
 - `c` calls the built-in function `clear_drawing`, which removes the lines in the two
   windows.
 - `z` toggles the field `zoom`, and it sets `laser` and `draw` to `false`. The field is
@@ -2788,8 +2899,9 @@ The tables do not give these rules:
   and `zoom.ts` makes an area from it, as a part of the slide. `showZoom` in `dom.ts`
   writes `data-zoomed` and the custom properties `--zoom-scale`, `--zoom-x` and
   `--zoom-y` on the `html` element, and the style sheet makes the transform of the
-  element that holds the slide. The area goes to the other window in a message `zoom`. A
-  change of the step shows the full slide. `docs/zoom.md` gives the design.
+  element that holds the slide. The area goes to the other window in a message `zoom`,
+  with the slide and the step. A change of the step shows the full slide.
+  `docs/zoom.md` gives the design.
 - `Escape` sets `zoom` to `false`, and it calls the built-in function `zoom_out`, which
   shows the full slide in the two windows.
 - `a` toggles the field `paused`, which stops the clock of the steps. The field is in the
@@ -2799,10 +2911,14 @@ The tables do not give these rules:
   false in the present view or in the speaker view. The present view calls `advance` four
   times each second. When the time of the step ended, and no video or sound of the slide
   plays, the function goes to the `next` of the entry with `fromHash`, as a fragment of
-  the address does. The speaker view writes the time left into the element
-  `speaker-advance`. `docs/timed-advance.md` gives the design.
+  the address does. `ended` in `advance.ts` returns the time when the step ended, and
+  the clock of the next step starts at that time. The speaker view writes the time left into the element
+  `speaker-advance`. A window that loads during a step gets the time that the step used
+  from the other window in a message `clock`, and `resume` in `advance.ts` continues the
+  clock. The present view asks for this message only after a reload.
+  `docs/timed-advance.md` gives the design.
 
-### The list of keys
+### List of keys
 
 The list of keys is a `<dialog>` with a search field. The renderer writes it, and the
 script operates it with little code:
@@ -2817,9 +2933,16 @@ script operates it with little code:
   dialog with `Esc` or a click outside it (`closedby="any"`).
 - The `close` event of the dialog sets `help` to `false`, so the state agrees with the
   browser.
+- The option `sync` does not name `help`. Thus a message from the other window can start
+  a black screen while the list of keys is open. The mode `help` comes before the
+  mode `blank`, so the next key or click closes only the list. The black screen stays in
+  the two windows, as it does after `Esc`.
 - `search.ts` hides each row whose `data-words` does not hold the typed text, and opens
   each section with a match. The style sheet hides a group or a section with no row that
   shows, and shows the line "No key matches the search." when no row shows.
+- `search.ts` also writes the number of rows that show into `p#help-status`, which has
+  the role `status`, so a screen reader reads the result. An empty search writes no text.
+  The region is in the dialog, because `showModal()` makes the rest of the page inert.
 - The keydown handler of `main.ts` ignores a key in an `input`, a `textarea`, a `select`
   or an element with `contenteditable`. Thus the text in the field does not operate the
   deck.
@@ -2834,7 +2957,7 @@ text at the first `Esc`, and the dialog then stays open.
 `f` calls the full screen functions of the browser, and `Escape` of the browser also takes
 the document out of full screen.
 
-### The mouse and the touch screen
+### Mouse and touch screen
 
 A click or a tap on the right two thirds of the window shows the next step, and on the
 left third the previous step. A swipe of one finger to the left shows the next step, and
@@ -2853,6 +2976,11 @@ cases:
 - it is on a link, a button or a form field. A link of the `goto` option is not such a
   link, and the next section gives its rules.
 
+A click inside the list of keys or inside the table of the times also goes to the browser.
+`browserTarget` in `main.ts` holds this rule for the target. A swipe that starts on such a
+target goes to the browser too. Thus a swipe on a video or on the lines of the table does
+not change the step. Chrome sends no touch event for a drag on the controls of a video.
+
 A touch screen has no key `m`, so the present view has the button of the menu,
 `button#menu-button`, in its top right corner. The style sheet shows it only with
 `(pointer: coarse)`, and not on a black screen, in the overview, in the other views or on
@@ -2862,7 +2990,47 @@ does not go on to the click handler of the document, so it does not zoom or chan
 step. `menu` in `dom.ts` writes `aria-expanded` on the button. The export of `--png` hides
 the button, as it hides the progress bar.
 
-### The links
+### Controls of a sound and of a video
+
+An `audio` or a `video` element with `controls true` shows the controls of the browser. The
+keydown handler and two small listeners in `main.ts` decide who gets a key:
+
+- **After a press of a pointer, the presenter gets each key.** Chromium gives the focus to
+  the button of the controls under the pointer. The document then gets no `keydown`, also in
+  the capture phase, and it gets no `pointerdown`, `pointerup` or `click` of that button. It
+  gets `focusin` in the press, so the listener for `focusin` calls `blur()` there. The press
+  and a drag continue without the focus.
+- **The menu of the controls keeps the focus.** The menu closes when it loses the focus, and
+  it takes the focus when it opens. After a tap of a finger, the element still matches
+  `:active` at that moment. The element does not match `:focus-within` for the menu, so the
+  listener examines `:active:focus-within`. A `blur()` in a later task can also close the
+  menu, so the listener calls it at once.
+- **After `Tab`, the controls get the space bar, `Enter` and the arrow keys.** Chromium
+  operates the controls with these keys also when the script calls `preventDefault()`. Thus
+  the keydown handler does not give them to the program.
+- **Firefox needs the listener for `keyup`.** It sends no `focusin` for the controls, and the
+  element does not match `:focus`. It keeps the focus on the controls after a click, and the
+  document gets each key. `tabbed` holds the element that had the focus at the end of the
+  last `Tab`, so a key after a click goes to the program.
+- **WebKit gives the document each event.** A press gives the focus to the element, and the
+  listener for `focusin` takes it away. The first `Tab` goes to the element, where the keys of
+  the controls have no effect. The next `Tab` goes to a button inside the controls.
+- **A medium that hides loses the focus.** The player of `media.ts` calls `blur()` on each
+  medium that does not show. Without this call, the space bar on the next slide starts the
+  sound of the slide before it.
+
+There are two limits, because the browser gives the document no event for these cases:
+
+- While `Tab` holds the focus on a button inside the controls in Chromium, no key goes to
+  the presenter. The first `Tab` goes to the element itself, and the document gets each key
+  there. After a click on the controls, the next `Tab` goes to a button at once.
+- When `Tab` moved the focus to the controls, a click on them keeps the focus there. The
+  presenter then moves the focus with `Tab`, or clicks on the slide.
+
+These results come from Chromium 161, Chrome 159, Firefox 162 and the WebKit 27.2 of
+Playwright, each with no window. Nobody measured Safari.
+
+### Links
 
 The `goto` option of a text area, an image or an item makes the element a link to a slide
 and a step. `docs/reference/goto-option.md` gives the option for the user.
@@ -2872,8 +3040,9 @@ or by name. The verifier refuses a name that no slide has or that two slides hav
 `Expresso.Goto.resolve/1` replaces each name with the number of its slide.
 
 The render function of the element puts its content into an `a` element with the class
-`goto`. The `href` attribute holds the fragment of the step, such as `#5.2`.
-`Expresso.Goto.resolve/1` gives each link its number in the deck, in document order, from
+`goto`. The `href` attribute holds the fragment of the step, such as `#5.2`. A link with
+no step has the fragment of its slide, such as `#5`, and it goes to the first step of the
+slide. `Expresso.Goto.resolve/1` gives each link its number in the deck, in document order, from
 0, and its commands, such as `[["goto",7]]`. The number 7 is the index of the step in the
 list of the steps. The link holds its number in `data-link`, and each copy of the link
 holds the same number. `Expresso.Goto.json/1` writes the commands of each link one time
@@ -2889,7 +3058,7 @@ A click on an element with commands runs the commands only in a mode with the op
 
 | Mode | Effect of a click on a link |
 | --- | --- |
-| `blank` and `help` | The `any` commands close the black screen or the list of keys. |
+| `help` and `blank` | The `any` commands close the list of keys or the black screen. |
 | `overview` | The style sheet stops a click on the content of a page, so the click finds the page and runs the commands of the page. |
 | `present` | The commands of the link, after the command that removes the typed digits. |
 | `speaker` | The mode has no option `element`, so the click moves one step. |
@@ -2900,7 +3069,7 @@ Therefore the browser does not follow the link, and the history gets no entry. A
 only go to a slide and a step, so the handout view and the print show each state that a
 link can give.
 
-### The list of keys
+### List of keys
 
 `Expresso.Presenter.Help` makes the rows of the list of keys from the bindings of the
 definition. The interpreter runs the same bindings, so the list shows each key that
@@ -2913,7 +3082,7 @@ Each `details` element has the name of its mode in `data-mode`. `helpMode` in
 of that mode, gives it `data-current`, and opens the dialog with `showModal`. A printer does
 not get the list.
 
-### The progress bar
+### Progress bar
 
 The progress bar is the element `progress` at the bottom of the present view. The
 renderer writes it into each document. It also writes `data-progress` on the `body` from
@@ -2928,7 +3097,7 @@ into `--fraction` on the `body`, and the style sheet sets the width of the bar f
 The style sheet shows the bar in the present view only, and not on a black screen, in the
 overview or on paper. Its color is `--accent`, and a deck can set `--progress-color` and `--progress-height`.
 
-### The transitions
+### Transitions
 
 The `transition` option of the deck gives the transition from one slide to the next in the
 present view: `:fade`, `:slide`, `:zoom`, `:none` or a transition of the CSS of the deck.
@@ -2976,7 +3145,7 @@ rules, and the presenter does not know the names:
 
 A deck struct from data does not go through the verifier, so a kind without a rule fades.
 
-### The morph
+### Morph
 
 The morph moves each element that two neighbor slides share from its old box to its new
 box, inside the view transition of the slide change. The browser does the move, when the
@@ -2991,7 +3160,7 @@ The renderer writes three values:
   `Expresso.Overlay.Render.attributes/1`.
 - `data-morph-signature` on each element of a kind that the auto morph uses, and on the
   heading container of the default slide template. `Expresso.Morph.sign/1` computes it
-  before the render. See "The signature of the morph".
+  before the render. See "Signature of the morph".
 
 `pairs` in `morph.ts` finds the partners of two slides:
 
@@ -3004,11 +3173,17 @@ The renderer writes three values:
    more than `MAX_TOKENS` tokens gets no token pairs, because each pair is a group of the
    view transition.
 
-Each pair gets the name `expresso-morph-N`. `modeOf` takes the mode of the slide with the
-higher number, as `transition` in `interpreter.ts` takes the kind.
+Each pair gets the name `expresso-morph-N`. `border` in `interpreter.ts` returns the number
+of the slide that gives the kind of the transition: the slide with the higher number, or the
+first slide for the move of the loop. `morphs` in `main.ts` gives that slide to `modeOf`,
+which reads its mode. So the mode and the kind come from the same slide.
 
-`morphs` in `main.ts` computes the pairs before `show` applies the new state, and it gives
-them to `animate` in `dom.ts`. `animate` keeps the pairs whose old element shows. When a
+`show` in `main.ts` gives `animate` in `dom.ts` a function that calls `morphs`, and
+`morphs` returns the pairs. `animate` calls this function only when a transition runs. The
+browser must have the View Transitions API, and the reader must not ask for reduced motion.
+Thus no other slide change computes the token pairs of two codes, which cost time. The
+function runs before the update, so it reads the old slide and the new slide before
+`show` applies the new state. `animate` keeps the pairs whose old element shows. When a
 pair stays, it sets the kind `fade` and names each old element. Inside the update, it
 removes the old names, applies the state and names each new element that shows. The browser
 then takes the new boxes. When the transition ends, it removes the new names. Therefore no
@@ -3026,7 +3201,7 @@ of the transition. The old and the new image of a group have `object-fit: contai
 full height of the group, so an element that changes its aspect ratio does not show two
 images of different sizes.
 
-### The signature of the morph
+### Signature of the morph
 
 `Expresso.Morph.sign/1` gives a signature to each element of a kind with a morph content:
 a hash of the name of its kind and of its content. `Expresso.Morph` tells the content of
@@ -3056,7 +3231,7 @@ each kind. These are the reasons for this design:
   it on the heading container. A custom template that writes no signature gets no morph
   of its heading.
 
-### The accessibility
+### Accessibility
 
 The document is an application, and not a page of text, so a screen reader needs more than
 the HTML of the slides. `docs/reference/accessibility.md` lists each part, and the browser
@@ -3099,7 +3274,9 @@ test `test/e2e/accessibility_test.exs` runs axe-core on each view. These are the
   of the usual form.
 - **The `alt` of a diagram makes it one image.** The text of an SVG file is often a set of
   labels with no order. With `alt`, the diagram has the role `img`, and its parts are not
-  read. Without `alt`, a screen reader still reads the text of the SVG.
+  read. Without `alt`, a screen reader still reads the text of the SVG. An empty `alt` makes
+  the diagram decorative, as it does for an image, and the diagram has `aria-hidden`. The role
+  `img` with an empty name is a violation of a rule of axe-core.
 - **A hidden `h1` on a slide with no `h1`.** A screen reader moves from heading to heading,
   and a slide with only a picture had none. A warning for each such slide was too strict,
   because a slide can need no visible heading. The renderer therefore looks for an `h1` in
@@ -3113,7 +3290,7 @@ test `test/e2e/accessibility_test.exs` runs axe-core on each view. These are the
   file is small, so each copy of the slide holds its own copy, and the script needs no
   change.
 
-### The overview
+### Overview
 
 The overview shows the page of the last step of each slide in a grid. The state holds
 `overview` and `selected`, the number of the selected slide. `o` opens the overview, and
@@ -3136,10 +3313,13 @@ with `zoom`. A mark writes `data-selected` on the thumbnail of the selected slid
 padding and the gaps of the grid are 1vw wide and 1vh high, so the grid of each deck fits
 in the window.
 
-In the speaker view, the overview replaces the grid of the speaker view while it shows. A
-deck can set `--overview-color` for the outline of the selected slide, which has the color `--accent`.
+In the speaker view, the overview replaces the grid of the speaker view while it shows. The
+page of the current step and the page of the next step can be pages of the overview. The
+rules that give these two pages the size of the present window do not apply while the overview
+shows, so each page of the grid has the same size. A deck can set `--overview-color` for the
+outline of the selected slide, which has the color `--accent`.
 
-### The menu
+### Menu
 
 The menu lists each slide with a small copy of its last step, and a row for each step
 under it. A row of a step shows the number and the label of the step. See "Step labels"
@@ -3156,8 +3336,8 @@ the state matches the mode `menu`:
 - A click on a row runs the commands of the row, which go to the step and close the menu.
   The row of a slide goes to step 1 of the slide.
 - `m` and `Escape` close the menu, and the step does not change.
-- On a touch screen, a click on the button of the menu is the key `m`. See "The mouse and
-  the touch screen".
+- On a touch screen, a click on the button of the menu is the key `m`. See "Mouse and
+  touch screen".
 
 The step of the audience changes only at `Enter` or at a click. `menu` and `cursor` are
 not in the option `sync`, so the menu shows only in the window that opens it, as the
@@ -3174,15 +3354,16 @@ each change. A slide with one step and no label gets `data-single` on the row of
 and the style sheet puts that row over the row of the slide. A deck can set `--menu-color`
 for the marks, which have the color `--accent`.
 
-### The handout view
+### Handout view
 
 The handout view knows only `j`, `k`, `p`, `a`, `?` and `/`. `j` and `k` change the state, and
 `p` then shows that step in the present view. The browser keeps each other key, so the
 arrow keys and the space bar scroll the pages. A key with the Control, Alt or Meta
-modifier always goes to the browser. `main.ts` stops the default operation of a key only
-when the key changes the state or calls a built-in function.
+modifier always goes to the browser, and so does a modifier key or a lock key alone.
+`main.ts` stops the default operation of a key only when the key changes the state or calls
+a built-in function.
 
-### The speaker view
+### Speaker view
 
 The speaker view is the same document in a second window, with `?speaker` in the address.
 It shows two pages of the handout view: the page of the current step and the page of the
@@ -3197,7 +3378,7 @@ back to `0:00`, and the timer then starts at the next change of the step.
 
 The `duration` option of the deck gives the length of the talk in minutes. The list of the
 steps gives it in milliseconds, and `?duration=` in the address replaces it with a number
-of minutes. `talkLength` in `speaker.ts` reads the two values. The renderer writes a
+of minutes, from 1/60 to 10000. `talkLength` in `speaker.ts` reads the two values. The renderer writes a
 fourth element of the speaker view, `speaker-left`, and the speaker view writes the time
 left into it. `pace` gives its value of `data-pace`: `on`, `behind` or `over`. For a talk
 with no length, the element has no text, and the style sheet hides it.
@@ -3215,13 +3396,33 @@ renderer writes the dialog into each document, as it writes the list of keys. `?
 in the address gives the present view no clock of the steps, and the speaker view then
 shows a text in `speaker-advance`. `docs/rehearsal.md` gives the design.
 
-The pace compares the time used with the `done` of the current entry: the part of the
-steps before the current step. The speaker is `behind` when the time used is more than one minute longer than
-that part of the time. `done` is not `fraction`, because `fraction` is 1 at the last step,
-and the last step also needs its part of the time. The time left goes up to the next full
-second, so the timer and the time left always give the length of the talk.
+A browser that does not know `closedby` does not close the dialog `times` at a click
+outside it. `ignores` in `main.ts` then closes the dialog when the target of the click is
+the dialog and the point is outside its box. The target of a click on the padding is also
+the dialog, and such a click does not close it.
 
-### The messages between the windows
+The pace compares the time used with the `done` of the current entry, which is a part of the
+length of the talk. The speaker is `behind` when the time used is longer than that part, plus
+the slack. `slack` in `speaker.ts` returns one tenth of the length of the talk, and one minute
+at most. The time left goes up to the next full second, so the timer and the time left always
+give the length of the talk.
+
+`Expresso.Steps` calculates `done`, so the script has one rule for each deck:
+
+- In a deck with no `time` option, `done` is the part of the steps before the current step.
+  `done` is not `fraction`, because `fraction` is 1 at the last step, and the last step also
+  needs its part of the time.
+- In a deck with a `time` option on a slide of the talk, `done` is the planned end of the
+  current step. A step with a time has that time, and the other steps share the rest of
+  `duration`. A plan that is longer than `duration` gets shorter in proportion, and
+  `Expresso.TimeVerifier` gives a compile warning for it.
+- With no `duration` option, a planned time is not a part of a known length. `done` then has
+  the first rule, also with a `time` option.
+
+The plan is a part of the length and not a time, so `?duration=` in the address changes the
+length of each step in the same proportion. `docs/reference/time-option.md` gives the rules.
+
+### Messages between the windows
 
 Each window sends its position to the other window with `postMessage`. The message holds
 the slide, the step and the fields of the option `sync`. Thus `b` in the speaker view
@@ -3229,12 +3430,47 @@ gives a black screen to the audience, and `d` changes the code of the audience. 
 message also holds the variant of the theme that `t` chose. See "Two variants of a
 theme". A window accepts a message only from the other window. The present view
 gets the speaker view from `window.open`, and the speaker view gets the present view from
-`window.opener`. After a reload of the present view, the next message of the speaker view
-makes the connection again. The present view takes a window as its partner only when the
-`opener` of that window is the present view. A frame of the document, such as the page of
-an embed, has no opener, so it cannot control the present view. `BroadcastChannel` is not
+`window.opener`. After a reload of the present view, the present view calls `window.open`
+with no address, which returns the open speaker view, and it sends a request. The speaker
+view answers with its state, including the field `paused`. Thus the timed advance does
+not move the present view alone. A browser can block that call. The next message of the
+speaker view or the next `s` then makes the connection again. The present view takes a window as its
+partner only when the `opener` of that window is the present view. A frame of the
+document, such as the page of an embed, has no opener, so it cannot control the present
+view. `BroadcastChannel` is not
 in this design, because a browser can give no shared origin to a document that it opens
 from a file.
+
+When no speaker view is open, the call of `window.open` opens an empty window. Thus the
+present view makes the call only when a record in `sessionStorage` tells that its speaker
+view is open. These rules apply to the record:
+
+- The present view writes the record when it gets its partner, such as at `s`.
+- At each `pagehide` event, which comes before a reload, the present view writes the record
+  again, or removes it when the presenter closed the speaker view. The event alone is not
+  sufficient, because WebKit does not give it for a reload that comes before the `load` event.
+- The first load of a deck makes no call, also with a record. A different deck in the same
+  tab can write that record.
+- A record can be old, for example after a crash of the browser. The present view then closes
+  the empty window and removes the record.
+- A browser can refuse `sessionStorage`, for example in a frame with a sandbox. The present
+  view then makes no call. The next message of the speaker view or the next `s` makes the
+  connection.
+
+A window also accepts a message only from the origin of its document. A click on a link
+can load a page of a different site into the other window. The browser keeps the identity
+of that window and its `opener`, so the source of a message alone does not identify the
+other window. These rules apply:
+
+- The listener ignores each message whose `event.origin` is not `window.origin`.
+- Each message goes to the origin of the document as its target origin, so a page of a
+  different site in the other window gets no message.
+- A document from a file has the opaque origin `"null"`, or `"file://"` in Safari.
+  `postMessage` refuses `"null"` as a target, and Safari does not send a message to the
+  target `"file://"`. Thus such a document sends each message to `"*"`, and a page of a
+  different site in the other window gets each message. The document accepts each message
+  with its own origin, so a page with an opaque origin, such as a sandboxed page, can also
+  control it.
 
 The state of the address at the load sends no message. After its load, the speaker view
 sends a request, `{expresso: "request"}`, to the present view. The present view answers
@@ -3242,10 +3478,24 @@ with a message of its full state and its own time. Thus a reload of the speaker 
 not remove the black screen of the present view. The old `?scheme` in the address of the
 speaker view also does not change the variant of the present view.
 
+When the step has a time of the `advance` option, the window that answers a request then
+sends a second message, `{expresso: "clock", slide, step, used}`. `used` is the time in
+milliseconds that the step used. The other window takes the message only for the step that
+it shows. The clocks of the two windows then agree, after a reload of the speaker view and
+after a reload of the present view. The present view takes the message only after its own
+request. `docs/timed-advance.md` gives the reason.
+
 A window sends only the changes of its own keys and of its own address, and each message
 holds the time of the change. A window takes an incoming time only up to `DRIFT`, one
 second after its clock. `limit` in `state.ts` applies this rule. Without it, one message
 with a very large time made the window refuse each later message of the other window.
+
+The own time of a window can also be far after the clock, when the system clock goes back.
+An example is a correction of the clock after the laptop connects to a new network. Before
+each message that it sends or gets, a window uses 0 in place of an own time that is more
+than `DRIFT` after its clock. `fresh` in `state.ts` applies this rule. Thus each window takes
+the next message of the other window, and the two windows do not wait for the clock to
+come back to the old time.
 
 A change of another part of the state, such as the overview or the list of keys, sends no
 message. For this reason, the overview shows only in the window that opens it. A window
@@ -3260,18 +3510,31 @@ Before this rule, each window sent each position back. Two keys that came faster
 message then gave a loop. The echo of the first key came back after the second key. The
 two windows then sent the two positions to each other with no end.
 
-### The address
+The messages `drawing` and `zoom` have no time. A message `drawing` holds the number of
+its slide, and a message `zoom` holds its slide and its step. A window drops a message
+`drawing` for a different slide, and a message `zoom` for a different step. Without this
+rule, a message that the other window sent before a change of the slide came after that
+change. The window then showed the drawing or the zoom of the old slide on the new slide.
+`fits` in `drawing.ts` and in `zoom.ts` applies the rule.
+
+### Address
 
 The fragment of the address holds the slide and the step, such as `#4.2`. `main.ts` reads
-it at load and at each `hashchange` event. It writes the fragment with
-`history.replaceState` after each change, so the history of the browser gets no entry for
-a step. A fragment that gives no slide and step of the deck has no effect. `#4` is step 1
-of slide 4.
+it at load and at each `hashchange` event. A fragment that gives no slide and step of the
+deck has no effect. `#4` is the first step of slide 4. `#4.0` is step 0 of a slide that has
+one, and step 1 of a slide that has none. A slide with a step 0 opens at `#4.0`.
+
+`main.ts` writes the fragment with `history.replaceState` after each change, so the history
+of the browser gets no entry for a step. It writes the fragment only when the fragment
+changes, so the menu, the overview and the list of keys write no fragment. WebKit refuses
+more than 100 calls of `replaceState` in 10 seconds, such as for a held key. `main.ts`
+ignores a refusal, so the message to the other window still goes. The next change writes
+the fragment.
 
 The query of the address gives options of the window: `?speaker`, `?all`, `?check`,
 `?duration=` and `?scheme=`. `main.ts` reads them at load only, and it does not write them.
 
-### The print
+### Print
 
 A printer gets the handout view, because a `@media print` block selects it. The key `p` is
 not necessary for a printer. It makes the handout view available on a screen, and a
@@ -3308,16 +3571,16 @@ A page of the handout view takes the full height of the screen, or of the paper.
 print block gives the paper a landscape orientation, because a slide is wider than it is
 high. Therefore each page keeps the proportions of a slide.
 
-### The layout check
+### Layout check
 
 `?check` in the address runs the layout check of `layout.ts`. `docs/reference/layout-check.md`
 gives what it finds. These are the reasons for its design:
 
 - **It runs in the browser.** Only a browser engine knows the place of each element,
   because the place depends on the fonts, the style sheet and the size of the window. The
-  compiler and the binary have no browser engine. `--check=layout` runs the check in a
-  headless Chrome with no window, so a continuous integration job can use it. See "The
-  check mode".
+  compiler has no browser engine. `--check=layout` runs the check in a
+  headless Chrome with no window, so a continuous integration job can use it. See
+  "Check mode".
 - **It measures the window, and not the slide.** Content past the edge of the window can
   make the slide larger too. The window is the part that the audience sees.
 - **It measures each kind of element.** The check measures each kind of
@@ -3327,21 +3590,52 @@ gives what it finds. These are the reasons for its design:
   moves, its box goes past an edge, and its text can stay in the window. The check
   therefore measures the text and the content of each element, such as an `img` or a
   `pre`.
+- **It reads the computed style to find a text for a screen reader.** The style sheet cuts
+  the box of such a text to nothing, such as the list of a tree. `checkVisibility` still
+  returns `true` for it, and its text runs out of the box. The function `unseen` thus reads
+  the `clip-path` and the size of each box around the text. It uses no list of the classes,
+  so it also finds a new class of the style sheet and a class of a deck. The layout check,
+  the measure of the contrast and the name of an element use this one function.
 - **It sets the time of each animation to zero.** The check reads the final place of each
   element at each step. With an animation, the check would read a place during the
   animation.
+- **It writes the text of each number that counts.** `chart.ts` writes that text at the
+  frames of the browser, and no frame runs between two steps of the check. Thus
+  `settleCounts` writes the text of each number after each step. Without it, the check
+  measures the text of an earlier step, such as `0` for a stat that counts.
 - **It measures each step.** An `on` entity can move an element past an edge at one step
   only. A hidden element keeps its space, so most problems show at each step. The report
-  gives each problem at its first step only.
+  gives each problem at its first step only. A problem of one element is one problem, and
+  two elements with the same name, such as two arrows, give two problems.
 - **It names the innermost element.** A formula that is too wide also makes its column
   and its `columns` element too wide. The innermost element is the one to correct.
 - **It reads `offsetHeight` for a line of code.** An `on` entity can turn a code element,
   and a turned box has a larger bounding box. `offsetHeight` does not change with a
   transform, so a turned line with no break counts as one line.
-- **It measures the size of text only in a chart or a diagram.** The SVG of a chart or a
-  diagram takes the height that is left in the slide, and its text becomes smaller with
-  it. Other text keeps its font size. The size of a text is its font size times the
-  vertical scale of `getScreenCTM()`, so a transform inside the SVG counts too.
+- **It measures the size of text only in a chart, a diagram or a tree.** The SVG of each
+  takes the height that is left in the slide, and its text becomes smaller with it. Other
+  text keeps its font size. The size of a text is its font size times the vertical scale of
+  `getScreenCTM()`, so a transform inside the SVG counts too. The HTML text in a
+  `foreignObject`, such as the box of a tree, takes the scale of its `foreignObject`.
+- **It compares letters and drawings with the slide number, and not boxes.** The number is
+  in the corner, and the box of a text, a chart or a diagram often holds that corner with
+  nothing in it. A report of each such box would teach the author to ignore the check. The
+  box of a line also has empty space over and under its letters, so `measureText` of a canvas
+  gives the height of the letters.
+- **The browser finds a drawing under the slide number.** `elementsFromPoint` returns the
+  tags at a point, and it knows the curve of an ellipse, the line of a path and each
+  transform. The check calls it for the points of a grid of 2 pixels on the number. A
+  script of its own for these forms would be larger, and the bundle is in each deck.
+- **A fill or a stroke that does not show is not a drawing.** `elementsFromPoint` also
+  returns a tag of an SVG with a transparent fill, such as a frame. The check thus reads the
+  paint and the opacity of the fill and of the stroke. `isPointInFill` and `isPointInStroke`
+  then tell which of the two is at the point.
+- **A shape with no text can hold the slide number.** A frame around the number and a
+  colored bar at the bottom of the slide are usual designs, and the number is legible in
+  them. A problem ends the command with the status 1, and a deck cannot turn a rule off.
+  Such a shape is thus a problem only when its border goes through the number or covers it.
+  To find the border, the check looks for the shape two times. The second time, the shape
+  has a `clip-path` with the value `padding-box`, which cuts off the border.
 - **The smallest size is 1/60 of the window height.** A projector shows each window at the
   same height on the screen. Thus a part of the height is a size that the audience sees the
   same way at each size of the window: 12 pixels at 1280 × 720, and 18 pixels at
@@ -3351,12 +3645,12 @@ gives what it finds. These are the reasons for its design:
   `axes.svg` and `cache.svg` was too small at 1920 × 1080, at 17 and 15.9 pixels. The text
   of the two files is 1 to 3 units larger than in the original deck of `iso-factories`.
 
-## The build
+## Build
 
 The repository gives a Nix shell. `flake.nix` and `shell.nix` give Erlang/OTP 29, Elixir
 1.20, Node 24 and Zig 0.16. `flake.nix` pins `nixpkgs` to one commit, so the shell gives
-the versions of `.tool-versions`. Burrito needs Zig for the binary, and Zigler needs it
-for the GIF encoder of `tools/`. `package.json` gives Prettier, the other tools of the
+the versions of `.tool-versions`. Zigler needs Zig for the GIF encoder of `tools/`.
+`package.json` gives Prettier, the other tools of the
 presenter script, and the Playwright driver. The `.tool-versions` file gives the
 same versions for a different tool manager, and `.claude/hooks/session-start.sh` gives them
 to a remote session.
@@ -3373,16 +3667,10 @@ The commands are:
 - `mix check` runs the curated tools of `ex_check`. These include the compiler, the
   formatter, Credo, Doctor, Dialyzer, Sobelow and ExUnit. `.check.exs` gives the
   configuration. It makes a compiler warning an error, and it lets Sobelow read the skip
-  comments. It also runs `mix hex.audit` and the browser tests, and it makes the binary for
-  the target of the computer and runs the release tests.
+  comments. It also runs `mix hex.audit`, `npm run audit` and the browser tests.
 - `mix expresso.gifs` records the GIFs and the stills of the example decks. The task,
   `Expresso.Recorder` and `Expresso.Gif` are in `tools/`, which only dev and test
   compile. `docs/development/gifs.md` gives the details.
-- `mix release expresso_cli_app` makes a binary with Burrito. The targets are macOS and
-  Linux, for x86_64 and for aarch64. Burrito needs Zig 0.16.0 and `xz` on the path.
-  `shell.nix` pins the Zig version, and `mix.exs` must agree with it.
-- `mix test --only release` runs the binary, and `EXPRESSO_BINARY` gives its path.
-  `docs/development/release.md` gives the commands.
 
 ## Open work
 

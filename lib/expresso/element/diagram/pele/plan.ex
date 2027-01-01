@@ -24,8 +24,11 @@ defmodule Expresso.Element.Diagram.Pele.Plan do
   the classes of the label, such as `pele-point-labels`. The plan returns the
   name `nil` for an element that keeps no name.
 
-  `node/1`, `container/1` and `edges/1` make the marks.
+  `node/1`, `container/1` and `edges/1` make the marks. `label/2` and `value/2`
+  add a text to the marks of a node for the list for a screen reader.
   """
+
+  alias Expresso.Element.Chart.Plot
 
   @typedoc "The name of an element and its marks"
   @type part :: {String.t() | nil, [{String.t(), String.t()}]}
@@ -75,6 +78,42 @@ defmodule Expresso.Element.Diagram.Pele.Plan do
   defp parent(parent), do: [{"data-graph-parent", parent}]
 
   @doc """
+  Add the label of a node or an edge to its marks
+
+  A mark is necessary for a label that is not inside the group of the element.
+  A `nil` or an empty label adds no mark.
+
+      iex> Expresso.Element.Diagram.Pele.Plan.label([], "reads")
+      [{"data-graph-label", "reads"}]
+  """
+  @spec label([{String.t(), String.t()}], String.t() | nil) :: [{String.t(), String.t()}]
+  def label(marks, text), do: marks ++ mark("data-graph-label", text)
+
+  @doc """
+  Add the values of a node to its marks, as one text
+
+  The list for a screen reader gives the values after the label of the node. A
+  `nil` or an empty text adds no mark.
+
+      iex> Expresso.Element.Diagram.Pele.Plan.value([], "40%")
+      [{"data-graph-value", "40%"}]
+  """
+  @spec value([{String.t(), String.t()}], String.t() | nil) :: [{String.t(), String.t()}]
+  def value(marks, text), do: marks ++ mark("data-graph-value", text)
+
+  defp mark(name, text) when is_binary(text) and text != "", do: [{name, text}]
+  defp mark(_name, _text), do: []
+
+  @doc """
+  The text of one value with its name, such as a category of an XY chart
+
+      iex> Expresso.Element.Diagram.Pele.Plan.entry("feb", 50.5)
+      "feb: 50.5"
+  """
+  @spec entry(String.t(), number()) :: String.t()
+  def entry(name, value), do: "#{name}: #{Plot.label(value)}"
+
+  @doc """
   The name and the marks of each edge, by its key
 
   An edge without a name gets its two ends and its arrow, such as `web->api`.
@@ -94,15 +133,14 @@ defmodule Expresso.Element.Diagram.Pele.Plan do
       Enum.map_reduce(edges, %{}, fn edge, counts ->
         {name, counts} = name(edge, counts)
 
-        marks =
-          [
-            {"data-graph-kind", "edge"},
-            {"data-graph-from", edge.from},
-            {"data-graph-to", edge.to},
-            {"data-graph-arrow", edge.arrow}
-          ] ++ label(edge.label)
+        marks = [
+          {"data-graph-kind", "edge"},
+          {"data-graph-from", edge.from},
+          {"data-graph-to", edge.to},
+          {"data-graph-arrow", edge.arrow}
+        ]
 
-        {{edge.key, {name, marks}}, counts}
+        {{edge.key, {name, label(marks, edge.label)}}, counts}
       end)
 
     Map.new(named)
@@ -115,9 +153,6 @@ defmodule Expresso.Element.Diagram.Pele.Plan do
     count = Map.get(counts, base, 0) + 1
     {if(count == 1, do: base, else: "#{base}:#{count}"), Map.put(counts, base, count)}
   end
-
-  defp label(text) when is_binary(text) and text != "", do: [{"data-graph-label", text}]
-  defp label(_text), do: []
 
   @doc """
   The name of each element of a list in order, with a prefix and a number from 1

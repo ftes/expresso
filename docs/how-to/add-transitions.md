@@ -38,7 +38,10 @@ end
 Examples.TransitionFade
 ```
 
-![The first slide fades out, and the second slide fades in](https://raw.githubusercontent.com/rellen/expresso/media/transition-fade.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/transition-fade-dark.gif">
+  <img alt="The first slide fades out, and the second slide fades in" src="https://raw.githubusercontent.com/rellen/expresso/media/transition-fade.gif">
+</picture>
 
 ## Push the next slide in from the side
 
@@ -71,7 +74,10 @@ end
 Examples.TransitionSlide
 ```
 
-![The second slide pushes the first slide out to the left](https://raw.githubusercontent.com/rellen/expresso/media/transition-slide.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/transition-slide-dark.gif">
+  <img alt="The second slide pushes the first slide out to the left" src="https://raw.githubusercontent.com/rellen/expresso/media/transition-slide.gif">
+</picture>
 
 ## Zoom into the next slide
 
@@ -104,7 +110,10 @@ end
 Examples.TransitionZoom
 ```
 
-![The second slide grows from the center of the window](https://raw.githubusercontent.com/rellen/expresso/media/transition-zoom.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/transition-zoom-dark.gif">
+  <img alt="The second slide grows from the center of the window" src="https://raw.githubusercontent.com/rellen/expresso/media/transition-zoom.gif">
+</picture>
 
 ## Change the slide at once
 
@@ -136,7 +145,10 @@ end
 Examples.TransitionNone
 ```
 
-![The second slide replaces the first slide at once](https://raw.githubusercontent.com/rellen/expresso/media/transition-none.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/transition-none-dark.gif">
+  <img alt="The second slide replaces the first slide at once" src="https://raw.githubusercontent.com/rellen/expresso/media/transition-none.gif">
+</picture>
 
 ## Give one slide its own transition
 
@@ -179,7 +191,10 @@ end
 Examples.TransitionOverride
 ```
 
-![Slide two slides in, and slide three fades in](https://raw.githubusercontent.com/rellen/expresso/media/transition-override.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/transition-override-dark.gif">
+  <img alt="Slide two slides in, and slide three fades in" src="https://raw.githubusercontent.com/rellen/expresso/media/transition-override.gif">
+</picture>
 
 ## Make a transition of your own
 
@@ -255,7 +270,10 @@ end
 Examples.TransitionCustom
 ```
 
-![The second slide wipes down over the first slide, and a move back wipes up](https://raw.githubusercontent.com/rellen/expresso/media/transition-custom.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/transition-custom-dark.gif">
+  <img alt="The second slide wipes down over the first slide, and a move back wipes up" src="https://raw.githubusercontent.com/rellen/expresso/media/transition-custom.gif">
+</picture>
 
 The compiler gives an error for a transition without a rule in the theme or in the CSS of
 the deck. The error gives the selector to write.

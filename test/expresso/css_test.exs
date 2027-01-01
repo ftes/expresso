@@ -46,6 +46,26 @@ defmodule Expresso.CssTest do
     end
   end
 
+  describe "classes/1" do
+    test "gives each class of a selector" do
+      css = """
+      .a, .b-c > li.d:not(.e) { margin: .5rem 1.5em; }
+      @media (min-width: 40.5rem) { .f[data-x="1"].g::before { color: red; } }
+      """
+
+      assert Css.classes(css) == MapSet.new(~w(a b-c d e f g))
+    end
+
+    test "gives no word of a comment, of a string or of a url()" do
+      css = """
+      /* `main.ts` calls `@tag.with_more_contrast` */
+      .a::after { content: ".b"; background: url(photo.png) url("icons.svg"); }
+      """
+
+      assert Css.classes(css) == MapSet.new(["a"])
+    end
+  end
+
   describe "minify/1" do
     test "removes each comment and writes a space in its place" do
       assert Css.minify("a/* one */b { color: red /* two */ ; }") == "a b{color:red}"

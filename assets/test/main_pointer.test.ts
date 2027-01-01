@@ -66,6 +66,33 @@ test("a short or vertical movement of a finger has no effect", () => {
   assert.equal(page.written.length, count);
 });
 
+test("a swipe that starts on an interactive element goes to the browser", () => {
+  const count = page.written.length;
+  page.swipe({ x: 800, y: 300 }, { x: 600, y: 300 }, "video");
+  page.swipe({ x: 800, y: 300 }, { x: 600, y: 300 }, "button");
+
+  assert.equal(page.written.length, count);
+  assert.equal(page.location.hash, "#1.1");
+});
+
+test("a movement of two fingers has no effect", () => {
+  const count = page.written.length;
+  // Each finger alone moves far enough for a swipe.
+  page.pinch(
+    [
+      { x: 800, y: 300 },
+      { x: 500, y: 300 },
+    ],
+    [
+      { x: 900, y: 300 },
+      { x: 1200, y: 300 },
+    ],
+  );
+
+  assert.equal(page.written.length, count);
+  assert.equal(page.location.hash, "#1.1");
+});
+
 test("a click closes a black screen, and it does nothing more", () => {
   page.press("b");
   assert.equal(body.dataset.blank, "true");
@@ -75,11 +102,36 @@ test("a click closes a black screen, and it does nothing more", () => {
   assert.equal(page.location.hash, "#1.1");
 });
 
-test("a swipe closes the list of keys, and it does nothing more", () => {
+test("a swipe inside the list of keys goes to the browser, and the list stays open", () => {
   page.press("?");
   assert.equal(body.dataset.help, "true");
 
+  page.swipe({ x: 800, y: 300 }, { x: 600, y: 300 }, "#help");
+  assert.equal(body.dataset.help, "true");
+  assert.equal(page.location.hash, "#1.1");
+});
+
+test("a swipe closes the list of keys, and it does nothing more", () => {
+  assert.equal(body.dataset.help, "true");
+
   page.swipe({ x: 800, y: 300 }, { x: 600, y: 300 });
+  assert.equal(body.dataset.help, undefined);
+  assert.equal(page.location.hash, "#1.1");
+});
+
+test("a click inside the list of keys goes to the browser", () => {
+  page.press("?");
+  const count = page.written.length;
+  page.click({ clientX: 900, inside: "#help" });
+
+  assert.equal(body.dataset.help, "true");
+  assert.equal(page.written.length, count);
+  assert.equal(page.location.hash, "#1.1");
+});
+
+test("a click on the backdrop of the list of keys closes the list, and it does nothing more", () => {
+  page.click({ clientX: 900, backdrop: "#help" });
+
   assert.equal(body.dataset.help, undefined);
   assert.equal(page.location.hash, "#1.1");
 });

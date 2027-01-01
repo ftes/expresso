@@ -10,7 +10,10 @@ import {
   parseGradient,
   parsePosition,
   placed,
+  resolveColor,
+  solid,
 } from "../src/background.ts";
+import type { Probe } from "../src/background.ts";
 
 // Round to two decimal places. The sum with 0 changes -0 into 0.
 function round(value: number): number {
@@ -55,6 +58,82 @@ test("parseColor reads the colors of a computed style", () => {
   });
   assert.equal(parseColor("transparent"), null);
   assert.equal(parseColor("linear-gradient(red, blue)"), null);
+});
+
+// A fake 1x1 canvas. It paints each color of `paints`, and it keeps its
+// fillStyle for each other value, as a canvas does for a value that is not a
+// color.
+function fakeProbe(
+  paints: Record<string, [number, number, number, number]>,
+): Probe & { painted: number } {
+  let style = "#000000";
+  let pixel = [0, 0, 0, 0];
+  return {
+    painted: 0,
+    get fillStyle(): string {
+      return style;
+    },
+    set fillStyle(value: unknown) {
+      if (
+        typeof value === "string" &&
+        (/^#[0-9a-f]{6}$/.test(value) || value in paints)
+      ) {
+        style = value;
+      }
+    },
+    clearRect(): void {
+      pixel = [0, 0, 0, 0];
+    },
+    fillRect(): void {
+      this.painted += 1;
+      pixel = paints[style] ?? [0, 0, 0, 255];
+    },
+    getImageData(): { data: number[] } {
+      return { data: pixel };
+    },
+  };
+}
+
+test("resolveColor paints a color in a modern color space on the canvas", () => {
+  const probe = fakeProbe({
+    "oklch(0.97 0 0)": [245, 245, 245, 255],
+    "color(display-p3 0 0 0 / 0.2)": [0, 0, 0, 51],
+  });
+  assert.deepEqual(resolveColor("oklch(0.97 0 0)", probe), {
+    rgb: [245, 245, 245],
+    alpha: 1,
+  });
+  assert.deepEqual(resolveColor("color(display-p3 0 0 0 / 0.2)", probe), {
+    rgb: [0, 0, 0],
+    alpha: 0.2,
+  });
+});
+
+test("resolveColor reads an sRGB color without the canvas", () => {
+  const probe = fakeProbe({});
+  assert.deepEqual(resolveColor("rgb(1, 2, 3)", probe), {
+    rgb: [1, 2, 3],
+    alpha: 1,
+  });
+  assert.equal(probe.painted, 0);
+});
+
+test("resolveColor returns null for a color that the canvas refuses", () => {
+  const probe = fakeProbe({});
+  assert.equal(resolveColor("not a color", probe), null);
+  assert.equal(probe.painted, 0);
+  assert.equal(resolveColor("oklch(0.97 0 0)", null), null);
+});
+
+test("solid keeps a color in a modern color space that has an opacity", () => {
+  const probe = fakeProbe({
+    "oklch(0.98 0 0)": [250, 250, 250, 255],
+    "lab(98 0 0 / 0)": [0, 0, 0, 0],
+  });
+  assert.equal(solid("oklch(0.98 0 0)", probe), "oklch(0.98 0 0)");
+  assert.equal(solid("lab(98 0 0 / 0)", probe), null);
+  assert.equal(solid("rgb(1, 2, 3)", probe), "rgb(1, 2, 3)");
+  assert.equal(solid("rgba(0, 0, 0, 0)", probe), null);
 });
 
 test("placed gives the box of an image that covers its container", () => {
@@ -147,7 +226,47 @@ test("parseGradient reads the angle and the colors of a computed gradient", () =
   );
   assert.equal(parseGradient("none"), null);
   assert.equal(parseGradient("url(photo.jpg)"), null);
+  assert.equal(
+    parseGradient("linear-gradient(to right, rgb(0, 0, 0), rgb(1, 1, 1))"),
+    null,
+  );
   assert.equal(parseGradient("linear-gradient(90deg, rgb(0, 0, 0))"), null);
+});
+
+test("parseGradient keeps a stop of a modern color space", () => {
+  const probe = fakeProbe({
+    "oklch(0.98 0 0)": [250, 250, 250, 255],
+    "lab(97 0 0)": [247, 247, 247, 255],
+  });
+  assert.deepEqual(
+    parseGradient(
+      "linear-gradient(135deg, oklch(0.98 0 0), rgb(255, 255, 255))",
+      probe,
+    ),
+    { degrees: 135, colors: ["oklch(0.98 0 0)", "rgb(255, 255, 255)"] },
+  );
+  assert.deepEqual(
+    parseGradient(
+      "linear-gradient(90deg, lab(97 0 0), rgb(0, 0, 0), rgb(255, 255, 255))",
+      probe,
+    ),
+    {
+      degrees: 90,
+      colors: ["lab(97 0 0)", "rgb(0, 0, 0)", "rgb(255, 255, 255)"],
+    },
+  );
+  assert.equal(
+    parseGradient("linear-gradient(90deg, nonsense(1), rgb(0, 0, 0))", probe),
+    null,
+  );
+});
+
+test("parseGradient gives 180 degrees to a gradient with no angle", () => {
+  // Chrome omits the default angle when it serializes `linear-gradient(180deg, ...)`.
+  assert.deepEqual(
+    parseGradient("linear-gradient(rgb(0, 0, 0), rgb(255, 255, 255))"),
+    { degrees: 180, colors: ["rgb(0, 0, 0)", "rgb(255, 255, 255)"] },
+  );
 });
 
 test("minimum gives 3 for large text and 4.5 for each other text", () => {
@@ -165,4 +284,13 @@ test("lowest gives the lowest contrast of a color on the pixels of an area", () 
   assert.equal(round(lowest([0, 0, 0], pixels)), 4.69);
   assert.equal(lowest([0, 0, 0], [255, 255, 255, 255]), 21);
   assert.equal(lowest([0, 0, 0], []), 21);
+});
+
+test("lowest blends a color with an alpha into each pixel", () => {
+  const white = [255, 255, 255, 255];
+
+  // Black at 0.12 paints as about rgb(224, 224, 224) on white.
+  assert.equal(round(lowest([0, 0, 0], white, 0.12)), 1.32);
+  assert.equal(lowest([0, 0, 0], white, 1), 21);
+  assert.equal(lowest([0, 0, 0], white, 0), 1);
 });

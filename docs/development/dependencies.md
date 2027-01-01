@@ -1,9 +1,9 @@
-# The dependencies
+# Dependencies
 
 This page tells you the purpose of each dependency, how to act on an advisory, how to
 update a dependency and how to update the icons.
 
-## The purpose of each dependency
+## Purpose of each dependency
 
 `deps/0` in `mix.exs` lists the dependencies with no comment. This table gives the purpose
 of each one:
@@ -14,23 +14,24 @@ of each one:
 | `shoddy` | Small functions for results, lists, maps and keyword lists. It comes from GitHub and not from Hex. |
 | `floki`, `phoenix_html`, `temple` | The HTML of a document. |
 | `mdex` | The Markdown in the notes of the speaker. See [MDEx](#mdex). |
-| `burrito` | The binary. See [The binary and its tests](release.md). |
 | `esbuild` | The presenter bundle. See [The presenter script](presenter-script.md). |
 | `eqrcode` | The matrix of a QR code. `Expresso.Element.QrCode` writes it as SVG. |
 | `makeup` and each `makeup_*` package | The highlighting of a `code` element. Each lexer package registers its languages when its application starts. |
 | `ex_doc` | The site of `mix docs`. See [ExDoc](#exdoc). |
 | `ex_check` | `mix check`. See [The checks](checks.md). |
-| `usage_rules` | The links to the rules of the dependencies. See [The rules of the dependencies for an AI agent](#the-rules-of-the-dependencies-for-an-ai-agent). |
+| `usage_rules` | The links to the rules of the dependencies. See [The rules of the dependencies for an AI agent](#rules-of-the-dependencies-for-an-ai-agent). |
 | `sourceror` | The formatter of the DSL. `Spark.Formatter` and `mix spark.formatter` need it. |
 | `stream_data` | The property tests. See [Property tests](unit-tests.md#property-tests). |
-| `lazy_html` | The queries on the HTML in the unit tests. See [The HTML in a unit test](unit-tests.md#the-html-in-a-unit-test). |
+| `lazy_html` | The queries on the HTML in the unit tests. See [The HTML in a unit test](unit-tests.md#html-in-a-unit-test). |
 | `playwright_ex` | The browser tests, the recorder of the GIFs in `tools/`, and `--check=browser`. See [The browser tests](browser-tests.md). |
 | `zigler` | The GIF encoder of the recorder, a NIF in Zig. Zigler compiles it with the Zig of the toolchain. |
 | `credo`, `doctor`, `dialyxir`, `sobelow` | The static analysis. |
 
 `playwright_ex` is the Elixir client of the Playwright driver, which `package.json` pins.
 The dependency is optional, so a project that uses Expresso adds it only for
-`--check=browser`.
+`--check=browser`. The package holds the application `playwright`, so `mix.exs` names it
+`:playwright` and gives `hex: :playwright_ex`. The package `playwright` on Hex is a
+different library.
 
 Add a row to this table for each new dependency. Do not write the purpose as a comment in
 `mix.exs`.
@@ -42,7 +43,7 @@ Zigler depends on zig_doc, which asks for ExDoc 0.39.1 exactly. zig_doc compiles
 environment that compiles Zigler. Therefore the dependency is present in `dev` and in
 `test`.
 
-## The audit of the dependencies
+## Audit of the dependencies
 
 `mix hex.audit` fails for a dependency with a security advisory or a retirement on Hex.
 Hex 2.5 added the advisories to this task, and they come from the same source as the
@@ -75,6 +76,46 @@ The job `lint` and the daily workflow use `mix deps.get --check-locked`. It fail
 `mix.lock` does not agree with `mix.exs`. Run `mix deps.get` on your machine, and commit
 the new lockfile.
 
+## Audit of the npm packages
+
+`npm run audit` runs `npm audit`, which fails for a package of `package-lock.json` with a
+security advisory. It reads only the lockfile, and it writes no file. Node runs Pele and
+Temml from `priv/` when a deck renders, and the tests use Playwright. `mix hex.audit` does
+not read these packages.
+
+The audit covers the development dependencies too, so an advisory against a tool of the
+tests also fails the check. The job `presenter` runs the audit for each pull request.
+The daily workflow `.github/workflows/audit.yml` runs it on `main` in the job `npm`. That
+job reads the version of Node from `.tool-versions`.
+
+For an advisory, do these steps:
+
+1. Read the advisory with `npm audit`, and find the fixed version on its page.
+2. Change the version in `package.json`, and run `npm install`. For a package that a
+   different package needs, run `npm audit fix`, which changes `package-lock.json`.
+3. If the package is Pele or Temml, run `npm run vendor`, which copies the new version
+   into `priv/`. `graph-tools.md` gives the other steps.
+4. Run the checks, and commit `package.json` and `package-lock.json`.
+
+If no fixed version exists, or the advisory does not apply, tell the maintainer. `npm audit`
+has no list of advisories to ignore.
+
+### Overrides
+
+The `overrides` entry of `package.json` gives a version of a package that a different
+package needs, when the range of that package does not permit the fixed version. Each entry
+is a decision against an advisory. The entry for `glob` and `minimatch` holds for each
+package, because c8 and StrykerJS both need them:
+
+| Package | Version | Reason |
+| --- | --- | --- |
+| `glob` | 15.0.20 | `test-exclude` 8.0.0, which c8 needs, and `@stryker-mutator/tap-runner` 10.2.0 ask for `glob` 13. The first version without an advisory is 15.0.14, because of GHSA-w4g8-mp59-hhc3. |
+| `minimatch` | 11.0.31 | `test-exclude` 8.0.0 and `@stryker-mutator/core` 10.2.0 ask for `minimatch` 10. The first version without an advisory is 11.0.25, because of GHSA-p9q2-3w37-w9wr. |
+| `qs`, under `typed-rest-client` | 6.16.1 | `typed-rest-client` 2.3.1, which StrykerJS needs, asks for `qs` 6.15.1 exactly. That version has four advisories, for example GHSA-q8mj-m7cp-5q26, which 6.16.1 corrects. |
+
+`npm test` and `npm run mutate` pass with these versions, and c8 counts the same files.
+When a new version of a parent package permits the fixed versions, remove the entry.
+
 ## Dependency updates
 
 `.github/dependabot.yml` tells Dependabot to open pull requests each week for three kinds
@@ -93,10 +134,13 @@ Dependabot does not open a major version of `@types/node`. That version follows 
 Node.js of `.tool-versions`, and a change of the toolchain changes its four places
 together. Dependabot does not change the toolchain.
 
+The major and the minor version of `playwright_ex` follow Playwright: version 1.66.0 is for
+the npm package `playwright` 1.66. Dependabot updates the two packages in two pull requests,
+so merge these pull requests one after the other.
+
 Dependabot does not open a minor or a major version of Zigler. Each minor version of
-Zigler needs a new Zig, and Burrito needs exactly the Zig of `.tool-versions`: Burrito
-1.6.0 needs Zig 0.16.0, and Zigler 0.17 needs Zig 0.17.0. When a version of Burrito takes
-the new Zig, remove the rule, and change the toolchain in its four places together.
+Zigler needs a new Zig, and Zigler 0.17 needs Zig 0.17.0. To use a new minor version of
+Zigler, change the toolchain in its four places together.
 
 The workflow runs each check for a pull request of Dependabot, as for each pull request.
 Read the breaking changes of a major version before a merge. A new version of Playwright
@@ -116,7 +160,7 @@ The directory keeps the browser of the container in its place.
 ## MDEx
 
 MDEx makes the HTML of the notes of the speaker. It is a NIF in Rust, and it is different
-from each other dependency in three ways:
+from each other dependency in two ways:
 
 - **The library comes from GitHub.** At the first compile, RustlerPrecompiled gets the
   library for the computer from a release of `leandrocp/mdex_native`, and it keeps it in
@@ -126,13 +170,11 @@ from each other dependency in three ways:
   release does not hold it. `Expresso.Notes` calls MDEx only when the module is available.
   `elixirc_options: [no_warn_undefined: [MDEx]]` in `mix.exs` stops the warning of the
   compiler for that call, and `plt_add_apps` gives the package to Dialyzer.
-- **The binary has no MDEx.** The library does not load in the ERTS of a Burrito binary.
-  [The binary and its tests](release.md) gives the cause.
 
-`docs/speaker-notes.md` gives the design, and its decision 2 has a question for the
-maintainer about this dependency.
+`docs/speaker-notes.md` gives the design, and its decision 2 tells why this dependency has
+`runtime: false`.
 
-## The rules of the dependencies for an AI agent
+## Rules of the dependencies for an AI agent
 
 Some dependencies hold a file `usage-rules.md` with rules for an AI agent, such as Spark,
 which makes the DSL. The dev dependency
@@ -163,7 +205,7 @@ Expresso gives its own rules to a project that uses it, in the file `usage-rules
 repository. See "Give an AI agent the rules of Expresso" in
 `docs/how-to/render-a-deck-in-your-project.md`.
 
-## The icons
+## Icons
 
 `priv/icons/lucide.json` holds the Lucide icons, from the file `icon-nodes.json` of the npm
 package `lucide-static`. `priv/icons/SOURCE` gives the version. Dependabot does not see the
@@ -172,6 +214,12 @@ file. To take a later version:
 1. Run `npm pack lucide-static` in an empty directory, and unpack the archive.
 2. Write `icon-nodes.json` into `priv/icons/lucide.json` with no white space.
 3. Copy the `LICENSE` of the package into `priv/icons/LICENSE`.
-4. Write the new version into `priv/icons/SOURCE` and `docs/reference/icon-element.md`.
+4. Keep each name that the earlier file had. Lucide renames an icon, and the package still
+   holds the SVG file of the old name. For each old name that `icon-nodes.json` does not
+   have, find the icon with the same SVG file, and add the old name with its paths. A deck
+   that uses the old name then does not break. Version 1.80.0 renamed 42 icons, such as
+   `triangle-alert`, which is now `triangle-exclamation-point`.
+5. Write the new version and the number of icons into `priv/icons/SOURCE` and
+   `docs/reference/icon-element.md`.
 
 `Expresso.Icon` reads the file at compile time, so `mix compile` takes the new icons.

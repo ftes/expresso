@@ -80,10 +80,11 @@ export function nullable<T>(decoder: Decoder<T>): Decoder<T | null> {
   return (value, path = "$") => (value === null ? null : decoder(value, path));
 }
 
+// `Array.from` visits each hole of a sparse array, and `map` does not.
 export function list<T>(decoder: Decoder<T>): Decoder<readonly T[]> {
   return (value, path = "$") =>
     Array.isArray(value)
-      ? value.map((each, index) => decoder(each, `${path}[${index}]`))
+      ? Array.from(value, (each, index) => decoder(each, `${path}[${index}]`))
       : fail(path, "an array");
 }
 
@@ -120,11 +121,12 @@ function record(value: unknown, path: string): Record<string, unknown> {
 // hold them.
 function fieldsOf(
   fields: Fields,
-  mode: "exact" | "open" | "partial",
+  open: boolean,
+  partial: boolean,
 ): Decoder<Record<string, unknown>> {
   return (value, path = "$") => {
     const data = record(value, path);
-    if (mode !== "open") {
+    if (!open) {
       for (const key of Object.keys(data)) {
         if (!own(fields, key)) {
           fail(`${path}.${key}`, "no such key");
@@ -135,7 +137,7 @@ function fieldsOf(
     for (const [key, decoder] of Object.entries(fields)) {
       if (own(data, key)) {
         result[key] = decoder(data[key], `${path}.${key}`);
-      } else if (mode !== "partial") {
+      } else if (!partial) {
         fail(`${path}.${key}`, "a value");
       }
     }
@@ -144,19 +146,25 @@ function fieldsOf(
 }
 
 export function object<const F extends Fields>(fields: F): Decoder<Shape<F>> {
-  return fieldsOf(fields, "exact") as Decoder<Shape<F>>;
+  return fieldsOf(fields, false, false) as Decoder<Shape<F>>;
 }
 
 export function openObject<const F extends Fields>(
   fields: F,
 ): Decoder<Shape<F>> {
-  return fieldsOf(fields, "open") as Decoder<Shape<F>>;
+  return fieldsOf(fields, true, false) as Decoder<Shape<F>>;
 }
 
 export function partial<const F extends Fields>(
   fields: F,
 ): Decoder<Partial<Shape<F>>> {
-  return fieldsOf(fields, "partial") as Decoder<Partial<Shape<F>>>;
+  return fieldsOf(fields, false, true) as Decoder<Partial<Shape<F>>>;
+}
+
+export function openPartial<const F extends Fields>(
+  fields: F,
+): Decoder<Partial<Shape<F>>> {
+  return fieldsOf(fields, true, true) as Decoder<Partial<Shape<F>>>;
 }
 
 // A value of one of the decoders, which the union tries in order. `name` goes

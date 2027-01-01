@@ -18,7 +18,7 @@
 
 import { is } from "./decode.ts";
 import { decodeZoom } from "./schema.ts";
-import type { Area, State, Zoom } from "./schema.ts";
+import type { Area, Entry, State, Zoom } from "./schema.ts";
 import type { Box, Place } from "./laser.ts";
 
 // `schema.ts` declares `Area`, and `Zoom`, the message of one window to the
@@ -120,9 +120,50 @@ export function scaleOf(area: Area): Scale {
   };
 }
 
-// The message for an area, or for the full slide.
-export function message(area: Area | null): Zoom {
-  return { expresso: "zoom", area };
+// The part of the slide that shows with a zoom to an area, or the full slide
+// with null. The scale and the move of `scaleOf` keep this part on the slide.
+// In the speaker view, the cut of the page shows only this part.
+export function shown(area: Area | null): Area {
+  if (area === null) {
+    return { x: 0, y: 0, width: 1, height: 1 };
+  }
+  const { scale, x, y } = scaleOf(area);
+  return { x: -x / scale, y: -y / scale, width: 1 / scale, height: 1 / scale };
+}
+
+// Tell if a place on the slide is in an area.
+export function within(place: Place, area: Area): boolean {
+  return (
+    place.x >= area.x &&
+    place.x <= area.x + area.width &&
+    place.y >= area.y &&
+    place.y <= area.y + area.height
+  );
+}
+
+// The place in an area that is nearest to a place on the slide.
+export function nearestIn(place: Place, area: Area): Place {
+  return {
+    x: clamp(place.x, area.x, area.x + area.width),
+    y: clamp(place.y, area.y, area.y + area.height),
+  };
+}
+
+// The message for an area, or for the full slide, at the step of an entry.
+export function message(area: Area | null, entry: Entry | undefined): Zoom {
+  return {
+    expresso: "zoom",
+    slide: entry?.slide ?? 1,
+    step: entry?.step ?? 1,
+    area,
+  };
+}
+
+// Tell if a message of the zoom is for the step of an entry. The other window
+// can send a message before it gets a change of the step, and that message
+// is for the step before the change.
+export function fits(zoom: Zoom, entry: Entry | undefined): boolean {
+  return zoom.slide === entry?.slide && zoom.step === entry.step;
 }
 
 // Tell if data from the other window is a message of the zoom. The other

@@ -1,8 +1,8 @@
 # Render a deck in your project
 
 This guide shows how to keep a deck in your own project and how to give its paths from the
-project. It shows how to render the deck with `mix expresso` or with the binary, and how to
-give an AI agent the rules of the DSL. For each value of the option, see
+project. It shows how to render the deck with `mix expresso`, and how to give an AI agent
+the rules of the DSL. For each value of the option, see
 [The root option](../reference/root-option.md).
 
 ## Give each path from your project
@@ -111,28 +111,7 @@ after an update of Expresso. To keep `AGENTS.md` short, give
 `usage_rules: [{:expresso, link: :markdown}]`. The file then holds a link to
 `deps/expresso/usage-rules.md`.
 
-## Render the deck with the binary
-
-The binary needs no Elixir, so a computer with no Elixir can render the deck.
-
-1. Make the binary, as
-   [Make a binary](https://github.com/rellen/expresso/blob/main/docs/development/release.md#make-a-binary)
-   tells. Copy it to a directory on your path.
-2. Render the deck:
-
-   ```sh
-   expresso_cli_app_linux_x86 talk/deck.exs talk/deck.html
-   ```
-
-The binary takes the same arguments as `mix expresso`, `--watch` too, and it gives the same
-exit status. Its usage text has the file name of the binary, such as
-`Usage: expresso_cli_app_linux_x86 <input> [output]`.
-
-The binary can write only a part of the HTML to a pipe that does not block, when the reader
-of the pipe is slow. The exit status is then 0. Give an output path, or write the standard
-output to a file with `> deck.html`, to get all the HTML.
-
-## The complete deck
+## Complete deck
 
 This deck is next to the file `examples/animations/counter.ex`, so its root is `__DIR__`.
 It shows the function `handle_call/3` of the file in two groups:
@@ -158,4 +137,7 @@ end
 Examples.ProjectRoot
 ```
 
-![The first two lines of the function show, then the last two lines](https://raw.githubusercontent.com/rellen/expresso/media/project-root.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/project-root-dark.gif">
+  <img alt="The first two lines of the function show, then the last two lines" src="https://raw.githubusercontent.com/rellen/expresso/media/project-root.gif">
+</picture>

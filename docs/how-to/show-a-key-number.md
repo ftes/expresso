@@ -53,7 +53,10 @@ end
 Examples.Stat
 ```
 
-![Two stats count when the slide shows, and a third stat counts at step 2](https://raw.githubusercontent.com/rellen/expresso/media/stat.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/stat-dark.gif">
+  <img alt="Two stats count when the slide shows, and a third stat counts at step 2" src="https://raw.githubusercontent.com/rellen/expresso/media/stat.gif">
+</picture>
 
 The first two stats count when their slide shows. The third stat has `at from: 2`, so it
 shows and counts at step 2.

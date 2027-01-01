@@ -34,7 +34,7 @@ state:
 
 The label of each frame shows under the tree, so it tells the audience what occurs.
 
-## The example deck
+## Example deck
 
 The deck has one slide for the tree of the application and three slides for the strategies
 of a `Supervisor`. It has one slide each for a `DynamicSupervisor` and a
@@ -428,33 +428,45 @@ end
 Examples.TreeSupervision
 ```
 
-### The tree of the application
+### Tree of the application
 
 The first slide shows the root supervisor, then its four children, then their children.
 `color :branch` gives each child of the root a color:
 
-![The root supervisor shows, then a registry, a DynamicSupervisor, a PartitionSupervisor and a pipeline under it, then the children of each one](https://raw.githubusercontent.com/rellen/expresso/media/tree-supervision.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/tree-supervision-dark.gif">
+  <img alt="The root supervisor shows, then a registry, a DynamicSupervisor, a PartitionSupervisor and a pipeline under it, then the children of each one" src="https://raw.githubusercontent.com/rellen/expresso/media/tree-supervision.gif">
+</picture>
 
-### The strategy one_for_one
+### Strategy one_for_one
 
 When a child crashes, the supervisor starts only that child again. The other workers keep
 their PIDs:
 
-![Worker 2 crashes and turns red, then it starts again in green with a new PID, and workers 1 and 3 do not change](https://raw.githubusercontent.com/rellen/expresso/media/tree-one-for-one.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/tree-one-for-one-dark.gif">
+  <img alt="Worker 2 crashes and turns red, then it starts again in green with a new PID, and workers 1 and 3 do not change" src="https://raw.githubusercontent.com/rellen/expresso/media/tree-one-for-one.gif">
+</picture>
 
-### The strategy one_for_all
+### Strategy one_for_all
 
 When a child crashes, the supervisor stops each other child, and then it starts all of
 them again:
 
-![Worker 2 crashes, the supervisor stops workers 1 and 3, then the three workers start again with new PIDs](https://raw.githubusercontent.com/rellen/expresso/media/tree-one-for-all.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/tree-one-for-all-dark.gif">
+  <img alt="Worker 2 crashes, the supervisor stops workers 1 and 3, then the three workers start again with new PIDs" src="https://raw.githubusercontent.com/rellen/expresso/media/tree-one-for-all.gif">
+</picture>
 
-### The strategy rest_for_one
+### Strategy rest_for_one
 
 When a child crashes, the supervisor stops the children that started after it, and then it
 starts them again. The children before it keep their PIDs:
 
-![The producer crashes, the supervisor stops the consumer and the sink, then the three start again and the source keeps its PID](https://raw.githubusercontent.com/rellen/expresso/media/tree-rest-for-one.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/tree-rest-for-one-dark.gif">
+  <img alt="The producer crashes, the supervisor stops the consumer and the sink, then the three start again and the source keeps its PID" src="https://raw.githubusercontent.com/rellen/expresso/media/tree-rest-for-one.gif">
+</picture>
 
 ### A DynamicSupervisor
 
@@ -462,7 +474,10 @@ A `DynamicSupervisor` starts with no children. `DynamicSupervisor.start_child/2`
 child at run time, and `DynamicSupervisor.terminate_child/2` stops one. Each new node fades
 in, and the node that stops fades out:
 
-![Three sessions start one by one, session 2 crashes and starts again, then session 1 stops and its box fades out](https://raw.githubusercontent.com/rellen/expresso/media/tree-dynamic-supervisor.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/tree-dynamic-supervisor-dark.gif">
+  <img alt="Three sessions start one by one, session 2 crashes and starts again, then session 1 stops and its box fades out" src="https://raw.githubusercontent.com/rellen/expresso/media/tree-dynamic-supervisor.gif">
+</picture>
 
 ### A PartitionSupervisor
 
@@ -472,6 +487,9 @@ partition. When a partition crashes, its children stop with the same exit reason
 `PartitionSupervisor` starts the partition again, but the dynamic children of the old
 partition do not start again:
 
-![Cache c crashes and partition 1 starts it again, then partition 2 crashes and starts again with no children](https://raw.githubusercontent.com/rellen/expresso/media/tree-partition-supervisor.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/tree-partition-supervisor-dark.gif">
+  <img alt="Cache c crashes and partition 1 starts it again, then partition 2 crashes and starts again with no children" src="https://raw.githubusercontent.com/rellen/expresso/media/tree-partition-supervisor.gif">
+</picture>
 
 The handout view and paper show the frames of each slide as small trees in a grid.

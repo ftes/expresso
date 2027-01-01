@@ -1,4 +1,4 @@
-# The hidden option
+# `hidden` option
 
 The `hidden` option of a slide keeps the slide out of the talk. The keys of the next step
 and of the previous step skip the slide, and the presenter can still go to it. Use it for a
@@ -13,14 +13,14 @@ end
 
 `Expresso.Builder` takes the same option, such as `slide("the numbers", hidden: true)`.
 
-## The values
+## Values
 
 | Value | Effect |
 | --- | --- |
 | No option, or `hidden false` | The slide is a slide of the talk. This is the default. |
 | `hidden true` | The slide is a hidden slide. |
 
-## The talk
+## Talk
 
 The **talk** is the slides that are not hidden, in the sequence of the deck. A hidden slide
 keeps its place in the deck, and it is not a part of the talk.
@@ -45,15 +45,16 @@ keeps its place in the deck, and it is not a part of the talk.
 | A link | Give an element [the goto option](goto-option.md) with the name of the slide, such as `goto: [slide: "the numbers"]`. |
 | The address | Open the address of the slide, such as `deck.html#5.1`. The address uses the place of the slide in the deck. |
 
-The overview and the menu show a hidden slide with a dashed outline and with a lower
-opacity. The menu shows a dash in the place of its number.
+The overview and the menu show a hidden slide with a dashed outline and with the label
+"Hidden". In the overview, the label is in the top right corner of the slide. In the menu,
+the label is at the end of the row, and a dash is in the place of the number.
 
 On a hidden slide, `j` and `k` go through its steps. After its last step, `j` goes to the
 next slide of the talk. Before its first step, `k` goes to the slide of the talk in front
 of it. Two hidden slides in sequence are one gap in the talk, so `j` on the first does not
 go to the second.
 
-## The place and the number
+## Place and number
 
 A slide has two numbers:
 
@@ -66,7 +67,7 @@ In a deck with no hidden slide, the two numbers are the same. A template reads t
 from `slide.metadata.slide_number` and the number in the talk from
 `slide.metadata.talk_number`, which is `nil` for a hidden slide.
 
-## The handout view and paper
+## Handout view and paper
 
 The handout view and paper leave out each page of a hidden slide. The key `a`, which shows
 each step, does not show them. The page of the sources leaves out the footnotes of a hidden
@@ -86,18 +87,24 @@ end
 A hidden slide then obeys its `handout` option, as each other slide does. The page of the
 sources then shows its footnotes under the heading `Hidden slide:` and the name of the slide.
 
-## The custom property
+## Custom property
 
 | Property | Effect |
 | --- | --- |
-| `--hidden-slide-opacity` | The opacity that the content of a hidden slide has in the overview and in the menu. The default is 0.45. |
+| `--hidden-slide-opacity` | The opacity that the content of a hidden slide has in the overview and in the menu. The default is 1. |
 
-## The limits
+A value below 1 lowers the contrast of each text of the hidden slide. The check
+`--check=a11y` can then find a text with a low contrast in the overview.
+
+## Limits
 
 - A deck in which each slide is hidden has no talk. It starts at its first slide, and `j`
   and `k` go only through the steps of the slide that shows.
 - The `toc` element makes an entry for each section. A section that starts with a hidden
   slide has an entry, and its link goes to the hidden slide.
+- The label in the overview is the pseudo-element `::after` of the page. When the CSS of
+  the deck gives an `::after` to the class of a hidden slide, the overview shows the label
+  in its place.
 
 For the steps, see [Keep backup slides for the questions](../how-to/keep-backup-slides.md).
 `docs/hidden-slides.md` gives the reasons for the design.

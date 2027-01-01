@@ -38,16 +38,109 @@ html {
    * length then becomes smaller with the text of the slide in a small window.
    */
   --px: calc(1rem / 48);
+  /*
+   * One pixel of a line of a slide, such as the line of a table, the line of
+   * a chart or the outline of the state `alert`. A line keeps its pixels in a
+   * small window, so it does not go away. `scale :fit` changes this value.
+   */
+  --line-px: 1px;
+  /*
+   * One percent of the width of the window, and of its height. A length of
+   * a slide that depends on the window, such as the width of a chart, uses
+   * these values in place of `vw`, `vh` and `svh`. The renderer writes a
+   * length of the deck in percent, in `vw`, in `vh` or in `svh` with them
+   * too. The speaker view lays the current slide out at the size of the
+   * present window. Each rule that gives a page that size also sets the three
+   * values to one percent of it. The slide then has the same lengths in the
+   * two windows. `docs/architecture.md` gives the design.
+   */
+  --vw: 1vw;
+  --vh: 1vh;
+  --svh: 1vh;
   color: var(--text);
   background-color: var(--background);
 }
+/* The condition has no space after the colon, as the minified style sheet
+   has it, because the browser keeps the text of a condition of `@supports`. */
+/* prettier-ignore */
+@supports (height:1svh) {
+  html {
+    --svh: 1svh;
+  }
+}
+/*
+ * The speaker view, after a message of the present view with its size. The
+ * script writes `--mirror-width` and `--mirror-height` in pixels. The slide
+ * gets the font size that the present view gets from the same size. Paper
+ * keeps its own font size in a print from the speaker view.
+ */
+@media screen {
+  :root[data-mirrored] {
+    font-size: min(
+      48px,
+      var(--mirror-width) * 48 / 1280,
+      var(--mirror-height) * 48 / 720
+    );
+  }
+}
+/*
+ * The deck option `scale :fit`. The size of the text has no limit of 48px, so
+ * a slide has 26.67rem of width or 15rem of height in each window, and it
+ * looks the same in each window with the same proportion. `--vw` and `--svh`
+ * give the size of the window, with `vh` for a browser that does not know
+ * `svh`. In the speaker view, a second rule takes the size of the present
+ * window, and it replaces the rule above. Paper has its own rules.
+ * `docs/small-windows.md` gives the design.
+ *
+ * `text-rendering` keeps the line breaks. With full hinting, Chromium on Linux
+ * gives each letter a width of whole pixels, and headless Chromium has full
+ * hinting. A line of text at 76.8px was thus 0.6% wider in relation to the
+ * slide than the same line with exact widths, and its last word went to the
+ * next line. The value `geometricPrecision` gives each letter its exact width.
+ * The notes and the other parts of the presenter keep the value `auto`.
+ *
+ * A line becomes wider with the text in a large window. Without this, a line
+ * of 1px at 3840 by 2160 pixels is one third as wide in relation to the text.
+ */
+:root[data-scale="fit"] {
+  --line-px: max(1px, var(--px));
+}
+@media screen {
+  :root[data-scale="fit"] {
+    font-size: min(100 * var(--vw) * 48 / 1280, 100 * var(--svh) * 48 / 720);
+  }
+  :root[data-scale="fit"] :is(.screen, .handout-page, .menu-thumb) {
+    text-rendering: geometricPrecision;
+  }
+  :root[data-scale="fit"] .handout-page .notes {
+    text-rendering: auto;
+  }
+  /*
+   * The font size for the present window, and the scale from that window to
+   * the speaker view, for the overview, for the menu and for the dot of the
+   * laser. The script writes the scale of the current page, and that page
+   * takes 0.6 of the window.
+   */
+  :root[data-scale="fit"][data-mirrored] {
+    font-size: min(
+      var(--mirror-width) * 48 / 1280,
+      var(--mirror-height) * 48 / 720
+    );
+    --mirror-fit: calc(var(--mirror-zoom-current, 0.6) / 0.6);
+    --laser-scale: var(--mirror-zoom-current, 0.6);
+  }
+}
+/*
+ * The sizes of the headings make a scale with the ratio 1.5 to the text of the
+ * slide: 1rem for the text, 1.25rem for `h2` and 1.5rem for `h1`.
+ * `docs/demo-themes.md` gives the reasons.
+ */
 h1 {
-  font-size: 2rem;
+  font-size: 1.5rem;
   font-weight: 400;
-  text-transform: uppercase;
 }
 h2 {
-  font-size: 1.5rem;
+  font-size: 1.25rem;
   font-weight: 400;
 }
 .header {
@@ -63,7 +156,8 @@ h2 {
  * writes it into the row of the footer, and a page of the handout view shows
  * it in the right corner of that row. Its color is `--muted`. A deck can set
  * `--slide-number-color`, `--slide-number-size`, `--slide-number-right` and
- * `--slide-number-bottom`.
+ * `--slide-number-bottom`. The space at the right side of `.footnotes` uses
+ * the size and the right position with the same default values.
  */
 .slide-number {
   position: absolute;
@@ -452,6 +546,42 @@ html[data-transition="zoom"][data-direction="back"]::view-transition-new(
   font-variant-numeric: tabular-nums;
 }
 /*
+ * The space for the slide number at the right side of the footnotes. A list on
+ * a slide with a number has `data-longest-number`, which is the longest number
+ * of the deck, such as "128 / 128". The list is a grid of two columns: the
+ * footnotes, and a hidden copy of that text in the size of the number. The
+ * second column thus gets the width of the number, for each font and size.
+ * The copy has no height, so it does not move a footnote. `overflow: hidden`
+ * prevents a scroll bar for a number that is higher than the list.
+ *
+ * The padding is the distance between the number and the right side. Its limit
+ * of 4rem keeps most of the width for the footnotes when a deck moves the
+ * number to the left with `--slide-number-right`. A `0` with no unit and the
+ * value `auto` are not valid in `min()`, and the padding is then 0.
+ *
+ * `:where` gives no weight to the attribute, so a rule `.footnotes` of a deck
+ * wins.
+ */
+.footnotes:where([data-longest-number]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding-right: min(var(--slide-number-right, 0.5rem), 4rem);
+}
+.footnotes:where([data-longest-number])::after {
+  content: attr(data-longest-number);
+  grid-area: 1 / 2;
+  height: 0;
+  padding-left: 0.5rem;
+  overflow: hidden;
+  font-size: var(--slide-number-size, 0.4rem);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  visibility: hidden;
+}
+.footnotes:where([data-longest-number]) > .footnote {
+  grid-column: 1;
+}
+/*
  * The page of the sources, after the last page of the handout view. It holds
  * the footnotes of each slide under the number and the name of the slide.
  */
@@ -492,9 +622,9 @@ html[data-transition="zoom"][data-direction="back"]::view-transition-new(
   margin: 0;
 }
 .chart svg {
-  width: var(--chart-width, 80vw);
+  width: var(--chart-width, calc(80 * var(--vw)));
   max-width: 100%;
-  max-height: min(var(--chart-height, 72vh), 100%);
+  max-height: min(var(--chart-height, calc(72 * var(--vh))), 100%);
   overflow: visible;
   font-size: 20px;
 }
@@ -514,9 +644,9 @@ html[data-transition="zoom"][data-direction="back"]::view-transition-new(
   margin: 0;
 }
 .tree svg {
-  width: var(--tree-width, 80vw);
+  width: var(--tree-width, calc(80 * var(--vw)));
   max-width: 100%;
-  max-height: min(var(--tree-height, 72vh), 100%);
+  max-height: min(var(--tree-height, calc(72 * var(--vh))), 100%);
   overflow: visible;
   font-size: 20px;
 }
@@ -530,8 +660,8 @@ html[data-transition="zoom"][data-direction="back"]::view-transition-new(
   stroke-width: 2;
 }
 /*
- * The steps of a tree. A box is a foreignObject with the steps of its node,
- * and the line to a node has the same steps. A box of a tree with `reflow`
+ * The steps of a tree. A box is a `g` with the steps of its node, and the
+ * line to a node has the same steps. A box of a tree with `reflow`
  * moves by `--tree-dx` and `--tree-dy` at each step, from the rules of
  * `Expresso.Element.Hierarchy.rules/1`. The transform also plays the effect
  * of the box, as the rule of the elements does. A box without steps keeps a
@@ -584,31 +714,73 @@ html[data-transition="zoom"][data-direction="back"]::view-transition-new(
     stroke-dashoffset var(--dur) var(--ease),
     --dimmed var(--dur) var(--ease);
 }
+/*
+ * The HTML of a box, inside the border of 2 units. The `rect` of the border
+ * draws the background. The box has the same background color for the tools
+ * that measure the contrast of the text: axe-core and `background.ts` read the
+ * color of HTML elements only. The color shows only behind the letters. The
+ * `transform` moves nothing. It makes a stacking context, so axe-core sees the
+ * text above each `rect` and each line. WebKit does not draw the text with
+ * `isolation: isolate`.
+ */
+.tree-node > foreignObject {
+  transform: translate(0);
+}
+.tree-box,
+.tree-edge {
+  --tree-fill: var(--tree-box, var(--background));
+}
 .tree-box {
-  position: relative;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
   justify-content: center;
   gap: 0.15em;
-  width: 100%;
-  height: 100%;
+  width: calc(100% - 4px);
+  height: calc(100% - 4px);
+  margin: 2px;
   padding: 0.4em 0.7em;
   overflow: hidden;
-  border: 2px solid
-    color-mix(
-      in srgb,
-      var(--muted-dim) calc(var(--dimmed) * 100%),
-      var(--tree-border, var(--muted))
-    );
-  border-radius: 8px;
-  background: var(--tree-box, var(--background));
+  background: var(--tree-fill);
+  background-clip: text;
+  border-radius: 6px;
   color: color-mix(
     in srgb,
     var(--text-dim) calc(var(--dimmed) * 100%),
     var(--tree-text, var(--text))
   );
   text-align: center;
+}
+/*
+ * The border and the bars of a box. They are in the SVG of the tree, and the
+ * `foreignObject` holds only the text and the image. There are two reasons:
+ *
+ * 1. The menu, the overview and the speaker view show a slide with a `zoom`.
+ *    The browser gives a CSS `border` a whole number of pixels, and not less
+ *    than one. It also moves each edge of an HTML box to a whole pixel. The
+ *    SVG then scales the result, so the border was five times too wide in the
+ *    menu. The browser draws a `rect` with its exact place and size.
+ * 2. WebKit draws an HTML element with a `position` in a `foreignObject` at a
+ *    wrong place. Thus no element in a box has a `position`.
+ *
+ * The border has 2 units. The bars have the size of the area inside the
+ * border, and `clip-path` shows a part of each one. The round corners of that
+ * area thus also cut the ends of the bars.
+ */
+.tree-edge {
+  rx: 7px;
+  fill: var(--tree-fill);
+  stroke: color-mix(
+    in srgb,
+    var(--muted-dim) calc(var(--dimmed) * 100%),
+    var(--tree-border, var(--muted))
+  );
+  stroke-width: 2;
+}
+.tree-bar,
+.tree-bar-fill,
+.tree-mark {
+  rx: 6px;
 }
 .tree-label,
 .tree-detail {
@@ -643,12 +815,14 @@ html[data-transition="zoom"][data-direction="back"]::view-transition-new(
     var(--background) calc(var(--dimmed) * 60%),
     var(--tree-color)
   );
-  border-color: var(--tree-shade);
-  background: color-mix(
+  --tree-fill: color-mix(
     in srgb,
     var(--tree-shade) 14%,
     var(--tree-box, var(--background))
   );
+}
+.tree-edge.tree-colored {
+  stroke: var(--tree-shade);
 }
 /*
  * A box with an image or an icon puts it at the left of the text, and the
@@ -717,21 +891,16 @@ html[data-transition="zoom"][data-direction="back"]::view-transition-new(
   font-weight: 600;
 }
 .tree-bar {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  height: 0.3em;
-  background: color-mix(in srgb, var(--muted) 20%, transparent);
+  fill: color-mix(in srgb, var(--muted) 20%, transparent);
+  clip-path: inset(calc(100% - 0.3em) 0 0);
 }
 .tree-bar-fill {
-  display: block;
-  height: 100%;
-  background: color-mix(
+  fill: color-mix(
     in srgb,
     var(--background) calc(var(--dimmed) * 60%),
     var(--tree-bar, var(--tree-color, var(--accent)))
   );
+  clip-path: inset(calc(100% - 0.3em) calc(100% - var(--tree-part)) 0 0);
 }
 /*
  * The legend of `color {:field, name}`: a row of a swatch and a value for
@@ -794,7 +963,7 @@ html[data-transition="zoom"][data-direction="back"]::view-transition-new(
  */
 .tree-frames {
   display: none;
-  width: var(--tree-width, 80vw);
+  width: var(--tree-width, calc(80 * var(--vw)));
   max-width: 100%;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
   gap: 0.5rem 1rem;
@@ -855,13 +1024,13 @@ body[data-view="handout"] .tree-frames {
 .chart-slice,
 .chart-dot {
   stroke: var(--background);
-  stroke-width: 2px;
+  stroke-width: calc(2 * var(--line-px));
   vector-effect: non-scaling-stroke;
 }
 .chart-line {
   fill: none;
   stroke: var(--series);
-  stroke-width: 3px;
+  stroke-width: calc(3 * var(--line-px));
   stroke-linejoin: round;
   stroke-linecap: round;
   vector-effect: non-scaling-stroke;
@@ -869,7 +1038,7 @@ body[data-view="handout"] .tree-frames {
 .chart-grid,
 .chart-base {
   stroke: var(--muted);
-  stroke-width: 1px;
+  stroke-width: var(--line-px);
   vector-effect: non-scaling-stroke;
 }
 .chart-grid {
@@ -1071,7 +1240,7 @@ body[data-view="handout"] .tree-frames {
 .chart-point {
   fill: var(--series);
   stroke: var(--background);
-  stroke-width: 1.5px;
+  stroke-width: calc(1.5 * var(--line-px));
   vector-effect: non-scaling-stroke;
   transform: translate(calc(var(--chart-u) * 1px), calc(var(--chart-v) * 1px))
     scale(var(--chart-w));
@@ -1119,14 +1288,14 @@ body[data-view="handout"] .tree-frames {
 }
 .chart-waterfall-line {
   stroke: var(--muted);
-  stroke-width: 1.5px;
-  stroke-dasharray: 4 3;
+  stroke-width: calc(1.5 * var(--line-px));
+  stroke-dasharray: calc(4 * var(--line-px)) calc(3 * var(--line-px));
   vector-effect: non-scaling-stroke;
 }
 .chart-waterfall-span {
   fill: none;
   stroke: var(--muted);
-  stroke-width: 1.5px;
+  stroke-width: calc(1.5 * var(--line-px));
   vector-effect: non-scaling-stroke;
 }
 .chart-span-value {
@@ -1140,12 +1309,12 @@ body[data-view="handout"] .tree-frames {
 .chart-break {
   fill: none;
   stroke: var(--background);
-  stroke-width: 4px;
+  stroke-width: calc(4 * var(--line-px));
   vector-effect: non-scaling-stroke;
 }
 .chart-axis .chart-break {
   stroke: var(--muted);
-  stroke-width: 1.5px;
+  stroke-width: calc(1.5 * var(--line-px));
 }
 /*
  * The legends of a scatter plot: a symbol in the color of its category, and
@@ -1172,7 +1341,7 @@ body[data-view="handout"] .tree-frames {
 .chart-trend {
   fill: none;
   stroke: var(--series);
-  stroke-width: 2.5px;
+  stroke-width: calc(2.5 * var(--line-px));
   stroke-linecap: round;
   vector-effect: non-scaling-stroke;
   transform: matrix(
@@ -1193,7 +1362,7 @@ body[data-view="handout"] .tree-frames {
 .chart-size {
   fill: none;
   stroke: var(--muted);
-  stroke-width: 1.5px;
+  stroke-width: calc(1.5 * var(--line-px));
   vector-effect: non-scaling-stroke;
 }
 .chart-segment {
@@ -1215,7 +1384,7 @@ body[data-view="handout"] .tree-frames {
 }
 .chart-gap {
   stroke: var(--background);
-  stroke-width: 2px;
+  stroke-width: calc(2 * var(--line-px));
   vector-effect: non-scaling-stroke;
   transform: rotate(calc(var(--chart-w) * 1deg));
   transform-box: view-box;
@@ -1257,7 +1426,7 @@ body[data-view="handout"] .tree-frames {
 .chart-cell {
   fill: color-mix(in oklab, var(--series) var(--tint), var(--background));
   stroke: var(--background);
-  stroke-width: 1.5px;
+  stroke-width: calc(1.5 * var(--line-px));
   stroke-linejoin: round;
   vector-effect: non-scaling-stroke;
 }
@@ -1277,7 +1446,7 @@ body[data-view="handout"] .tree-frames {
 .chart-cell-group {
   fill: none;
   stroke: var(--background);
-  stroke-width: 5px;
+  stroke-width: calc(5 * var(--line-px));
   stroke-linejoin: round;
   vector-effect: non-scaling-stroke;
 }
@@ -1371,7 +1540,7 @@ body[data-view="handout"] .tree-frames {
  */
 .chart-frames {
   display: none;
-  width: var(--chart-width, 80vw);
+  width: var(--chart-width, calc(80 * var(--vw)));
   max-width: 100%;
   grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
   gap: 0.5rem 1rem;
@@ -1488,9 +1657,10 @@ body[data-view="handout"] .chart-frames {
 /*
  * The svg of a line or an arrow covers the whole slide, and `.shapes` clips
  * an outline outside the slide. Therefore the state `alert` makes the line
- * 4px wider and does not draw an outline. The head of an arrow grows with
- * the line. The compiler registers `--alert` with `inherits: false`, so the
- * svg copies it into `--line-alert`, which inherits.
+ * wider by 4 times `--line-px`, and it does not draw an outline. The head of
+ * an arrow grows with the line. The compiler registers `--alert` with
+ * `inherits: false`, so the svg copies it into `--line-alert`, which
+ * inherits.
  */
 .shape.shape-line {
   --line-alert: var(--alert, 0);
@@ -1498,7 +1668,9 @@ body[data-view="handout"] .chart-frames {
 }
 .shape-line line {
   stroke: currentColor;
-  stroke-width: calc(var(--shape-width, 0.15rem) + var(--line-alert, 0) * 4px);
+  stroke-width: calc(
+    var(--shape-width, 0.15rem) + var(--line-alert, 0) * 4 * var(--line-px)
+  );
   stroke-linecap: round;
   transition: stroke-width var(--dur) var(--ease);
 }
@@ -1548,7 +1720,7 @@ body[data-view="handout"] .chart-frames {
   margin: 0;
 }
 .qr-code svg {
-  width: var(--qr-size, 40vh);
+  width: var(--qr-size, calc(40 * var(--vh)));
   max-width: 100%;
   max-height: 100%;
   min-height: 0;
@@ -1591,7 +1763,7 @@ body[data-view="handout"] .chart-frames {
 .embed-box {
   position: relative;
   width: min(
-    var(--embed-width, 80vw),
+    var(--embed-width, calc(80 * var(--vw))),
     calc(100cqh * var(--embed-aspect, 16/9))
   );
   max-width: 100%;
@@ -1602,12 +1774,12 @@ body[data-view="handout"] .chart-frames {
 }
 .callout .embed-box {
   width: min(
-    var(--embed-width, 80vw),
-    calc((100vh - 6rem) * var(--embed-aspect, 16/9))
+    var(--embed-width, calc(80 * var(--vw))),
+    calc((100 * var(--vh) - 6rem) * var(--embed-aspect, 16/9))
   );
   width: min(
-    var(--embed-width, 80vw),
-    calc((100svh - 6rem) * var(--embed-aspect, 16/9))
+    var(--embed-width, calc(80 * var(--vw))),
+    calc((100 * var(--svh) - 6rem) * var(--embed-aspect, 16/9))
   );
 }
 @media screen {
@@ -1616,12 +1788,12 @@ body[data-view="handout"] .chart-frames {
   }
   body[data-view="handout"] .embed-box {
     width: min(
-      var(--embed-width, 80vw),
-      calc((100vh - 6rem) * var(--embed-aspect, 16/9))
+      var(--embed-width, calc(80 * var(--vw))),
+      calc((100 * var(--vh) - 6rem) * var(--embed-aspect, 16/9))
     );
     width: min(
-      var(--embed-width, 80vw),
-      calc((100svh - 6rem) * var(--embed-aspect, 16/9))
+      var(--embed-width, calc(80 * var(--vw))),
+      calc((100 * var(--svh) - 6rem) * var(--embed-aspect, 16/9))
     );
   }
 }
@@ -1642,7 +1814,7 @@ body[data-view="handout"] .chart-frames {
   flex-direction: column;
   justify-content: center;
   align-items: center;
-  border: 2px dashed var(--muted);
+  border: calc(2 * var(--line-px)) dashed var(--muted);
   font-size: 0.6rem;
 }
 .embed-placeholder p {
@@ -1686,11 +1858,58 @@ body[data-view="handout"] .chart-frames {
 .table th,
 .table td {
   padding: 0.2rem 0.75rem;
-  border-bottom: 1px solid currentColor;
+  border-bottom: var(--line-px) solid currentColor;
   vertical-align: top;
 }
 .table th {
   font-weight: 700;
+}
+/*
+ * A row with steps draws its line only when it shows. The table has
+ * `border-collapse: collapse`, so Chromium and Firefox draw the border of a
+ * cell in a hidden row, and WebKit does not. `--on-shown` of the row is 0
+ * until its step, so the line is transparent, and it fades in with the row.
+ */
+.table tr[data-on] > * {
+  border-bottom-color: color-mix(
+    in srgb,
+    currentColor calc(var(--on-shown) * 100%),
+    transparent
+  );
+  transition: border-bottom-color var(--dur) var(--ease);
+}
+/*
+ * The bar of the state `highlight` of a row is on the first cell of the row.
+ * A pseudo-element of a `tr` is a child of the `tr` that is not a cell. CSS
+ * puts such a child into an anonymous cell, also with an absolute position.
+ * That cell took the first column, and each cell of the row moved. A row with
+ * a different state, such as `dim`, moved too, because each element with an
+ * `on` entity has the pseudo-element.
+ *
+ * The first cell is the containing block of the bar. WebKit does not make a
+ * `tr` a containing block from its filter or its transform, and the bar then
+ * had the height of the table. The borders collapse, so one half of each line
+ * is outside the containing block, and `inset-block` adds it to the bar. The
+ * cell inherits `--highlight-bar` from the row. The rule of the bar for the
+ * other elements gives the reasons for the other declarations.
+ */
+.table tr[data-el]::before {
+  content: none;
+}
+.table tr[data-el] > :first-child {
+  position: relative;
+}
+.table tr[data-el] > :first-child::before {
+  content: "";
+  position: absolute;
+  inset-block: calc(-0.5 * var(--line-px));
+  inset-inline-start: -0.4rem;
+  width: 0.15rem;
+  background-color: var(--accent);
+  opacity: var(--highlight-bar);
+  pointer-events: none;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
 }
 /*
  * The caption of a table names it. With `caption_hidden`, the rule of the
@@ -1857,7 +2076,11 @@ body[data-view="handout"] .chart-frames {
  * so the count runs at the step of the stat or of its nearest container with
  * steps. `@starting-style` starts the count at `--stat-from` when the slide
  * shows, so a stat with no steps in a container with no steps counts when its
- * slide shows.
+ * slide shows. The rule selects only a `.slide`, so a copy in the handout
+ * view, the overview, the menu or the speaker view shows its value at once.
+ * A slide that comes into view from a later slide has `data-enter="back"`. A
+ * stat that has steps, or that is in an element with steps, then shows its value
+ * at once. A stat with no steps still counts.
  * `assets/src/chart.ts` writes the value of `--chart-n` as the text. The
  * count lasts three times the time of the element, so the eye can follow it.
  * The number is at most a quarter of the width of the stat, so three stats fit
@@ -1919,8 +2142,15 @@ body[data-view="handout"] .chart-frames {
   transition: --chart-n calc(var(--dur) * 3) var(--ease);
 }
 @starting-style {
-  .stat-count {
+  .slide .stat-count {
     --chart-n: var(--stat-from);
+  }
+  /* A slide that comes into view from a later slide shows the value of a stat
+     with steps at once. A stat in an element with steps does the same. */
+  .slide[data-enter="back"] [data-on] .stat-count {
+    --chart-n: calc(
+      var(--stat-from) + (var(--stat-to) - var(--stat-from)) * var(--stat-shown)
+    );
   }
 }
 /*
@@ -2021,17 +2251,18 @@ body[data-view="handout"] .chart-frames {
  * height, so an embed can keep its aspect ratio under it. The dots of
  * :macos and :terminal take the roles danger, warning and success of the
  * theme, as red, yellow and green. A deck can set the custom properties of
- * the frame.
+ * the frame on the class of the element, and the frame inherits them. A value
+ * on the frame replaces an inherited value, so each default is in the `var()`
+ * that reads the property.
  */
 .window {
-  --window-bar: 1.1rem;
   display: flex;
   flex-direction: column;
   min-height: 0;
   max-width: 100%;
   max-height: 100%;
   overflow: hidden;
-  border: 1px solid
+  border: var(--line-px) solid
     var(--window-border, color-mix(in srgb, var(--muted) 45%, transparent));
   border-radius: var(--window-radius, 0.35rem);
   background: var(--window-background, var(--background));
@@ -2046,7 +2277,7 @@ body[data-view="handout"] .chart-frames {
   align-items: center;
   gap: 0.4rem;
   box-sizing: border-box;
-  height: var(--window-bar);
+  height: var(--window-bar, 1.1rem);
   padding: 0 0.5rem;
   font-size: 0.45rem;
   color: var(--muted);
@@ -2054,7 +2285,7 @@ body[data-view="handout"] .chart-frames {
     --window-bar-background,
     color-mix(in srgb, var(--muted) 18%, var(--background))
   );
-  border-bottom: 1px solid
+  border-bottom: var(--line-px) solid
     var(--window-border, color-mix(in srgb, var(--muted) 45%, transparent));
 }
 .window-dots {
@@ -2111,8 +2342,8 @@ body[data-view="handout"] .chart-frames {
 }
 .embed .window .embed-box {
   width: min(
-    var(--embed-width, 80vw),
-    calc((100cqh - var(--window-bar)) * var(--embed-aspect, 16/9))
+    var(--embed-width, calc(80 * var(--vw))),
+    calc((100cqh - var(--window-bar, 1.1rem)) * var(--embed-aspect, 16/9))
   );
 }
 /* A hidden line keeps its space, and the block does not move when a group
@@ -2153,13 +2384,14 @@ body[data-view="handout"] .chart-frames {
  * copies it into `--highlight-bar` for the pseudo-element. A line and a token
  * of code have their own bars. A part of a text is in a line of text. A part
  * of a diagram, a part of a formula and a series of a chart are in an SVG or
- * in MathML, where a pseudo-element does not show. These get no bar.
+ * in MathML, where a pseudo-element does not show. These get no bar. The bar
+ * of a row of a table has its own rules, after the rules of `.table`.
  *
  * The marker of an item and the number of a footnote are at the left of the
  * element, so the bar of an item is at the left of the list, and the bar of
- * a footnote is at the left of its number. A box of a tree is in a
- * `foreignObject`, which cuts each pixel outside its area. Its bar is inside
- * the left border of the box, in the padding, so it does not cover the text.
+ * a footnote is at the left of its number. The bar of a box of a tree is a
+ * `rect` in the SVG of the tree. It is inside the left border of the box, in
+ * the padding, so it does not cover the text.
  */
 [data-el]:not(.line, .code-token, [data-text-part], svg *, math *) {
   --highlight-bar: var(--highlight, 0);
@@ -2167,15 +2399,12 @@ body[data-view="handout"] .chart-frames {
 .tree-node {
   --highlight-bar: var(--highlight, 0);
 }
-:is(
-  [data-el]:not(.line, .code-token, [data-text-part], svg *, math *),
-  .tree-node > .tree-box
-)::before {
+[data-el]:not(.line, .code-token, [data-text-part], svg *, math *)::before {
   content: "";
   position: absolute;
   inset-block: 0;
   inset-inline-start: -0.4rem;
-  width: 0.15rem;
+  width: calc(0.15 * var(--svg-rem, 1rem));
   background-color: var(--accent);
   opacity: var(--highlight-bar);
   pointer-events: none;
@@ -2186,8 +2415,13 @@ body[data-view="handout"] .chart-frames {
 .footnote[data-el]::before {
   inset-inline-start: -1.9rem;
 }
-.tree-node > .tree-box::before {
-  inset-inline-start: 0.15rem;
+.tree-mark {
+  fill: var(--accent);
+  opacity: var(--highlight-bar);
+  clip-path: inset(
+    0 calc(100% - 0.3 * var(--svg-rem, 1rem)) 0
+      calc(0.15 * var(--svg-rem, 1rem))
+  );
 }
 /*
  * The key `d` turns off the dimming of code and of the series of a chart until
@@ -2381,12 +2615,30 @@ body[data-view="handout"] .chart-frames {
     scale(
       calc(var(--scale) * (1 - (1 - var(--shown)) * (1 - var(--enter-scale))))
     );
-  outline: calc(var(--alert, 0) * 4px) solid currentColor;
-  outline-offset: 0.25rem;
+  outline: calc(var(--alert, 0) * 4 * var(--line-px)) solid currentColor;
+  outline-offset: calc(0.25 * var(--svg-rem, 1rem));
   transition:
     opacity var(--dur) var(--ease),
     transform var(--dur) var(--ease),
     outline-width var(--dur) var(--ease);
+}
+/*
+ * A length inside an SVG, such as the outline of a series, is in the units of
+ * its drawing. With `scale :fit`, a unit becomes larger with the window, and
+ * 1rem does too, so a length in `rem` grows two times. Inside an SVG, 1rem is
+ * thus `--svg-rem`, the 48 units that it has at 1280 by 720 pixels, and one
+ * pixel of the deck is one unit. The outline of a series needs no `--line-px`
+ * for the same reason. The rules of paper hold the same rule for the pages of
+ * the slides. The handout on paper does not follow the window.
+ */
+@media screen {
+  :root[data-scale="fit"] svg > * {
+    --svg-rem: 48px;
+    --px: 1px;
+  }
+}
+:root[data-scale="fit"] .chart-series {
+  outline-width: calc(var(--alert, 0) * 4px);
 }
 /*
  * The wrapper of a diagram part with an `on` entity. An SVG element turns and
@@ -2410,8 +2662,8 @@ body[data-view="handout"] .chart-frames {
  */
 .math-part {
   transform-origin: center;
-  outline-width: calc(var(--alert, 0) * 2px);
-  outline-offset: 2px;
+  outline-width: calc(var(--alert, 0) * 2 * var(--line-px));
+  outline-offset: calc(2 * var(--line-px));
 }
 /*
  * The copy of a formula that the presenter script measures for `move_to`.
@@ -2470,19 +2722,19 @@ math.math-copy:not([data-placed]) {
   --enter-scale: 0.8;
 }
 [data-effect="fly-up"] {
-  --enter-y: 1rem;
+  --enter-y: var(--svg-rem, 1rem);
 }
 [data-effect="fly-down"] {
-  --enter-y: -1rem;
+  --enter-y: calc(-1 * var(--svg-rem, 1rem));
 }
 [data-effect="fly-left"] {
-  --enter-x: 1rem;
+  --enter-x: var(--svg-rem, 1rem);
 }
 [data-effect="fly-right"] {
-  --enter-x: -1rem;
+  --enter-x: calc(-1 * var(--svg-rem, 1rem));
 }
 [data-effect="blur"] {
-  --enter-blur: 0.2rem;
+  --enter-blur: calc(0.2 * var(--svg-rem, 1rem));
 }
 [data-on][data-effect="wipe"] {
   opacity: 1;
@@ -2858,6 +3110,20 @@ section[data-step] .part-copy[data-on][data-el] {
 .handout {
   display: none;
 }
+/*
+ * The presenter script measures the formulas of the handout, which a screen
+ * does not show. While it measures, the handout is in the layout, but it
+ * does not show, and it does not change the layout of the screen.
+ */
+:root[data-measure="handout"] .handout {
+  display: block;
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  visibility: hidden;
+  pointer-events: none;
+}
 .handout-page {
   box-sizing: border-box;
   display: flex;
@@ -3052,6 +3318,18 @@ body[data-view="handout"][data-print-notes="false"] .notes {
     font-size: 48px;
     print-color-adjust: exact;
   }
+  /* With `scale :fit`, the text has the size that it has in a window with the
+     size of the page. */
+  :root[data-print="slides"][data-scale="fit"] {
+    font-size: min(100vw * 48 / 1280, 100vh * 48 / 720);
+  }
+  :root[data-print="slides"][data-scale="fit"] .handout-page {
+    text-rendering: geometricPrecision;
+  }
+  :root[data-print="slides"][data-scale="fit"] svg > * {
+    --svg-rem: 48px;
+    --px: 1px;
+  }
   :root[data-print="slides"] .handout-page {
     height: 100vh;
     min-height: 0;
@@ -3146,6 +3424,41 @@ body[data-view="handout"][data-print-notes="false"] .notes {
   body[data-view="speaker"] .handout-page[data-speaker="next"] {
     grid-area: next;
     zoom: 0.37;
+  }
+  /*
+   * After a message of the present view with its size, the two pages have
+   * that size in CSS pixels, so a part of a page holds the same content as
+   * the same part of the present view. The script writes the scale that
+   * fits each page in its place. The rule sets `--vw`, `--vh` and `--svh` on
+   * the two pages, and not on the `html` element, because each page of the
+   * overview and each copy in the menu has the size of this window. With
+   * `scale :fit`, these pages and copies have the size of the present window
+   * too, and their rules set the three values.
+   *
+   * The overview can also show the two pages, in a grid of pages with the same
+   * size. Thus these rules do not apply while the overview shows.
+   */
+  :root[data-mirrored]
+    body[data-view="speaker"]:not([data-overview="true"])
+    .handout-page[data-speaker] {
+    --vw: calc(var(--mirror-width) / 100);
+    --vh: calc(var(--mirror-height) / 100);
+    --svh: calc(var(--mirror-height) / 100);
+    flex: none;
+    width: var(--mirror-width);
+    height: var(--mirror-height);
+    align-self: start;
+    justify-self: start;
+  }
+  :root[data-mirrored]
+    body[data-view="speaker"]:not([data-overview="true"])
+    .handout-page[data-speaker="current"] {
+    zoom: var(--mirror-zoom-current, 0.6);
+  }
+  :root[data-mirrored]
+    body[data-view="speaker"]:not([data-overview="true"])
+    .handout-page[data-speaker="next"] {
+    zoom: var(--mirror-zoom-next, 0.37);
   }
   body[data-view="speaker"] .handout-page .notes {
     display: none;
@@ -3251,8 +3564,9 @@ body[data-view="handout"][data-print-notes="false"] .notes {
     height: 100svh;
     min-height: 0;
     overflow: hidden;
-    zoom: var(--overview-zoom, 1);
-    outline: calc(1px / var(--overview-zoom, 1)) solid currentColor;
+    zoom: calc(var(--overview-zoom, 1) * var(--mirror-fit, 1));
+    outline: calc(1px / var(--overview-zoom, 1) / var(--mirror-fit, 1)) solid
+      currentColor;
     cursor: pointer;
   }
   /* A click on the content of a page, such as a link, goes to the page. The
@@ -3261,20 +3575,36 @@ body[data-view="handout"][data-print-notes="false"] .notes {
     pointer-events: none;
   }
   body[data-overview="true"] .handout-page[data-thumbnail][data-selected] {
-    outline: calc(4px / var(--overview-zoom, 1)) solid
+    outline: calc(4px / var(--overview-zoom, 1) / var(--mirror-fit, 1)) solid
       var(--overview-color, var(--accent));
   }
   /*
+   * The overview of the speaker view, in a deck with `scale :fit`. The text
+   * has the size for the present window, which can be much larger than this
+   * window. Each page thus has the size of the present window, and
+   * `--mirror-fit` scales it to the size of this window.
+   */
+  :root[data-scale="fit"][data-mirrored]
+    body[data-overview="true"]
+    .handout-page[data-thumbnail] {
+    --vw: calc(var(--mirror-width) / 100);
+    --vh: calc(var(--mirror-height) / 100);
+    --svh: calc(var(--mirror-height) / 100);
+    width: var(--mirror-width);
+    height: var(--mirror-height);
+  }
+  /*
    * A hidden slide is not a part of the talk. The overview shows its page with
-   * a dashed outline and with the opacity `--hidden-slide-opacity`, so the
-   * mark does not use only the opacity. The outline of the selected page
-   * keeps its width and its color.
+   * a dashed outline and with the label "Hidden", which has its rule after the
+   * rules of the menu. The outline of the selected page keeps its width and
+   * its color. A deck can also set `--hidden-slide-opacity`. The default is 1,
+   * because a lower opacity lowers the contrast of each text of the slide.
    */
   body[data-overview="true"] .handout-page[data-thumbnail][data-hidden] {
     outline-style: dashed;
   }
   body[data-overview="true"] .handout-page[data-thumbnail][data-hidden] > * {
-    opacity: var(--hidden-slide-opacity, 0.45);
+    opacity: var(--hidden-slide-opacity, 1);
   }
 }
 /*
@@ -3338,10 +3668,24 @@ body[data-view="handout"][data-print-notes="false"] .notes {
     height: 100vh;
     height: 100svh;
     overflow: hidden;
-    zoom: var(--menu-zoom, 0.1);
+    zoom: calc(var(--menu-zoom, 0.1) * var(--mirror-fit, 1));
     background-color: var(--background);
-    outline: calc(1px / var(--menu-zoom, 0.1)) solid
+    outline: calc(1px / var(--menu-zoom, 0.1) / var(--mirror-fit, 1)) solid
       color-mix(in srgb, var(--text) 30%, transparent);
+  }
+  /* The text of a copy has the size of the slide, and not the size of the
+   * text of the menu, which is one seventh of it at 2560 by 1440 pixels. */
+  :root[data-scale="fit"] .menu-thumb {
+    font-size: 1rem;
+  }
+  /* The menu of the speaker view, in a deck with `scale :fit`: each copy has
+   * the size of the present window, as a page of the overview does. */
+  :root[data-scale="fit"][data-mirrored] .menu-thumb {
+    --vw: calc(var(--mirror-width) / 100);
+    --vh: calc(var(--mirror-height) / 100);
+    --svh: calc(var(--mirror-height) / 100);
+    width: var(--mirror-width);
+    height: var(--mirror-height);
   }
   /* A click on the content of a copy, such as a link, goes to the row. */
   .menu-thumb * {
@@ -3351,15 +3695,19 @@ body[data-view="handout"][data-print-notes="false"] .notes {
     display: none;
   }
   .menu-slide:has(+ .menu-steps [data-current]) .menu-thumb {
-    outline: calc(2px / var(--menu-zoom, 0.1)) solid
+    outline: calc(2px / var(--menu-zoom, 0.1) / var(--mirror-fit, 1)) solid
       var(--menu-color, var(--accent));
   }
-  /* The menu shows the copy of a hidden slide as the overview shows its page. */
+  /*
+   * The copy of a hidden slide has the dashed outline of the overview. The
+   * label "Hidden" is at the end of the row, because a label on the small copy
+   * covers too much of the slide.
+   */
   .menu-group[data-hidden] .menu-thumb {
     outline-style: dashed;
   }
   .menu-group[data-hidden] .menu-thumb > * {
-    opacity: var(--hidden-slide-opacity, 0.45);
+    opacity: var(--hidden-slide-opacity, 1);
   }
   .menu-name {
     font-weight: 700;
@@ -3413,6 +3761,63 @@ body[data-view="handout"][data-print-notes="false"] .notes {
       transparent
     );
     outline: 2px solid var(--menu-color, var(--accent));
+  }
+}
+/*
+ * The label "Hidden" of a hidden slide, in the overview and in the menu. It
+ * has the text color and the background color of the theme, exchanged, so it
+ * has the contrast of a text. In forced colors, the two colors change to the
+ * colors of the system, and the border shows the box.
+ *
+ * A screen reader reads "Hidden slide" from the name of the page and from the
+ * row of the menu. Thus the label has an empty text for a screen reader, after
+ * the slash. The first `content` is for a browser that does not know the
+ * slash.
+ *
+ * `all: unset` removes the declarations of a deck for the same pseudo-element
+ * of the class of a slide.
+ */
+@media screen {
+  body[data-overview="true"] .handout-page[data-thumbnail][data-hidden]::after,
+  .menu-group[data-hidden] .menu-slide::after {
+    all: unset;
+    content: "Hidden";
+    content: "Hidden" / "";
+    flex: none;
+    box-sizing: border-box;
+    height: 1.4em;
+    padding: 0 0.4em;
+    font: 700 calc(0.25 * var(--ui)) / 1.3 var(--font-text);
+    color: var(--background);
+    background-color: var(--text);
+    border: 0.05em solid var(--text);
+  }
+  /*
+   * The label is in the top right corner of the page. The header, the heading
+   * and the footnotes of a slide usually leave that corner free, and a long
+   * footnote goes to the bottom right corner. The label keeps its size on the
+   * screen, as the outline of the page does, and `1.2rem` limits its width to
+   * a fifth of the slide.
+   *
+   * The negative margin gives the label no height in the column of the page,
+   * so the slide keeps its layout. An absolute position does the same, but
+   * axe-core gives no contrast for a small text in an element that has a
+   * pseudo-element with an absolute position and a background color. The
+   * check `--check=a11y` then does not find a low contrast.
+   */
+  body[data-overview="true"] .handout-page[data-thumbnail][data-hidden]::after {
+    order: -1;
+    align-self: flex-end;
+    margin-bottom: -1.4em;
+    z-index: 2;
+    font-size: min(
+      calc(0.25 * var(--ui) / var(--overview-zoom, 1) / var(--mirror-fit, 1)),
+      1.2rem
+    );
+  }
+  .menu-group[data-hidden] .menu-slide::after {
+    margin-inline-start: auto;
+    border-radius: 0.2em;
   }
 }
 /*
@@ -3664,7 +4069,9 @@ body[data-view="handout"][data-print-notes="false"] .notes {
  * presenter script then puts the element `laser` at the mouse, with
  * `data-shown`. The dot is a circle in the color `--danger` of the theme,
  * with a glow, and a deck can set `--laser-color` and `--laser-size`. The
- * dot takes no click, so the mouse reaches the slide under it.
+ * dot takes no click, so the mouse reaches the slide under it. In the speaker
+ * view of a deck with `scale :fit`, `--laser-scale` makes the dot as small as
+ * the page of the current step.
  *
  * The dot shows in the present view and in the speaker view. It does not
  * show on a black screen, in the overview, in the menu, in the handout view
@@ -3676,13 +4083,13 @@ body[data-view="handout"][data-print-notes="false"] .notes {
   display: none;
   position: fixed;
   z-index: 8;
-  width: var(--laser-size, 0.4rem);
-  height: var(--laser-size, 0.4rem);
-  margin: calc(var(--laser-size, 0.4rem) / -2);
+  --dot: calc(var(--laser-size, 0.4rem) * var(--laser-scale, 1));
+  width: var(--dot);
+  height: var(--dot);
+  margin: calc(var(--dot) / -2);
   border-radius: 50%;
   background-color: var(--laser-color, var(--danger));
-  box-shadow: 0 0 calc(var(--laser-size, 0.4rem) * 0.8)
-    calc(var(--laser-size, 0.4rem) * 0.3)
+  box-shadow: 0 0 calc(var(--dot) * 0.8) calc(var(--dot) * 0.3)
     color-mix(in srgb, var(--laser-color, var(--danger)) 60%, transparent);
   pointer-events: none;
 }
@@ -3790,9 +4197,11 @@ body[data-view="handout"][data-print-notes="false"] .notes {
  * In the speaker view the page of the current step has the same transform.
  * A page cannot cut its own transform, so `clip-path` cuts the page to the
  * part that the transform puts on the box of the page. The values of the cut
- * are the inverse of the transform. The page changes at once, because the
- * cut and the transform of a change in progress do not agree. The overview
- * shows each page with no zoom.
+ * are the inverse of the transform. The layer of the drawing is on the box
+ * of the page after the transform, so it gets the same cut, and a line
+ * outside the cut does not cover the notes. The page changes at once,
+ * because the cut and the transform of a change in progress do not agree.
+ * The overview shows each page with no zoom.
  *
  * While the zoom of the key `z` is on, the mouse shows a magnifying glass on
  * the slide.
@@ -3831,7 +4240,10 @@ body[data-view="handout"][data-print-notes="false"] .notes {
   }
   :root[data-zoomed]
     body[data-view="speaker"]:not([data-overview="true"])
-    .handout-page[data-speaker="current"] {
+    .handout-page[data-speaker="current"],
+  :root[data-zoomed]
+    body[data-view="speaker"]:not([data-overview="true"])
+    #drawing {
     clip-path: inset(
       calc(var(--zoom-y, 0) / var(--zoom-scale, 1) * -100%)
         calc((1 - (1 - var(--zoom-x, 0)) / var(--zoom-scale, 1)) * 100%)
@@ -4079,7 +4491,8 @@ body[data-view="handout"][data-print-notes="false"] .notes {
   .tree {
     --tree-outer-dim: var(--dimmed);
   }
-  .tree-node:not([data-el]) > .tree-box {
+  .tree-node:not([data-el]) > :is(.tree-edge, .tree-bars):not([data-on]),
+  .tree-node:not([data-el]) > foreignObject > .tree-box {
     opacity: calc(1 - max(0, var(--dimmed) - var(--tree-outer-dim, 0)) * 0.4);
   }
   .code .code-token {
@@ -4099,10 +4512,11 @@ body[data-view="handout"][data-print-notes="false"] .notes {
     background-color: CanvasText;
     opacity: var(--line-bar);
   }
-  :is(
-    [data-el]:not(.line, .code-token, [data-text-part], svg *, math *),
-    .tree-node > .tree-box
-  )::before {
+  [data-el]:not(.line, .code-token, [data-text-part], svg *, math *)::before {
+    forced-color-adjust: none;
+    background-color: CanvasText;
+  }
+  .table tr[data-el] > :first-child::before {
     forced-color-adjust: none;
     background-color: CanvasText;
   }
@@ -4125,7 +4539,27 @@ body[data-view="handout"][data-print-notes="false"] .notes {
     color-scheme: light dark;
   }
   .embed-box {
-    outline: 1px solid CanvasText;
+    outline: var(--line-px) solid CanvasText;
+  }
+}
+/*
+ * Forced colors and the border and the bars of a box of a tree. The browser
+ * does not change a `fill` and a `stroke`, so this rule gives them the colors
+ * of the system. The bar of a value does not show, and the box still holds the
+ * text of the value. Chromium prints with the colors of the theme, so the rule
+ * is for the screen only.
+ */
+@media screen and (forced-colors: active) {
+  .tree-node > .tree-edge {
+    fill: Canvas;
+    stroke: CanvasText;
+  }
+  .tree-bar,
+  .tree-bar-fill {
+    fill: none;
+  }
+  .tree-mark {
+    fill: CanvasText;
   }
 }
 /*
@@ -4142,7 +4576,7 @@ body[data-view="handout"][data-print-notes="false"] .notes {
  */
 @media screen and (prefers-contrast: more) {
   .menu-slide:has(+ .menu-steps [data-current]) .menu-thumb {
-    outline-width: calc(3px / var(--menu-zoom, 0.1));
+    outline-width: calc(3px / var(--menu-zoom, 0.1) / var(--mirror-fit, 1));
   }
   .menu-step[data-cursor],
   #menu-button:focus-visible {

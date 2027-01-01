@@ -42,7 +42,7 @@ defmodule Expresso.Element.Column do
   defp width(nil), do: []
 
   defp width(width) do
-    width = Expresso.Element.slide_pixels(width)
+    width = width |> Expresso.Element.slide_viewport() |> Expresso.Element.slide_pixels()
     [{"style", "--column-width: #{width}; --column-grow: 0"}]
   end
 

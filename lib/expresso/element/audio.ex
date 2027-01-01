@@ -17,9 +17,9 @@ defmodule Expresso.Element.Audio do
   the start when its slide shows again.
 
   A browser plays sound only after the first key or click in the document.
-  Thus a sound of the first slide starts at the first key. Without
-  `controls`, the present view shows nothing in the place of the element.
-  `docs/reference/audio-element.md` gives the rules.
+  Thus a sound of the first slide starts at the first key that does not
+  hide it. Without `controls`, the present view shows nothing in the place
+  of the element. `docs/reference/audio-element.md` gives the rules.
   """
 
   use Expresso.Element

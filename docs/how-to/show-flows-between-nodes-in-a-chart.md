@@ -2,7 +2,7 @@
 
 This guide shows how to draw a sankey chart. A sankey shows how an amount goes from sources
 to targets through other nodes. For each option and each rule of the layout, see
-[the charts of flows](../reference/chart-element.md#the-charts-of-flows).
+[the charts of flows](../reference/chart-element.md#charts-of-flows).
 
 ## Draw a sankey from flows
 
@@ -43,7 +43,10 @@ end
 Examples.ChartSankey
 ```
 
-![A sankey chart shows the flows from coal, gas and solar to electricity and heat, then from electricity and heat to homes, industry and losses](https://raw.githubusercontent.com/rellen/expresso/media/chart-sankey.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/chart-sankey-dark.gif">
+  <img alt="A sankey chart shows the flows from coal, gas and solar to electricity and heat, then from electricity and heat to homes, industry and losses" src="https://raw.githubusercontent.com/rellen/expresso/media/chart-sankey.gif">
+</picture>
 
 The height of each node and each link shows its value. The table for a screen reader holds
 each flow.
@@ -92,10 +95,13 @@ end
 Examples.ChartSankeyFunnel
 ```
 
-![A funnel from 10,000 visits to 2,400 trials, 600 payments and 450 renewals, with a gray node next to each stage for the people who leave](https://raw.githubusercontent.com/rellen/expresso/media/chart-sankey-funnel.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/chart-sankey-funnel-dark.png">
+  <img alt="A funnel from 10,000 visits to 2,400 trials, 600 payments and 450 renewals, with a gray node next to each stage for the people who leave" src="https://raw.githubusercontent.com/rellen/expresso/media/chart-sankey-funnel.png">
+</picture>
 
 For the values of each option, see
-[the node entity](../reference/chart-element.md#the-node-entity).
+[the node entity](../reference/chart-element.md#node-entity).
 
 ## Show a change over time
 
@@ -145,7 +151,10 @@ end
 Examples.ChartSankeyFrames
 ```
 
-![A sankey chart of 2015 changes into the sankey chart of 2025, in which solar is a new source and coal is much smaller](https://raw.githubusercontent.com/rellen/expresso/media/chart-sankey-frames.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/chart-sankey-frames-dark.gif">
+  <img alt="A sankey chart of 2015 changes into the sankey chart of 2025, in which solar is a new source and coal is much smaller" src="https://raw.githubusercontent.com/rellen/expresso/media/chart-sankey-frames.gif">
+</picture>
 
 A node stays in its place in each frame. A frame can leave out a flow, such as the flow from
 solar in 2015. A chart with frames takes no `reveal`.
@@ -239,7 +248,10 @@ end
 Examples.ChartAlluvial
 ```
 
-![An alluvial chart shows how the staff got to work in 2020, 2023 and 2026: car, train, home and bike in each column, with ribbons between them](https://raw.githubusercontent.com/rellen/expresso/media/chart-alluvial.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/chart-alluvial-dark.gif">
+  <img alt="An alluvial chart shows how the staff got to work in 2020, 2023 and 2026: car, train, home and bike in each column, with ribbons between them" src="https://raw.githubusercontent.com/rellen/expresso/media/chart-alluvial.gif">
+</picture>
 
 Each column has its own node for each name, so a name can go to the same name, such as "Car"
 to "Car". A sankey has one node for each name in the whole chart. Thus use `:alluvial` when the
@@ -311,7 +323,10 @@ end
 Examples.ChartParallelSets
 ```
 
-![A parallel sets chart of the Titanic: a ribbon of each class goes through age to survival, and each class shows at its own step](https://raw.githubusercontent.com/rellen/expresso/media/chart-parallel-sets.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/chart-parallel-sets-dark.gif">
+  <img alt="A parallel sets chart of the Titanic: a ribbon of each class goes through age to survival, and each class shows at its own step" src="https://raw.githubusercontent.com/rellen/expresso/media/chart-parallel-sets.gif">
+</picture>
 
 Each ribbon has the color of its node in the first column. With `reveal true`, the nodes show
 first. Then the ribbons of each node in the first column show at their own step. The `levels`
@@ -355,7 +370,10 @@ end
 Examples.ChartChord
 ```
 
-![A chord chart of four cities on a ring, with a chord for each move between two cities, and the chords of each city at their own step](https://raw.githubusercontent.com/rellen/expresso/media/chart-chord.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/chart-chord-dark.gif">
+  <img alt="A chord chart of four cities on a ring, with a chord for each move between two cities, and the chords of each city at their own step" src="https://raw.githubusercontent.com/rellen/expresso/media/chart-chord.gif">
+</picture>
 
 Each node is an arc of a ring, and each flow is a chord between two arcs. With `reveal true`,
 the ring shows first. Then the chords of each source show at their own step. Frames, node
@@ -396,7 +414,10 @@ end
 Examples.ChartSankeyLoop
 ```
 
-![A sankey of steel from the ore to the mill, the products, the landfill and the export, with two back links under the chart from the scrap and from the recycling to the mill](https://raw.githubusercontent.com/rellen/expresso/media/chart-sankey-loop.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/chart-sankey-loop-dark.png">
+  <img alt="A sankey of steel from the ore to the mill, the products, the landfill and the export, with two back links under the chart from the scrap and from the recycling to the mill" src="https://raw.githubusercontent.com/rellen/expresso/media/chart-sankey-loop.png">
+</picture>
 
 A flow back to an earlier node shows as a back link under the nodes. The order of the data
 sets which flow is a back link, so the flows from the start of the process must come first.

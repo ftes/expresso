@@ -2,8 +2,9 @@
 
 This guide shows how to find the parts of a deck that do not fit the screen of the talk.
 Such a part can be an element that goes past an edge, or a line of code that breaks. It can
-also be a chart or a diagram with text that is too small to read. The layout check of the
-presenter finds these parts at each step. For each value of the check, see
+also be an element under the slide number, or a chart, a diagram or a tree with text that
+is too small to read. The layout check
+of the presenter finds these parts at each step. For each value of the check, see
 [The layout check](../reference/layout-check.md).
 
 ## Check a deck in a browser
@@ -59,7 +60,10 @@ Examples.LayoutCheck
 
 The check gives one line for each problem, with the slide and the step:
 
-![The report in the lower right corner gives a line of code that breaks on slide 1, and a text that goes 407 px past the right edge at step 2 of slide 2](https://raw.githubusercontent.com/rellen/expresso/media/layout-check.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/layout-check-dark.png">
+  <img alt="The report in the lower right corner gives a line of code that breaks on slide 1, and a text that goes 407 px past the right edge at step 2 of slide 2" src="https://raw.githubusercontent.com/rellen/expresso/media/layout-check.png">
+</picture>
 
 To correct the deck, put a line break into the code. Also give the box a smaller distance,
 such as `x: "4rem"`. The next two sections give more ways.
@@ -97,10 +101,30 @@ column. Do one of these:
   `.small { font-size: 0.9rem; }`. A derivation with `reveal true` keeps the space of each
   line from its first step, so the check reports a long line at the first step.
 
-## Correct a chart or a diagram with small text
+## Correct an element under the slide number
 
-A chart or a diagram takes the height that is left in the slide, and its text becomes
-smaller with it. The report gives the size of the smallest text, such as
+The number of the slide covers a part of the element, and the audience cannot read one of
+the two. The report names the element, such as
+`the shape “Report of 2025” goes under the slide number`. Do one of these:
+
+- Move the element away from the corner. For a shape, give a smaller `x` or `y`.
+- For a rectangle or an ellipse with no text, you can also make a frame. Give the shape a
+  place and a size that put the whole number inside its border.
+- Make the element smaller, such as with the `width` option of an image or a diagram.
+- Move the number of each slide with the `css` option of the deck:
+
+  ```elixir
+  css ":root { --slide-number-right: 0.2rem; --slide-number-bottom: 0.1rem; }"
+  ```
+
+- For a picture behind the full slide, use
+  [the `background` option](../reference/background-option.md), which the check does not
+  report.
+
+## Correct a chart, a diagram or a tree with small text
+
+A chart, a diagram or a tree takes the height that is left in the slide, and its text
+becomes smaller with it. The report gives the size of the smallest text, such as
 `the text in the chart “Energy” is 10.2 px, less than 1/60 of the window height (12 px)`.
 Do one of these:
 
@@ -110,6 +134,8 @@ Do one of these:
   slide.
 - Move the element out of a `columns` element, so it gets the full width of the slide.
 - For a diagram, give its text a larger font size in its SVG file.
+- For a tree, put fewer nodes in its widest level, such as with the `limit` or the `layout`
+  option.
 
 ## Check a deck for a phone
 

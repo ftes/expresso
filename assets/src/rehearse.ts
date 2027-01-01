@@ -64,12 +64,13 @@ export function move(times: Times, index: number, now: number): Times {
 }
 
 // One slide of the table: its place in the deck, its name, its number in
-// the talk, or null for a hidden slide, the time of each of its steps, and
-// their sum.
+// the talk, or null for a hidden slide, its first step, the time of each of
+// its steps from the first step, and their sum.
 export type Row = Readonly<{
   place: number;
   name: string | null;
   number: number | null;
+  firstStep: number;
   steps: readonly number[];
   time: number;
 }>;
@@ -88,6 +89,7 @@ export function rows(
       place: index + 1,
       name: slide.name,
       number: slide.number,
+      firstStep: slide.first_step,
       steps,
       time: steps.reduce((sum, time) => sum + time, 0),
     };
@@ -136,8 +138,13 @@ export function label(row: Row): string {
 // while a different step of the slide has one, or null. Such a step shows
 // before the start of the timer, or the presenter did not go to it. The
 // option takes no zero, so the step gets one second.
-export function missing(steps: readonly number[]): string | null {
-  const numbers = steps.flatMap((time, index) => (time > 0 ? [] : [index + 1]));
+export function missing(
+  steps: readonly number[],
+  firstStep = 1,
+): string | null {
+  const numbers = steps.flatMap((time, index) =>
+    time > 0 ? [] : [index + firstStep],
+  );
   if (numbers.length === 0 || numbers.length === steps.length) {
     return null;
   }
@@ -160,7 +167,7 @@ export function code(table: readonly Row[]): string {
     [
       "",
       `# ${label(row)}`,
-      ...[missing(row.steps)].filter((line) => line !== null),
+      ...[missing(row.steps, row.firstStep)].filter((line) => line !== null),
       `advance ${option(row.steps)}`,
     ].join("\n"),
   );

@@ -4,7 +4,7 @@ defmodule Expresso.StepsTest do
 
   import Expresso.Test.HTML
 
-  alias Expresso.{Deck, Slide}
+  alias Expresso.{Builder, Deck, Slide}
   alias Expresso.Steps
   alias Expresso.Test.Steps, as: Document
 
@@ -100,6 +100,83 @@ defmodule Expresso.StepsTest do
 
       assert Enum.map(Steps.slides(deck), & &1.transition) == ["zoom", "slide", "spin-out"]
       assert Enum.map(Steps.slides(deck([1])), & &1.transition) == ["fade"]
+    end
+  end
+
+  # Slide 2 has the steps 0 to 3, so it has four entries.
+  defp zero_deck(metadata \\ %{}) do
+    slides = [
+      slide("one", %{max_step: 1}),
+      slide("two", %{max_step: 3, first_step: 0}),
+      slide("three", %{max_step: 2})
+    ]
+
+    "deck" |> Deck.new(metadata, slides) |> Deck.number_slides()
+  end
+
+  describe "a slide with a step 0" do
+    test "entries/1 gives the steps from 0" do
+      assert Enum.map(Steps.entries(zero_deck()), &{&1.slide, &1.step}) ==
+               [{1, 1}, {2, 0}, {2, 1}, {2, 2}, {2, 3}, {3, 1}, {3, 2}]
+    end
+
+    test "slides/1 gives the first entry, the first step and the number of entries" do
+      assert Enum.map(Steps.slides(zero_deck()), &{&1.first, &1.first_step, &1.steps}) ==
+               [{0, 1, 1}, {1, 0, 4}, {5, 1, 2}]
+    end
+
+    test "the position reads step 0 of the largest step number" do
+      assert Enum.map(Steps.entries(zero_deck()), & &1.position) == [
+               "Slide 1 of 3",
+               "Slide 2 of 3, step 0 of 3",
+               "Slide 2 of 3, step 1 of 3",
+               "Slide 2 of 3, step 2 of 3",
+               "Slide 2 of 3, step 3 of 3",
+               "Slide 3 of 3, step 1 of 2",
+               "Slide 3 of 3, step 2 of 2"
+             ]
+    end
+
+    test "a slide with one entry has no step text" do
+      assert [%{position: "Slide 1 of 1", step: 1}] = Steps.entries(deck([1]))
+    end
+
+    test "the list of the advance option starts at the first step of the slide" do
+      slides = [slide("one", %{max_step: 2, first_step: 0, advance: [3_000, 4_000]})]
+      deck = "deck" |> Deck.new(%{advance: 20_000}, slides) |> Deck.number_slides()
+
+      assert Enum.map(Steps.entries(deck), & &1.advance) == [3_000, 4_000, 4_000]
+    end
+
+    test "previous and next go through step 0" do
+      entries = Steps.entries(zero_deck(%{loop: true}))
+
+      assert Enum.map(entries, & &1.next) == [1, 2, 3, 4, 5, 6, 0]
+      assert Enum.map(entries, & &1.previous) == [nil, 0, 1, 2, 3, 4, 5]
+    end
+
+    test "json/1 writes first_step and the step 0" do
+      json = JSON.decode!(Steps.json(zero_deck()))
+
+      assert Enum.at(json["slides"], 1) == %{
+               "first" => 1,
+               "first_step" => 0,
+               "name" => "two",
+               "number" => 2,
+               "steps" => 4,
+               "transition" => "fade"
+             }
+
+      assert Enum.at(json["steps"], 1) == [
+               2,
+               0,
+               0.1667,
+               0.1429,
+               "Slide 2 of 3, step 0 of 3",
+               0,
+               2,
+               nil
+             ]
     end
   end
 
@@ -262,6 +339,182 @@ defmodule Expresso.StepsTest do
     end
   end
 
+  describe "the time option" do
+    # A deck with one slide for each pair: the number of steps and the metadata.
+    defp planned(slides, metadata) do
+      slides =
+        for {{steps, slide_metadata}, number} <- Enum.with_index(slides, 1),
+            do: slide("slide #{number}", Map.put(slide_metadata, :max_step, steps))
+
+      "deck" |> Deck.new(metadata, slides) |> Deck.number_slides()
+    end
+
+    defp done(deck), do: deck |> Steps.entries() |> Enum.map(& &1.done)
+
+    test "done is the planned end of the step in a deck with a time for each slide" do
+      # A talk of 10 minutes: one step of 5 minutes, and nine steps of 5 minutes
+      # together.
+      deck = planned([{1, %{time: 300_000}}, {9, %{time: 33_333}}], %{duration: 10})
+
+      assert done(deck) ==
+               [0.5, 0.5556, 0.6111, 0.6667, 0.7222, 0.7778, 0.8333, 0.8889, 0.9444, 1.0]
+    end
+
+    test "the steps with no time share the rest of the duration in equal parts" do
+      # The planned times are 3 of the 5 minutes, so each other step has 1 minute.
+      deck = planned([{1, %{}}, {2, %{time: 90_000}}, {1, %{}}], %{duration: 5})
+
+      assert done(deck) == [0.2, 0.5, 0.8, 1.0]
+    end
+
+    test "a plan that is shorter than the duration keeps the rest as a reserve at the end" do
+      deck = planned([{1, %{time: 60_000}}, {1, %{time: 180_000}}], %{duration: 5})
+
+      assert done(deck) == [0.2, 0.8]
+    end
+
+    test "a plan that is longer than the duration gets shorter in proportion" do
+      # The plan is 10 minutes, and the talk is 5 minutes. The step with no time
+      # has no part of the talk.
+      deck = planned([{1, %{time: 120_000}}, {1, %{}}, {1, %{time: 480_000}}], %{duration: 5})
+
+      assert done(deck) == [0.2, 0.2, 1.0]
+    end
+
+    test "a plan that fills the duration gives no part to a step with no time" do
+      deck = planned([{1, %{}}, {2, %{time: 150_000}}], %{duration: 5})
+
+      assert done(deck) == [0.0, 0.5, 1.0]
+    end
+
+    test "a list has the rules of the advance option" do
+      slides = [
+        {3, %{time: [60_000, 30_000]}},
+        {1, %{time: [60_000, 240_000]}},
+        {2, %{first_step: 0, time: [30_000, 15_000]}}
+      ]
+
+      # A step after the end of the list takes its last time, a time after the
+      # last step has no effect, and the first time is the time of step 0.
+      assert done(planned(slides, %{duration: 5})) ==
+               [0.2, 0.3, 0.4, 0.6, 0.7, 0.75, 0.8]
+    end
+
+    test "a hidden slide keeps the value of the step before it, and its time has no effect" do
+      slides = [
+        {1, %{hidden: true, time: 60_000}},
+        {1, %{time: 60_000}},
+        {2, %{hidden: true, time: 60_000}},
+        {1, %{}}
+      ]
+
+      assert done(planned(slides, %{duration: 5})) == [0.2, 0.2, 0.2, 0.2, 1.0]
+
+      # A time on a hidden slide only is not a plan of the talk.
+      assert done(planned([{1, %{hidden: true, time: 60_000}}, {2, %{}}], %{duration: 5})) ==
+               [0.0, 0.0, 0.5]
+    end
+
+    test "a deck with no duration, and a deck with no time, keep the start of each step" do
+      slides = [{1, %{time: 60_000}}, {3, %{}}]
+
+      assert done(planned(slides, %{})) == [0.0, 0.25, 0.5, 0.75]
+      assert done(planned([{1, %{time: []}}, {3, %{}}], %{duration: 5})) == [0.0, 0.25, 0.5, 0.75]
+      assert done(planned([{1, %{}}, {3, %{}}], %{duration: 5})) == [0.0, 0.25, 0.5, 0.75]
+    end
+
+    test "the option does not move the deck" do
+      deck = planned([{1, %{time: 60_000}}, {1, %{time: 60_000, advance: 5_000}}], %{duration: 5})
+
+      assert Enum.map(Steps.entries(deck), & &1.advance) == [nil, 5_000]
+    end
+
+    test "the DSL and the builder take a time and a list of times" do
+      defmodule PlannedDeck do
+        use Expresso
+
+        name "planned"
+        duration 5
+
+        slide "one" do
+          time 60_000
+        end
+
+        slide "two" do
+          steps 2
+          time [60_000, 90_000]
+        end
+      end
+
+      assert done(Expresso.parse(PlannedDeck)) == [0.2, 0.4, 0.7]
+
+      deck =
+        Builder.deck(
+          [
+            Builder.slide("one", time: 60_000),
+            Builder.slide("two", steps: 2, time: [60_000, 90_000])
+          ],
+          duration: 5
+        )
+
+      assert done(deck) == [0.2, 0.4, 0.7]
+    end
+
+    test "the DSL and the builder refuse a value that is not a time" do
+      for value <- [0, -5, 1.5, "15", false, [12_000, 0]] do
+        assert_raise ArgumentError, ~r/:time option/, fn -> Builder.slide("one", time: value) end
+      end
+
+      assert_raise Spark.Error.DslError, ~r/:time option/, fn ->
+        defmodule FalseTime do
+          use Expresso
+
+          slide "one" do
+            time false
+          end
+        end
+      end
+    end
+
+    test "planned/1 gives the sum of the times of the talk" do
+      slides = [{1, %{}}, {2, %{time: 60_000}}, {3, %{time: [1_000, 2_000]}}]
+
+      assert Steps.planned(planned(slides, %{})) == 125_000
+      assert Steps.planned(planned([{1, %{hidden: true, time: 60_000}}], %{})) == 0
+      assert Steps.planned(Deck.new("deck")) == 0
+    end
+
+    property "done never goes down, and each planned step has its part of the duration" do
+      time = one_of([constant(nil), integer(1..900_000)])
+
+      check all slides <- list_of({integer(1..4), time}, min_length: 1, max_length: 12),
+                duration <- integer(1..60) do
+        deck =
+          planned(Enum.map(slides, fn {n, time} -> {n, %{time: time}} end), %{duration: duration})
+
+        parts = done(deck)
+        times = Enum.flat_map(slides, fn {n, time} -> List.duplicate(time, n) end)
+        plan = times |> Enum.reject(&is_nil/1) |> Enum.sum()
+
+        assert parts == Enum.sort(parts)
+        assert Enum.all?(parts, &(&1 >= 0 and &1 <= 1))
+
+        if plan > 0 do
+          length = max(plan, duration * 60_000)
+
+          for {time, [from, to]} <-
+                Enum.zip(times, Enum.chunk_every([0.0 | parts], 2, 1, :discard)),
+              time != nil do
+            assert_in_delta to - from, time / length, 0.0002
+          end
+
+          whole? = nil in times or plan >= duration * 60_000
+          assert List.last(parts) == if(whole?, do: 1.0, else: Float.round(plan / length, 4))
+        end
+      end
+    end
+  end
+
   describe "the loop option" do
     test "the step after the last step is the first step of the talk" do
       entries = Steps.entries(deck(@three, %{loop: true}))
@@ -320,6 +573,7 @@ defmodule Expresso.StepsTest do
                "slides" => [
                  %{
                    "first" => 0,
+                   "first_step" => 1,
                    "name" => "slide 1",
                    "number" => 1,
                    "steps" => 1,
@@ -327,6 +581,7 @@ defmodule Expresso.StepsTest do
                  },
                  %{
                    "first" => 1,
+                   "first_step" => 1,
                    "name" => "slide 2",
                    "number" => 2,
                    "steps" => 2,
@@ -339,7 +594,7 @@ defmodule Expresso.StepsTest do
 
     test "gives the keys of each object in alphabetical order" do
       assert Steps.json(deck([1])) ==
-               ~s({"duration_ms":null,"slides":[{"first":0,"name":"slide 1","number":1,"steps":1,) <>
+               ~s({"duration_ms":null,"slides":[{"first":0,"first_step":1,"name":"slide 1","number":1,"steps":1,) <>
                  ~s("transition":"fade"}],"steps":[[1,1,0.0,0.0,"Slide 1 of 1",null,null,null]]})
     end
 

@@ -125,6 +125,31 @@ test("b writes data-blank, and the next key removes it", () => {
   assert.deepEqual(displays(), ["flex", "none"]);
 });
 
+test("a modifier key or a lock key alone keeps the digits and the black screen", () => {
+  const alone = ["Shift", "CapsLock", "AltGraph", "NumLock", "Dead", "Process"];
+  page.press("1");
+  for (const key of alone) {
+    assert.equal(page.press(key), false, key);
+  }
+  page.press("2");
+  assert.equal(body.dataset.digits, "12");
+  page.press("q");
+
+  page.press("b");
+  for (const key of alone) {
+    page.press(key);
+  }
+  assert.equal(body.dataset.blank, "true");
+  page.press("j");
+  assert.equal("blank" in body.dataset, false);
+  assert.deepEqual(displays(), ["flex", "none"]);
+});
+
+test("a key while an input method composes goes to the browser", () => {
+  assert.equal(page.press({ key: "j", isComposing: true }), false);
+  assert.deepEqual(displays(), ["flex", "none"]);
+});
+
 test("a new fragment in the address moves to that step", () => {
   page.navigate("#2.2");
 
@@ -150,6 +175,10 @@ test("s opens the speaker view at the current step, and a second s opens no seco
   assert.equal(page.opened.length, 1);
   assert.equal(nth(page.opened, 0).url, "file:///deck.html?speaker=#2.1");
   assert.equal(nth(page.opened, 0).name, "expresso-speaker");
+
+  assert.equal(page.press("s"), true);
+  assert.equal(page.opened.length, 1);
+  assert.equal(nth(page.opened, 0).window.focused, 1);
 });
 
 test("each change goes to the speaker view", () => {

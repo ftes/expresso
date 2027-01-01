@@ -1,24 +1,39 @@
 {
   "name": "expresso-assets",
   "private": true,
+  "type": "module",
   "description": "The tools for the presenter script. mix compile does not need them.",
   "scripts": {
-    "check": "tsc -p assets",
-    "lint": "oxlint --tsconfig assets/tsconfig.json assets/src assets/test",
-    "test": "node --test \"assets/test/**/*.test.ts\"",
+    "check": "tsc -p assets && tsc -p assets/test",
+    "lint": "oxlint assets/src assets/test",
+    "test": "c8 node --test --test-timeout=30000 --test-force-exit \"assets/test/**/*.test.ts\"",
     "format": "prettier --write assets",
-    "format:check": "prettier --check assets"
+    "format:check": "prettier --check assets",
+    "audit": "npm audit",
+    "vendor": "cp node_modules/pele/dist/pele.js node_modules/pele/LICENSE priv/pele/ && cp node_modules/temml/dist/temml.mjs node_modules/temml/LICENSE priv/temml/",
+    "check:vendor": "cmp node_modules/pele/dist/pele.js priv/pele/pele.js && cmp node_modules/pele/LICENSE priv/pele/LICENSE && cmp node_modules/temml/dist/temml.mjs priv/temml/temml.mjs && cmp node_modules/temml/LICENSE priv/temml/LICENSE",
+    "mutate": "stryker run"
   },
   "devDependencies": {
-    "@types/node": "24.19.2",
+    "@stryker-mutator/core": "10.2.0",
+    "@stryker-mutator/tap-runner": "10.2.0",
+    "@types/node": "24.19.5",
     "axe-core": "4.14.1",
-    "fast-check": "4.10.3",
-    "oxlint": "1.94.0",
-    "oxlint-tsgolint": "7.0.2007",
+    "c8": "12.0.0",
+    "fast-check": "5.0.1",
+    "oxlint": "1.98.0",
+    "oxlint-tsgolint": "7.1.2000",
     "pele": "1.13.0",
-    "playwright": "1.65.1",
-    "prettier": "3.10.1",
-    "temml": "0.14.0",
-    "typescript": "7.0.2"
+    "playwright": "1.66.1",
+    "prettier": "3.10.3",
+    "temml": "0.14.1",
+    "typescript": "7.1.2"
+  },
+  "overrides": {
+    "glob": "15.0.20",
+    "minimatch": "11.0.31",
+    "typed-rest-client": {
+      "qs": "6.16.1"
+    }
   }
 }

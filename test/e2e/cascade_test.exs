@@ -1,5 +1,5 @@
 defmodule Expresso.E2E.CascadeTest do
-  use Expresso.E2E, async: false
+  use Expresso.E2E, async: true
 
   # Each test reads the computed styles of a rule of the style sheet that a
   # later rule or a more specific rule replaced. Issue #318 gives each defect.
@@ -160,7 +160,7 @@ defmodule Expresso.E2E.CascadeTest do
 
   test "the black screen shows no element of the slide, also a revealed element",
        %{page: page, tmp_dir: tmp_dir} do
-    page = page |> open(render(BlankDeck, tmp_dir, "blank")) |> press("j") |> press("b")
+    page = page |> open(render(BlankDeck, tmp_dir, "blank")) |> keys(["j", "j", "b"])
     assert position(page) == "1.2"
 
     # Each item and the image have `visibility: visible` from the reveal rule.
@@ -191,7 +191,7 @@ defmodule Expresso.E2E.CascadeTest do
 
   test "the white screen shows no element of the slide on a white page, and the next key shows the slide",
        %{page: page, tmp_dir: tmp_dir} do
-    page = page |> open(render(BlankDeck, tmp_dir, "white")) |> press("j") |> press("w")
+    page = page |> open(render(BlankDeck, tmp_dir, "white")) |> keys(["j", "j", "w"])
 
     assert style(page, "body", "backgroundColor") == "rgb(255, 255, 255)"
     assert style(page, ".screen", "opacity") == "0"
@@ -260,7 +260,7 @@ defmodule Expresso.E2E.CascadeTest do
   test "a graphic in a dimmed element dims one time, and a line takes the filter of its element",
        %{page: page, url: url} do
     # Slide 4, step 2: the first item dims, and the line has the opacity 0.3.
-    page = page |> open(url <> "#4") |> press("j")
+    page = page |> open(url <> "#4.1") |> press("j")
     assert position(page) == "4.2"
     assert style(page, "#slide-4 .icon-inline", "filter") == "none"
     assert color(page, "#slide-4 .item") == theme_color(page, "--text-dim")

@@ -152,9 +152,217 @@ defmodule ExpressoTest do
       assert message =~ "must return an Expresso.Deck struct"
     end
 
-    test "gives an error for a different term" do
-      assert {:error, _message} = Expresso.to_deck(:not_a_deck)
+    test "returns an error for a value that is not a module or a deck" do
+      assert {:error, message} = Expresso.to_deck(42)
+      assert message =~ "must return an Expresso.Deck struct"
     end
+  end
+
+  describe "to_deck!/1" do
+    test "accepts a deck" do
+      deck = Builder.deck([], name: "a deck")
+
+      assert Expresso.to_deck!(deck) == deck
+    end
+
+    test "accepts a module that uses the DSL" do
+      assert %Expresso.Deck{name: "dsl deck"} = Expresso.to_deck!(DslDeck)
+    end
+
+    test "accepts the tuple of a defmodule expression" do
+      value = {:module, DslDeck, <<>>, nil}
+
+      assert %Expresso.Deck{name: "dsl deck"} = Expresso.to_deck!(value)
+    end
+
+    test "raises an ArgumentError for a module that does not use the DSL" do
+      assert_raise ArgumentError, ~r/must return an Expresso.Deck struct/, fn ->
+        Expresso.to_deck!(Enum)
+      end
+    end
+  end
+
+  describe "write!/2" do
+    @describetag :tmp_dir
+
+    test "writes the HTML next to the .exs file of the module", %{tmp_dir: tmp_dir} do
+      script = Path.join(tmp_dir, "script_deck.exs")
+      File.write!(script, deck_source(ExpressoTest.ScriptDeck))
+      [{module, _binary}] = Code.compile_file(script)
+
+      output = Expresso.write!(module)
+
+      assert output == Path.join(tmp_dir, "script_deck.html")
+      assert File.read!(output) =~ "script deck"
+    end
+
+    test "writes the HTML to the path of the :output option", %{tmp_dir: tmp_dir} do
+      output = Path.join(tmp_dir, "talk.html")
+
+      assert Expresso.write!(DslDeck, output: output) == output
+      assert File.read!(output) =~ "dsl deck"
+    end
+
+    test "raises an ArgumentError for a module from an .ex file", %{tmp_dir: tmp_dir} do
+      source = Path.join(tmp_dir, "lib_deck.ex")
+      File.write!(source, deck_source(ExpressoTest.LibDeck))
+      [{module, _binary}] = Code.compile_file(source)
+
+      assert_raise ArgumentError, ~r/does not come from an .exs file/, fn ->
+        Expresso.write!(module)
+      end
+
+      refute File.exists?(Path.join(tmp_dir, "lib_deck.html"))
+    end
+
+    test "raises a RuntimeError when it cannot write the file", %{tmp_dir: tmp_dir} do
+      output = Path.join([tmp_dir, "missing", "talk.html"])
+
+      assert_raise RuntimeError, ~r/Couldn't write output file/, fn ->
+        Expresso.write!(DslDeck, output: output)
+      end
+    end
+
+    test "raises an ArgumentError for a deck struct with no :output option" do
+      deck = Builder.deck([], name: "a deck")
+
+      assert_raise ArgumentError, ~r/A deck struct has no .exs file/, fn ->
+        Expresso.write!(deck)
+      end
+    end
+
+    test "raises an ArgumentError for an unknown option" do
+      assert_raise ArgumentError, ~r/unknown keys \[:outptu\]/, fn ->
+        Expresso.write!(DslDeck, outptu: "talk.html")
+      end
+    end
+
+    test "with :check, prints the report and returns the path", %{tmp_dir: tmp_dir} do
+      output = Path.join(tmp_dir, "talk.html")
+      deck = Builder.deck([Builder.slide("one", heading: "Hello", elements: [])], name: "Good")
+
+      {result, printed} =
+        ExUnit.CaptureIO.with_io(fn -> Expresso.write!(deck, output: output, check: :basic) end)
+
+      assert result == output
+      assert printed =~ "Check of #{output}: 1 slide\n"
+      assert String.ends_with?(printed, "\nNo problems.\n")
+      assert "<!DOCTYPE html>" <> _html = File.read!(output)
+    end
+
+    test "with :check, raises a RuntimeError when the report has a problem", %{
+      tmp_dir: tmp_dir
+    } do
+      output = Path.join(tmp_dir, "pale.html")
+      colors = Map.merge(Expresso.Palette.Builtin.fetch!(:default).colors, %{base03: "#dddddd"})
+
+      # Builder.deck/2 writes a warning to stderr for each color that fails.
+      printed =
+        ExUnit.CaptureIO.capture_io(fn ->
+          ExUnit.CaptureIO.capture_io(:stderr, fn ->
+            deck =
+              Builder.deck([Builder.slide("one", heading: "Pale", elements: [])],
+                name: "Pale",
+                theme: [colors: colors]
+              )
+
+            assert_raise RuntimeError, ~r/The check of .*pale\.html found problems/, fn ->
+              Expresso.write!(deck, output: output, check: :basic)
+            end
+          end)
+        end)
+
+      assert printed =~ "\nProblems:\n  - Theme: the theme gives "
+      assert File.exists?(output)
+    end
+
+    test "with :pdf, raises the error of the browser before it writes a file", %{
+      tmp_dir: tmp_dir
+    } do
+      output = Path.join(tmp_dir, "talk.html")
+      pdf = Path.join(tmp_dir, "talk.pdf")
+      previous = System.get_env("EXPRESSO_CHROMIUM")
+      System.put_env("EXPRESSO_CHROMIUM", Path.join(tmp_dir, "none"))
+
+      try do
+        assert_raise RuntimeError, ~r/EXPRESSO_CHROMIUM gives/, fn ->
+          Expresso.write!(DslDeck, output: output, pdf: pdf)
+        end
+
+        refute File.exists?(output)
+        refute File.exists?(pdf)
+      after
+        if previous,
+          do: System.put_env("EXPRESSO_CHROMIUM", previous),
+          else: System.delete_env("EXPRESSO_CHROMIUM")
+      end
+    end
+
+    test "raises an ArgumentError for :check with :pdf", %{tmp_dir: tmp_dir} do
+      output = Path.join(tmp_dir, "talk.html")
+
+      assert_raise ArgumentError, ~r/:check does not go with :pdf, :png or :card/, fn ->
+        Expresso.write!(DslDeck, output: output, check: :basic, pdf: "talk.pdf")
+      end
+
+      refute File.exists?(output)
+    end
+
+    test "raises an ArgumentError for :card_slide 0", %{tmp_dir: tmp_dir} do
+      output = Path.join(tmp_dir, "talk.html")
+      card = Path.join(tmp_dir, "card.png")
+
+      assert_raise ArgumentError, ~r/:card_slide takes a positive integer, not 0/, fn ->
+        Expresso.write!(DslDeck, output: output, card: card, card_slide: 0)
+      end
+
+      refute File.exists?(output)
+      refute File.exists?(card)
+    end
+
+    test "raises an ArgumentError for a list of sizes with :check", %{tmp_dir: tmp_dir} do
+      output = Path.join(tmp_dir, "talk.html")
+
+      assert_raise ArgumentError, ~r/:size takes/, fn ->
+        Expresso.write!(DslDeck, output: output, check: :basic, size: [{1280, 720}])
+      end
+
+      refute File.exists?(output)
+    end
+
+    test "raises an ArgumentError for a :size below the limit", %{tmp_dir: tmp_dir} do
+      output = Path.join(tmp_dir, "talk.html")
+      pdf = Path.join(tmp_dir, "talk.pdf")
+
+      assert_raise ArgumentError, ~r/:size takes .* from 200 to 8000/, fn ->
+        Expresso.write!(DslDeck, output: output, pdf: pdf, size: {100, 100})
+      end
+
+      refute File.exists?(output)
+      refute File.exists?(pdf)
+    end
+
+    test "raises an ArgumentError for a value that is not a choice", %{tmp_dir: tmp_dir} do
+      output = Path.join(tmp_dir, "talk.html")
+
+      assert_raise ArgumentError,
+                   ~r/:pdf_pages takes one of \[:slides, :handout\], not :poster/,
+                   fn -> Expresso.write!(DslDeck, output: output, pdf_pages: :poster) end
+    end
+  end
+
+  defp deck_source(module) do
+    """
+    defmodule #{inspect(module)} do
+      use Expresso
+
+      name "#{module |> Module.split() |> List.last() |> Macro.underscore() |> String.replace("_", " ")}"
+
+      slide do
+        heading "Hello"
+      end
+    end
+    """
   end
 
   describe "render/1 for a deck from the DSL" do

@@ -1,4 +1,4 @@
-# The stat element
+# `stat` element
 
 The `stat` element is a big number with a label, such as "1,250 orders". It can count up to
 its value when it shows.
@@ -15,7 +15,7 @@ end
 `Expresso.Builder` takes the same options, such as
 `stat(4.2, prefix: "$", suffix: "M", label: "revenue")`.
 
-## The options
+## Options
 
 | Option | Value | Effect |
 | --- | --- | --- |
@@ -36,7 +36,7 @@ The element also takes the overlay options, such as `at`, `effect` and the `on` 
 A slide, a text box, a column and a callout can hold a stat. Put stats in the columns of a
 `columns` element to show them in a row.
 
-## The count
+## Count
 
 With `count true`, the number counts from `from` to the value:
 
@@ -44,23 +44,30 @@ With `count true`, the number counts from `from` to the value:
 - A stat with `at` counts at the first step at which it shows.
 - A stat without `at` in a container with `at`, such as a column, counts at the first step
   at which the container shows.
+- A step back from a later slide into a slide shows the value of a stat with `at` at once, if
+  the stat showed at that step. A stat without `at` counts again. A step forward does not
+  change the count.
 - The count lasts three times the time that each animation of the element takes. The `speed`
   option of the deck, the slide or the stat gives this time.
 - The number keeps its decimals and its commas during the count.
 - At the end of the count, the number shows each digit of the value, as a stat without
   `count` shows it.
 - A reader who asks for reduced motion, the handout view and paper see the value at once.
+  The overview, the menu of the slides and the speaker view also show the value at once.
 
-![Two stats count when the slide shows, and a third stat counts at step 2](https://raw.githubusercontent.com/rellen/expresso/media/stat.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/stat-dark.gif">
+  <img alt="Two stats count when the slide shows, and a third stat counts at step 2" src="https://raw.githubusercontent.com/rellen/expresso/media/stat.gif">
+</picture>
 
-## The look
+## Look
 
 The number has the accent color and a bold weight, and the label has the muted color. Each
 dims with the state `dim`. The number is 3em high, and at most a quarter of its box width,
 so three stats fit in a row. A deck can set `--stat-size` in the `css` option to change the
 size, such as `.stat { --stat-size: 4em; }`.
 
-## The HTML
+## HTML
 
 The renderer writes a `figure` with the class `stat`. It holds a `p` with the class
 `stat-value` and a `figcaption` with the class `stat-label`. The `p` holds:
@@ -73,7 +80,7 @@ The renderer writes a `figure` with the class `stat`. It holds a `p` with the cl
 
 With `count`, the number also has the class `stat-count`.
 
-## The errors
+## Errors
 
 The compiler gives an error for these:
 

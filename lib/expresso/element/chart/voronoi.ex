@@ -23,13 +23,19 @@ defmodule Expresso.Element.Chart.Voronoi do
      is at most 50 percent. When the error becomes larger than in the
      iteration before, the most change becomes smaller, so the weights do not
      increase and decrease in turn. Then make sure that each site stays in
-     its own cell. Do step 2 again. After 50 iterations, the sites stay where
-     they are, and only the weights change.
-  4. Stop when the error is less than 1 percent and each part has a cell, or
-     after 200 iterations. `error/3` returns the error. A small part can lose
+     its own cell. Do step 2 again.
+  4. After 50 iterations, the sites stay where they are, and only the
+     weights change. Each iteration is now one step of Newton's method. The
+     step solves a linear system: the length of the edge between two cells,
+     and the distance between their sites, give the change of each area for
+     a change of each weight. A step that makes a cell smaller than half of
+     the smallest area or target at the first step becomes half as long. Do
+     step 2 again. While a cell is empty, the weights change as in step 3.
+  5. Stop when the error is less than 1 percent and each part has a cell, or
+     after 200 diagrams. `error/3` returns the error. A small part can lose
      its cell while the error stays below the limit. Therefore, a diagram
      with an empty cell does not stop the iterations.
-  5. When the error is still more than 1 percent, start again with the next
+  6. When the error is still more than 1 percent, start again with the next
      sites of the Halton sequence. Make at most 6 starts. The layout keeps
      the diagram with the smallest error.
 
@@ -40,6 +46,20 @@ defmodule Expresso.Element.Chart.Voronoi do
   between the small parts until the last iteration. The error then stays
   near 3 percent after each start. With fixed sites, the weights alone bring
   each area to its target.
+
+  For fixed sites, one set of weights gives each area its target. A constant
+  added to each weight does not change the diagram. Aurenhammer, Hoffmann and
+  Aronov showed this in "Minkowski-type Theorems and Least-squares
+  Clustering" (1998). The damped Newton method of Kitagawa, Mérigot and
+  Thibert, "Convergence of a Newton Algorithm for Semi-discrete Optimal
+  Transport" (2019), finds these weights. With these weights, a site can be
+  outside its own cell.
+
+  The weights of step 3 cannot always find them. A small site near a large
+  site limits the weight of the large site, because each site must stay in
+  its own cell. The large cell then cannot grow to its target. This occurred
+  with parts of value 1 next to parts of value 1000, in a container that is
+  not thin.
 
   A very thin container leaves little space to move the sites. An example is
   a triangle with one side of a few units and two sides of hundreds. The
@@ -78,8 +98,8 @@ defmodule Expresso.Element.Chart.Voronoi do
   @typedoc "A box, as the edges of a chart give it"
   @type box :: %{left: number(), right: number(), top: number(), bottom: number()}
 
-  # The limit of the error, the most iterations of one container, the most
-  # change of a weight in one iteration, and a small distance.
+  # The limit of the error, the most diagrams of one start, and the most
+  # starts of one container.
   @limit 0.01
   @iterations 200
   @starts 6
@@ -90,8 +110,16 @@ defmodule Expresso.Element.Chart.Voronoi do
   # The most points of the Halton sequence to try for the sites of one
   # container.
   @search 50_000
+
+  # The most change of a weight in one iteration while the sites move, and a
+  # small number.
   @flicker 0.5
   @epsilon 1.0e-9
+
+  # The shortest step of Newton's method, as a part of a full step, and the
+  # most distance of a corner from the line of its edge.
+  @shortest 1 / 1024
+  @near 1.0e-6
 
   # The number of corners of the polygon of a circle.
   @circle 64
@@ -286,29 +314,153 @@ defmodule Expresso.Element.Chart.Voronoi do
   # The state of one iteration: the sites, their weights, the most change of
   # a weight, and the error of the iteration before. A larger error than
   # before makes the next change smaller, so the weights do not swing from
-  # side to side.
+  # side to side. `left` is the number of diagrams that can follow.
   defp iterate({sites, weights, flicker, before}, targets, polygon, whole, left, best) do
     cells = diagram(sites, weights, polygon)
     error = score(cells, targets, whole)
-    best = if best == nil or error < elem(best, 1), do: {cells, error}, else: best
+    best = keep(best, cells, error)
+    moving = @iterations - left < @moves
 
-    if error <= @limit or left == 0 do
-      best
-    else
-      flicker =
-        if before != nil and error > before,
-          do: max(flicker * 0.8, 0.01),
-          else: min(flicker * 1.05, @flicker)
+    cond do
+      error <= @limit or left == 0 ->
+        best
 
-      sites =
-        if @iterations - left < @moves,
-          do: Enum.zip_with(cells, sites, &move/2),
-          else: sites
+      not moving and Enum.all?(cells, &(area(&1) > @epsilon)) ->
+        least = cells |> Enum.map(&area/1) |> Enum.concat(targets) |> Enum.min() |> Kernel./(2)
+        newton({sites, weights, cells, least}, targets, polygon, whole, left, best)
 
-      weights = Enum.zip_with([cells, weights, targets], &adapt(&1, flicker))
-      weights = settle(sites, weights)
-      iterate({sites, weights, flicker, error}, targets, polygon, whole, left - 1, best)
+      true ->
+        flicker =
+          if before != nil and error > before,
+            do: max(flicker * 0.8, 0.01),
+            else: min(flicker * 1.05, @flicker)
+
+        sites = if moving, do: Enum.zip_with(cells, sites, &move/2), else: sites
+        weights = Enum.zip_with([cells, weights, targets], &adapt(&1, flicker))
+        weights = settle(sites, weights)
+        iterate({sites, weights, flicker, error}, targets, polygon, whole, left - 1, best)
     end
+  end
+
+  defp keep(best, cells, error),
+    do: if(best == nil or error < elem(best, 1), do: {cells, error}, else: best)
+
+  # One step of the damped Newton method of Kitagawa, Mérigot and Thibert on
+  # the weights of fixed sites. A step that makes a cell smaller than `least`
+  # becomes half as long. `cells` is the diagram of `weights`. Each diagram
+  # of the search counts in `left`.
+  defp newton({sites, weights, cells, least}, targets, polygon, whole, left, best) do
+    case direction(sites, weights, cells, targets) do
+      nil ->
+        best
+
+      delta ->
+        search({sites, weights, delta, least}, 1.0, targets, polygon, whole, left - 1, best)
+    end
+  end
+
+  defp search({sites, weights, delta, least} = step, stride, targets, polygon, whole, left, best) do
+    next = Enum.zip_with(weights, delta, &(&1 + stride * &2))
+    cells = diagram(sites, next, polygon)
+    error = score(cells, targets, whole)
+    best = keep(best, cells, error)
+
+    cond do
+      error <= @limit or left == 0 ->
+        best
+
+      Enum.all?(cells, &(area(&1) >= least)) ->
+        newton({sites, next, cells, least}, targets, polygon, whole, left, best)
+
+      stride < @shortest ->
+        best
+
+      true ->
+        search(step, stride / 2, targets, polygon, whole, left - 1, best)
+    end
+  end
+
+  # The change of each weight that brings each area to its target, if each
+  # area changes linearly with the weights. The weight of the first site
+  # stays, because a constant added to each weight does not change the
+  # diagram. Return nil when the linear system has no single solution.
+  defp direction(sites, weights, cells, targets) do
+    rows = jacobian(sites, weights, cells)
+
+    scale =
+      rows |> Enum.with_index() |> Enum.map(fn {row, i} -> Enum.at(row, i) end) |> Enum.max()
+
+    rights = Enum.zip_with(targets, cells, &(&1 - area(&2)))
+
+    system =
+      Enum.zip_with(rows, rights, fn [_first | row], right -> row ++ [right] end) |> tl()
+
+    case eliminate(system, scale * @epsilon, []) do
+      nil -> nil
+      solution -> [0.0 | solution]
+    end
+  end
+
+  # The change of each area for a change of each weight. When the weight of
+  # site i increases by 1, the edge between the cells of i and j moves by
+  # 1 / (2 d) toward site j, for the distance d between the two sites.
+  defp jacobian(sites, weights, cells) do
+    pairs = Enum.zip(sites, weights)
+
+    for {{{si, wi}, cell}, i} <- pairs |> Enum.zip(cells) |> Enum.with_index() do
+      row = for {sj, wj} <- pairs, do: shift(cell, si, wi, sj, wj)
+      List.replace_at(row, i, -Enum.sum(row))
+    end
+  end
+
+  # The change of the area of the cell of site i when the weight of site j
+  # increases by 1. The result for site i itself is 0.
+  defp shift(cell, si, wi, sj, wj) do
+    d2 = distance2(si, sj)
+
+    if d2 <= @epsilon,
+      do: 0.0,
+      else: -border(cell, bisector(si, wi, sj, wj)) / (2 * :math.sqrt(d2))
+  end
+
+  # The length of the edges of a cell on the line a x + b y = c.
+  defp border([], _line), do: 0.0
+
+  defp border(cell, {a, b, c}) do
+    norm = :math.sqrt(a * a + b * b)
+    on? = fn {x, y} -> abs(a * x + b * y - c) <= @near * norm end
+
+    cell
+    |> Enum.zip(tl(cell) ++ [hd(cell)])
+    |> Enum.filter(fn {p, q} -> on?.(p) and on?.(q) end)
+    |> Enum.map(fn {p, q} -> :math.sqrt(distance2(p, q)) end)
+    |> Enum.sum()
+  end
+
+  # Gaussian elimination with partial pivoting. Each row holds the
+  # coefficients and then the right side. A pivot less than `small` makes
+  # the system singular.
+  defp eliminate([], _small, solved), do: substitute(solved, [])
+
+  defp eliminate(rows, small, solved) do
+    [pivot | rest] = row = Enum.max_by(rows, &abs(hd(&1)))
+
+    if abs(pivot) <= small do
+      nil
+    else
+      rows
+      |> List.delete(row)
+      |> Enum.map(fn [head | other] -> Enum.zip_with(other, rest, &(&1 - head / pivot * &2)) end)
+      |> eliminate(small, [row | solved])
+    end
+  end
+
+  defp substitute([], solution), do: solution
+
+  defp substitute([[pivot | rest] | solved], solution) do
+    {coefficients, [right]} = Enum.split(rest, -1)
+    sum = coefficients |> Enum.zip_with(solution, &(&1 * &2)) |> Enum.sum()
+    substitute(solved, [(right - sum) / pivot | solution])
   end
 
   # The error of a diagram, and 2 more when a part has no area: the error is

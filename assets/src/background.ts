@@ -11,7 +11,7 @@
 // then the mean of a small area of the slide, so one bright point of a photo
 // does not fail a text.
 
-import { owner } from "./layout.ts";
+import { owner, unseen, words } from "./layout.ts";
 
 // A color as red, green and blue, each from 0 to 255.
 export type Rgb = readonly [number, number, number];
@@ -23,6 +23,10 @@ export type Box = Readonly<{
   width: number;
   height: number;
 }>;
+
+// The name of a text for the report. `owned` tells if the text is in an
+// element of the slide, and not in a part of a template.
+export type Measured = Readonly<{ name: string; owned: boolean }>;
 
 // The most pixels in the width of the canvas.
 export const WIDTH = 480;
@@ -78,6 +82,49 @@ export function parseColor(text: string): { rgb: Rgb; alpha: number } | null {
     };
   }
   return null;
+}
+
+// The part of a canvas context that `resolveColor` uses. A test gives a fake.
+export type Probe = {
+  fillStyle: string | CanvasGradient | CanvasPattern;
+  clearRect(x: number, y: number, width: number, height: number): void;
+  fillRect(x: number, y: number, width: number, height: number): void;
+  getImageData(
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+  ): { readonly data: ArrayLike<number> };
+};
+
+// A color of a computed style in sRGB. Chrome keeps a color such as
+// `oklch(0.97 0 0)` or `color(display-p3 1 1 1)` in the computed style, and
+// `parseColor` does not read it. Then a 1x1 canvas paints the color in sRGB.
+// The function returns null for a color that the canvas refuses.
+export function resolveColor(
+  text: string,
+  probe: Probe | null,
+): { rgb: Rgb; alpha: number } | null {
+  const color = parseColor(text);
+  if (color !== null || probe === null) {
+    return color;
+  }
+  // The canvas keeps its fillStyle for a value that is not a color.
+  const refused = ["#000000", "#ffffff"].every((sentinel) => {
+    probe.fillStyle = sentinel;
+    probe.fillStyle = text;
+    return probe.fillStyle === sentinel;
+  });
+  if (refused) {
+    return null;
+  }
+  probe.clearRect(0, 0, 1, 1);
+  probe.fillRect(0, 0, 1, 1);
+  const pixel = probe.getImageData(0, 0, 1, 1).data;
+  return {
+    rgb: [pixel[0] ?? 0, pixel[1] ?? 0, pixel[2] ?? 0],
+    alpha: (pixel[3] ?? 0) / 255,
+  };
 }
 
 function alpha(text: string | undefined): number {
@@ -147,17 +194,45 @@ export function gradientLine(
 // The angle and the colors of a computed `background-image` that is a linear
 // gradient of the `background` option, or null. The renderer writes the angle
 // in degrees and no place for a color, so the colors are at equal distances.
+// Chrome omits the default angle of 180 degrees, so a gradient with no angle
+// gets 180. A `to <side>` direction returns null. A color in any color space
+// is a stop, as `resolveColor` reads it. A stop that is not a color returns
+// null.
 export function parseGradient(
   text: string,
+  probe: Probe | null = null,
 ): { degrees: number; colors: string[] } | null {
-  const match = /^linear-gradient\(\s*(-?[\d.]+)deg\s*,(.*)\)$/s.exec(
+  const match = /^linear-gradient\(\s*(?:(-?[\d.]+)deg\s*,)?(.*)\)$/s.exec(
     text.trim(),
   );
-  if (match === null) {
+  if (match === null || /^\s*to\s/.test(match[2] ?? "")) {
     return null;
   }
-  const colors = (match[2] ?? "").match(/(rgba?|color)\([^)]*\)/g) ?? [];
-  return colors.length < 2 ? null : { degrees: Number(match[1]), colors };
+  const degrees = match[1] === undefined ? 180 : Number(match[1]);
+  const colors = splitStops(match[2] ?? "");
+  const valid = colors.every((color) => resolveColor(color, probe) !== null);
+  return colors.length < 2 || !valid ? null : { degrees, colors };
+}
+
+// The parts of a list that a comma separates, when the comma is not inside a
+// parenthesis. Each part has no space at its ends.
+function splitStops(list: string): string[] {
+  const parts: string[] = [];
+  let depth = 0;
+  let start = 0;
+  for (let index = 0; index < list.length; index += 1) {
+    const char = list[index];
+    if (char === "(") {
+      depth += 1;
+    } else if (char === ")") {
+      depth -= 1;
+    } else if (char === "," && depth === 0) {
+      parts.push(list.slice(start, index).trim());
+      start = index + 1;
+    }
+  }
+  parts.push(list.slice(start).trim());
+  return parts;
 }
 
 // The minimum contrast of a text: 3 for large text, and 4.5 for each other
@@ -168,9 +243,14 @@ export function minimum(size: number, weight: number): number {
 }
 
 // The lowest contrast of a color on the pixels of an area. `pixels` holds
-// red, green, blue and alpha for each pixel, as `ImageData` does. An area
-// with no pixel returns the highest contrast.
-export function lowest(color: Rgb, pixels: ArrayLike<number>): number {
+// red, green, blue and alpha for each pixel, as `ImageData` does. A color with
+// an `alpha` below 1 is blended into each pixel, as the browser paints it. An
+// area with no pixel returns the highest contrast.
+export function lowest(
+  color: Rgb,
+  pixels: ArrayLike<number>,
+  alpha = 1,
+): number {
   let low = 21;
   for (let index = 0; index + 3 < pixels.length; index += 4) {
     const pixel: Rgb = [
@@ -178,27 +258,31 @@ export function lowest(color: Rgb, pixels: ArrayLike<number>): number {
       pixels[index + 1] ?? 0,
       pixels[index + 2] ?? 0,
     ];
-    low = Math.min(low, contrast(color, pixel));
+    const blend = (part: 0 | 1 | 2): number =>
+      alpha * color[part] + (1 - alpha) * pixel[part];
+    const painted: Rgb = [blend(0), blend(1), blend(2)];
+    low = Math.min(low, contrast(painted, pixel));
   }
   return low;
 }
 
 // A color of a computed style that the canvas can draw, or null for a color
-// with no opacity.
-function solid(text: string): string | null {
-  const color = parseColor(text);
+// with no opacity. A color in a modern color space, such as `oklch()`, has an
+// opacity when the probe paints it.
+export function solid(text: string, probe: Probe | null): string | null {
+  const color = resolveColor(text, probe);
   return color === null || color.alpha === 0 ? null : text;
 }
 
 // The first color under the background of the slide that has an opacity: the
 // color of the slide, of an element around it, or white.
-function base(slide: Element): string {
+function base(slide: Element, probe: Probe | null): string {
   for (
     let element: Element | null = slide;
     element !== null;
     element = element.parentElement
   ) {
-    const color = solid(getComputedStyle(element).backgroundColor);
+    const color = solid(getComputedStyle(element).backgroundColor, probe);
     if (color !== null) {
       return color;
     }
@@ -218,6 +302,7 @@ function draw(
   background: Element,
   width: number,
   height: number,
+  probe: Probe | null,
 ): void {
   for (const layer of Array.from(background.children)) {
     const style = getComputedStyle(layer);
@@ -234,7 +319,7 @@ function draw(
       }
       continue;
     }
-    const gradient = parseGradient(style.backgroundImage);
+    const gradient = parseGradient(style.backgroundImage, probe);
     if (gradient !== null) {
       const line = gradientLine(width, height, gradient.degrees);
       const fill = context.createLinearGradient(
@@ -250,7 +335,7 @@ function draw(
       context.fillRect(0, 0, width, height);
       continue;
     }
-    const color = solid(style.backgroundColor);
+    const color = solid(style.backgroundColor, probe);
     if (color !== null) {
       context.fillStyle = color;
       context.fillRect(0, 0, width, height);
@@ -262,7 +347,11 @@ function draw(
 // Tell if an element or an element around it, inside the slide, has a
 // background of its own. Such a text is not on the background of the slide,
 // and axe-core measures it.
-function covered(element: Element, slide: Element): boolean {
+function covered(
+  element: Element,
+  slide: Element,
+  probe: Probe | null,
+): boolean {
   for (
     let each: Element | null = element;
     each !== null && each !== slide;
@@ -270,7 +359,7 @@ function covered(element: Element, slide: Element): boolean {
   ) {
     const style = getComputedStyle(each);
     if (
-      solid(style.backgroundColor) !== null ||
+      solid(style.backgroundColor, probe) !== null ||
       style.backgroundImage !== "none"
     ) {
       return true;
@@ -279,23 +368,66 @@ function covered(element: Element, slide: Element): boolean {
   return false;
 }
 
-// The name of an element for the report: the name that the layout check
-// gives, or the start of its text for a part of a template, such as a
-// heading.
-function nameOf(element: Element): string {
-  const name = owner(element);
-  if (name !== null) {
-    return `the ${name}`;
+// The size of one user unit of the view box of an SVG element, in CSS pixels
+// of the slide. The font size of an SVG text is in user units. A scale of the
+// slide itself does not count, as it does not count for the font size of an
+// HTML text. The function returns 1 for an element with no known scale.
+function userScale(element: Element, slide: Element): number {
+  const matrix = (element as SVGGraphicsElement).getScreenCTM?.();
+  const width = (slide as HTMLElement).offsetWidth;
+  if (!matrix || !width) {
+    return 1;
   }
-  const text = (element.textContent ?? "").replace(/\s+/g, " ").trim();
-  return `the text “${text.length > 30 ? `${text.slice(0, 30)}…` : text}”`;
+  const unit = Math.sqrt(Math.abs(matrix.a * matrix.d - matrix.b * matrix.c));
+  const zoom = slide.getBoundingClientRect().width / width;
+  return unit / zoom || 1;
 }
 
-// Return the name of each element of a slide whose text has less than its
-// minimum contrast on the background of the slide. A slide with no
-// `background` option returns no name. A text that does not show, and a text
-// on a background of its own, are not in the result.
-export function measure(slide: Element): string[] {
+// The name of an element for the report: the name that the layout check
+// gives, or the start of its text for a part of a template, such as the name
+// of the deck in the title bar.
+function nameOf(element: Element): Measured {
+  const name = owner(element);
+  if (name !== null) {
+    return { name: `the ${name}`, owned: true };
+  }
+  const text = words(element).replace(/\s+/g, " ").trim();
+  return {
+    name: `the text “${text.length > 30 ? `${text.slice(0, 30)}…` : text}”`,
+    owned: false,
+  };
+}
+
+// The share of the color of a text that shows: the product of the `opacity`
+// and of each `opacity()` term of the `filter` of the element and of each
+// ancestor below the slide. `checkVisibility` sees only an opacity of 0, and
+// the style sheet writes `set: [opacity: x]` as `filter: opacity()`.
+function shown(element: Element, slide: Element): number {
+  let product = 1;
+  for (
+    let node: Element | null = element;
+    node !== null && node !== slide;
+    node = node.parentElement
+  ) {
+    const style = getComputedStyle(node);
+    product *= Number(style.opacity);
+    for (const term of style.filter.matchAll(
+      /opacity\(\s*([\d.]+)(%?)\s*\)/g,
+    )) {
+      const amount = Number(term[1]) / (term[2] === "%" ? 100 : 1);
+      product *= Math.min(1, amount);
+    }
+  }
+  return product;
+}
+
+// Return the name of each text of a slide that has less than its minimum
+// contrast on the background of the slide. Two texts of one element have the
+// same name. A slide with no `background` option returns no name. A text that
+// does not show, such as a text with a transparent color, a text that only a
+// screen reader reads, and a text on a background of its own, are not in the
+// result. A text with a color that does not resolve is in the result.
+export function measure(slide: Element): Measured[] {
   const background = slide.querySelector(":scope > .slide-background");
   const area = slide.getBoundingClientRect();
   if (background === null || area.width === 0 || area.height === 0) {
@@ -309,11 +441,15 @@ export function measure(slide: Element): string[] {
   if (context === null) {
     return [];
   }
-  context.fillStyle = base(slide);
+  const pixel = document.createElement("canvas");
+  pixel.width = 1;
+  pixel.height = 1;
+  const probe = pixel.getContext("2d", { willReadFrequently: true });
+  context.fillStyle = base(slide, probe);
   context.fillRect(0, 0, canvas.width, canvas.height);
-  draw(context, background, canvas.width, canvas.height);
+  draw(context, background, canvas.width, canvas.height, probe);
 
-  const names: string[] = [];
+  const texts: Measured[] = [];
   const range = document.createRange();
   const walker = document.createTreeWalker(slide, NodeFilter.SHOW_TEXT);
   for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
@@ -322,22 +458,33 @@ export function measure(slide: Element): string[] {
       element === null ||
       (node.textContent ?? "").trim() === "" ||
       background.contains(element) ||
-      element.closest(".slide-hidden-heading") !== null ||
       element.checkVisibility?.({
         opacityProperty: true,
         visibilityProperty: true,
       }) === false ||
-      covered(element, slide)
+      unseen(element) ||
+      covered(element, slide, probe)
     ) {
       continue;
     }
     const style = getComputedStyle(element);
-    const color = parseColor(style.color);
-    if (color === null) {
+    // SVG text paints with `fill`, and not with `color`.
+    const svg = element instanceof SVGElement;
+    if (svg && (style.fill === "none" || style.fill.startsWith("url("))) {
+      continue;
+    }
+    const color = resolveColor(svg ? style.fill : style.color, probe);
+    if (color !== null && svg) {
+      color.alpha *= alpha(style.fillOpacity);
+    }
+    if (color !== null) {
+      color.alpha *= shown(element, slide);
+    }
+    if (color !== null && color.alpha === 0) {
       continue;
     }
     const least = minimum(
-      Number.parseFloat(style.fontSize),
+      Number.parseFloat(style.fontSize) * (svg ? userScale(element, slide) : 1),
       Number(style.fontWeight),
     );
     range.selectNodeContents(node);
@@ -355,18 +502,20 @@ export function measure(slide: Element): string[] {
       if (right <= left || bottom <= top) {
         return false;
       }
+      if (color === null) {
+        return true;
+      }
       const pixels = context.getImageData(
         left,
         top,
         right - left,
         bottom - top,
       ).data;
-      return lowest(color.rgb, pixels) < least;
+      return lowest(color.rgb, pixels, color.alpha) < least;
     });
-    const name = nameOf(element);
-    if (failed && !names.includes(name)) {
-      names.push(name);
+    if (failed) {
+      texts.push(nameOf(element));
     }
   }
-  return names;
+  return texts;
 }

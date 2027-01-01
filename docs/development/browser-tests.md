@@ -1,4 +1,4 @@
-# The browser tests
+# Browser tests
 
 The tests of `test/e2e/` render a deck to an HTML file, open the file in Chromium, and
 operate the presenter as a user does. They press keys, click, tap, swipe, read computed
@@ -14,15 +14,16 @@ mix test --only e2e
 `mix test` excludes these tests, because they need Node, the Playwright driver and a
 browser. A test renders each example deck, and two of them draw a graph, so the browser
 tests also need Graphviz and D2. `graph-tools.md` tells how to install them. `playwright_ex` is the Elixir client, and it starts the driver of
-`node_modules/playwright`, which `package.json` pins. `Expresso.E2E` in `test/support/`
-is the case template. It starts one browser for each module and a new context for each
-test, and it gives the helpers, such as `press/2`, `position/1`, `pause_animations/3` and
-`pdf_pages/1`.
+`node_modules/playwright`, which `package.json` pins.
+
+`Expresso.E2E` in `test/support/` is the case template, and it holds the helpers. Each test
+gets a new page, and `@tag Test.use(...)` changes the options of its context. A failed test
+keeps its trace in `test-results/`, and `npx playwright show-trace <path>` opens it.
 
 With motion, a key press can return before the presenter shows the change. The presenter
 changes the slide inside `document.startViewTransition`, and the browser runs that update
 later. On a slow computer, the update can come more than a second later. An example is a
-run of `mix check` that builds the release at the same time. The browser can also stop for
+run of `mix check`, which runs its other tools at the same time. The browser can also stop for
 some seconds while a change runs. Therefore a test with motion waits for a condition, and
 not for a time:
 
@@ -45,9 +46,35 @@ of the container. Without the variable, Playwright uses its own browser:
 npx playwright install --only-shell chromium
 ```
 
+The tests of the check and of the export start Chrome through `Expresso.Check.Browser`,
+with its sandbox. The hook and the workflow set `EXPRESSO_NO_SANDBOX=1`, because the
+container runs as root and the runner limits user namespaces. On a normal computer, leave
+the variable unset. The browser tests that use Playwright do not read this variable.
+
 The workflow runs the same command in `.github/actions/setup-playwright`, and a cache
 keeps the browser from one run to the next. The runner image already has each system
 library of the headless browser, so the workflow does not use `--with-deps`.
+
+## Native theme of the browser
+
+Two tests of `test/e2e/forced_colors_test.exs` measure the icons of the audio controls in
+forced colors. Their result depends on the native theme of Chromium. On macOS, the native
+theme is the appearance of the system.
+
+In forced colors, Chromium inverts the icons of the audio controls when its native theme
+is dark. The icons then have the color of the canvas, and the two tests fail. A test can
+set the color scheme of a page, but it cannot set the native theme.
+
+- The two tests do not run while macOS is in the dark appearance. The result of the run
+  shows them as skipped. `Expresso.E2E.dark_native_theme/0` returns the reason.
+- To run the two tests on a Mac, select the light appearance in the System Settings.
+- The browser argument `--force-dark-mode` makes the native theme dark on each computer.
+  No argument makes it light.
+- On Linux, the function makes no check. The runner of the workflow has a light native
+  theme, so the two tests run there.
+
+The section "Native theme and the audio controls" of `docs/accessibility-preferences.md`
+records the measurement.
 
 ## Look at a deck
 
@@ -82,7 +109,9 @@ mix expresso examples/dsl_deck.exs --watch
 The browser tests cover the behavior of the presenter. Add a test to `test/e2e/` for a
 new behavior. A look at the slides is still necessary after a change to
 `assets/style.css`. `?check` in the address finds an element past an edge of the window,
-a line of code that breaks, and small text in a chart or a diagram. `test/e2e/layout_check_test.exs` runs it on
+a line of code that breaks, an element under the slide number, and small text in a chart,
+a diagram or a tree.
+`test/e2e/layout_check_test.exs` runs it on
 `examples/line4/line4.exs` at 1920 × 1080, and on each example deck of the GIFs at
 1280 × 720. `mix expresso deck.exs --check=a11y` runs the layout check and axe-core on a
 deck with no window, and `test/e2e/check_test.exs` tests it. `test/e2e/export_test.exs`
@@ -123,7 +152,6 @@ await browser.close();
 
 Look at these cases after a change to the theme or to the presenter:
 
-- A deck with no slide. Each key must give no error in the console.
 - A word that is longer than the slide. The document must not become wider than the
   screen, and `document.documentElement.scrollWidth` gives that answer.
 - A heading of many words, and a slide of many elements.

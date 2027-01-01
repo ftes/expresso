@@ -12,7 +12,6 @@ erl_crash.dump
 .direnv
 .nix-hex
 .nix-mix
-burrito_out
 
 # the tools for the presenter script
 node_modules/
@@ -27,3 +26,10 @@ node_modules/
 # makes when it compiles in dev and in test
 /priv/lib/
 /tools/**/.Elixir.*.zig
+
+# the traces and the screenshots of the failed browser tests
+/test-results/
+
+# the output of StrykerJS, see docs/development/presenter-script.md
+/.stryker-tmp/
+/reports/

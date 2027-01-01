@@ -5,7 +5,7 @@ import {
   left,
   pace,
   position,
-  SLACK,
+  slack,
   talkLength,
 } from "../src/speaker.ts";
 import { deckOf } from "./decks.ts";
@@ -75,6 +75,18 @@ test("talkLength ignores a parameter that is not a positive number", () => {
   }
 });
 
+test("talkLength accepts the minutes from one second to 10000 minutes", () => {
+  assert.equal(talkLength(null, String(1 / 60)), 1000);
+  assert.equal(talkLength(null, "10000"), 10_000 * 60_000);
+});
+
+test("talkLength ignores a parameter outside the range of minutes", () => {
+  for (const value of ["1e-300", "0.01", "10001", "1e9", "1e300"]) {
+    assert.equal(talkLength(null, value), null, value);
+    assert.equal(talkLength(20 * 60_000, value), 20 * 60_000, value);
+  }
+});
+
 test("left gives the time left, up to the next full second", () => {
   assert.equal(left(0, 600_000), "10:00 left");
   assert.equal(left(210_500, 600_000), "6:30 left");
@@ -86,13 +98,36 @@ test("left gives the time after the end of the talk", () => {
   assert.equal(left(690_000, 600_000), "+1:30 over");
 });
 
-test("pace is on until more than one minute behind the part of the deck", () => {
+test("slack is one tenth of the talk, and one minute at most", () => {
+  assert.equal(slack(5 * 60_000), 30_000);
+  assert.equal(slack(10 * 60_000), 60_000);
+  assert.equal(slack(45 * 60_000), 60_000);
+});
+
+test("pace is on until more than the slack behind the part of the deck", () => {
   // Half of the deck is done after half of the time, and after one more minute.
   assert.equal(pace(300_000, 600_000, 0.5), "on");
-  assert.equal(pace(300_000 + SLACK, 600_000, 0.5), "on");
-  assert.equal(pace(300_000 + SLACK + 1, 600_000, 0.5), "behind");
+  assert.equal(pace(360_000, 600_000, 0.5), "on");
+  assert.equal(pace(360_001, 600_000, 0.5), "behind");
   // A speaker who is ahead is on pace.
   assert.equal(pace(60_000, 600_000, 0.9), "on");
+});
+
+test("pace has a slack of half a minute in a talk of five minutes", () => {
+  assert.equal(pace(180_000, 300_000, 0.5), "on");
+  assert.equal(pace(180_001, 300_000, 0.5), "behind");
+});
+
+test("pace is on for a speaker who follows a plan with a long step", () => {
+  // A talk of 10 minutes: one step of 5 minutes, and nine steps of 5 minutes
+  // together. `Expresso.Steps` gives the planned end of each step as `done`.
+  const long = 0.5;
+  const short = 0.5556;
+  assert.equal(pace(120_000, 600_000, long), "on");
+  assert.equal(pace(300_000, 600_000, short), "on");
+  assert.equal(pace(570_000, 600_000, 1), "on");
+  // The long step ends at 5:00, so the speaker is behind from 6:00.
+  assert.equal(pace(360_001, 600_000, long), "behind");
 });
 
 test("pace is over after the end of the time", () => {

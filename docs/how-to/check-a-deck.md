@@ -13,12 +13,12 @@ more tools:
 | Command | Checks | Needs |
 | --- | --- | --- |
 | `mix expresso deck.exs --check` | The render, the contrast of the theme, and the text for a screen reader | Nothing |
-| `mix expresso deck.exs --check=layout` | Each element in the window, and each line of code on one line. The text of each chart and diagram at 1/60 of the window height or more. The check measures each step at 1920 × 1080. | Chrome or Chromium |
+| `mix expresso deck.exs --check=layout` | Each element in the window, and each line of code on one line. No element under the slide number. The text of each chart, diagram and tree at 1/60 of the window height or more. The check measures each step at 1920 × 1080. | Chrome or Chromium |
 | `mix expresso deck.exs --check=a11y` | The rules of axe-core at each step, and in the menu, the list of keys, the overview and the handout view | Chrome or Chromium, and axe-core |
 | `mix expresso deck.exs --check=browser` | The checks of `--check=a11y`, and the keys of the presenter: each step, each view, the focus and the errors of the script | Node, Playwright, axe-core, and the Hex package `playwright_ex` |
 
 Start with `--check`. Install the tools of a higher level when the deck is ready for the
-talk. The binary takes the same options, such as `expresso deck.exs --check=a11y`.
+talk.
 
 ## Run the check with no tool
 
@@ -53,13 +53,11 @@ not need a `node_modules`, so a Mix project that has no npm packages can use the
    mix expresso --install-check-tools
    ```
 
-   With the binary, run `expresso --install-check-tools`.
-
 3. In a Mix project, add the Hex package `playwright_ex` to the deps in `mix.exs`. Only
-   `--check=browser` needs it, and the binary holds it:
+   `--check=browser` needs it:
 
    ```elixir
-   {:playwright_ex, "~> 0.14", only: :dev, runtime: false}
+   {:playwright, "~> 1.66.0", hex: :playwright_ex, only: :dev, runtime: false}
    ```
 
    Then run `mix deps.get`.
@@ -111,9 +109,10 @@ give its size with `--size`:
 mix expresso deck.exs --check=layout --size 1920x1080 --size 1024x768
 ```
 
-A problem of one size names it, such as `Slide 1 “wide”, step 1 (1024 × 768): …`. A slide
-grows with the page, so only the proportions of a size change the layout. 1280 × 720 thus
-gives the same result as 1920 × 1080.
+A problem of one size names it, such as `Slide 1 “wide”, step 1 (1024 × 768): …`. A page that
+is larger than 1280 × 720 gives a slide more room, so give the size of the screen. In a deck
+with [`scale :fit`](../reference/scale-option.md), only the proportions of a size change the
+layout. 1280 × 720 then gives the same result as 1920 × 1080.
 
 ## Install axe-core for the accessibility check
 
@@ -160,10 +159,11 @@ install them in the directory of the deck in place of that, do these steps:
 4. In a Mix project, add the Hex package `playwright_ex` to the deps in `mix.exs`:
 
    ```elixir
-   {:playwright_ex, "~> 0.14", only: :dev, runtime: false}
+   {:playwright, "~> 1.66.0", hex: :playwright_ex, only: :dev, runtime: false}
    ```
 
-   Then run `mix deps.get`. The binary holds this package, so the binary needs no step 4.
+   Then run `mix deps.get`. The version of `playwright_ex` follows the version of the npm
+   package `playwright`, so use the same minor version of the two, such as 1.66.
 
 5. Run the check:
 
@@ -204,7 +204,10 @@ end
 Examples.CheckDeck
 ```
 
-![A slide with the heading "The plan", two items, and a box of gray text on a gray background that is hard to read](https://raw.githubusercontent.com/rellen/expresso/media/check-deck.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/check-deck-dark.png">
+  <img alt="A slide with the heading &quot;The plan&quot;, two items, and a box of gray text on a gray background that is hard to read" src="https://raw.githubusercontent.com/rellen/expresso/media/check-deck.png">
+</picture>
 
 `--check=a11y` gives the low contrast as a problem, at the first step that has it:
 

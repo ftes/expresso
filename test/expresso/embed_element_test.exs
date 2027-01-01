@@ -96,10 +96,12 @@ defmodule Expresso.Element.EmbedTest do
       assert texts(address, ".embed-address") == ["https://example.com/a?b=c&d=e"]
     end
 
-    test "writes the width as a viewport unit, and the ratio" do
+    test "writes the width as a part of the slide, and the ratio" do
       [local, _address] = document() |> screen(".embed") |> Enum.to_list()
 
-      assert LazyHTML.attribute(local, "style") == ["--embed-width: 60vw; --embed-aspect: 4/3"]
+      assert LazyHTML.attribute(local, "style") == [
+               "--embed-width: calc(60 * var(--vw)); --embed-aspect: 4/3"
+             ]
     end
 
     test "a deck with no embed gets no block of sources" do

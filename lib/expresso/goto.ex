@@ -4,13 +4,16 @@ defmodule Expresso.Goto do
 
   The `goto` option of a text area, an image or an item takes a keyword list,
   such as `goto: [slide: 5]` or `goto: [slide: 5, step: 2]`. The slide is a
-  number or the name of a slide, such as `goto: [slide: "summary"]`. The
-  default step is 1. The render function of the element then puts its content
+  number or the name of a slide, such as `goto: [slide: "summary"]`. Without
+  a step, the link goes to the first step of the slide, which is step 0 for a
+  slide with a step 0. A `step` is 1 or more. The render function of the element then puts its content
   into a link:
 
   ```html
   <a class="goto" href="#5.2" data-link="0">
   ```
+
+  A link with no step has the address `#5`.
 
   `data-link` holds the number of the link in the deck. `json/1` returns the
   commands of each link, and the renderer writes them one time into the
@@ -51,13 +54,13 @@ defmodule Expresso.Goto do
   """
   @type t :: %__MODULE__{
           slide: pos_integer() | String.t(),
-          step: pos_integer(),
+          step: pos_integer() | nil,
           index: non_neg_integer() | nil,
           commands: [Expresso.Presenter.Definition.command()] | nil
         }
 
   @enforce_keys [:slide]
-  defstruct [:slide, :index, :commands, step: 1]
+  defstruct [:slide, :index, :commands, :step]
 
   @doc """
   Make a link from the value of the `goto` option
@@ -66,7 +69,7 @@ defmodule Expresso.Goto do
       {:ok, %Expresso.Goto{slide: 5, step: 2}}
 
       iex> Expresso.Goto.new(slide: "summary")
-      {:ok, %Expresso.Goto{slide: "summary", step: 1}}
+      {:ok, %Expresso.Goto{slide: "summary", step: nil}}
 
       iex> Expresso.Goto.new(slide: 0)
       {:error, "goto takes [slide: n] or [slide: n, step: n], with positive integers or the name of a slide"}
@@ -77,7 +80,7 @@ defmodule Expresso.Goto do
          [] <- Keyword.keys(value) -- [:slide, :step],
          slide when (is_integer(slide) and slide >= 1) or (is_binary(slide) and slide != "") <-
            value[:slide],
-         step when is_integer(step) and step >= 1 <- Keyword.get(value, :step, 1) do
+         step when is_nil(step) or (is_integer(step) and step >= 1) <- value[:step] do
       {:ok, %__MODULE__{slide: slide, step: step}}
     else
       _invalid ->
@@ -87,12 +90,15 @@ defmodule Expresso.Goto do
   end
 
   @doc """
-  Return the fragment of the address of a link, such as `#5.2`
+  Return the fragment of the address of a link, such as `#5.2`, or `#5` with no step
+
+  A fragment with no step goes to the first step of the slide.
 
   The browser follows this address when the program does not use the click,
   such as in the handout view.
   """
   @spec href(t()) :: String.t()
+  def href(%__MODULE__{slide: slide, step: nil}), do: "##{slide}"
   def href(%__MODULE__{slide: slide, step: step}), do: "##{slide}.#{step}"
 
   @doc """
@@ -109,7 +115,7 @@ defmodule Expresso.Goto do
         nil ->
           {:error, "goto names the slide #{slide}, and the deck has #{length(slides)} slides"}
 
-        {_name, max} when step > max ->
+        {_name, max} when is_integer(step) and step > max ->
           {:error,
            "goto names the step #{step} of the slide #{inspect_slide(slide)}, and it has #{max} steps"}
 
@@ -153,8 +159,8 @@ defmodule Expresso.Goto do
   """
   @spec resolve(Deck.t()) :: Deck.t()
   def resolve(%Deck{slides: slides} = deck) do
-    firsts = deck |> Steps.slides() |> Enum.map(& &1.first)
-    link = &commands(&1, &2, firsts, targets(slides))
+    places = deck |> Steps.slides() |> Enum.map(&{&1.first, &1.first_step})
+    link = &commands(&1, &2, places, targets(slides))
 
     {deck, _count} = Tree.map_reduce_deck(deck, 0, &resolve_one(&1, &2, link))
     deck
@@ -197,10 +203,11 @@ defmodule Expresso.Goto do
   @spec targets([Expresso.Slide.t()]) :: [{String.t() | nil, pos_integer()}]
   def targets(slides), do: Enum.map(slides, &{&1.name, Render.max_step(&1)})
 
-  defp commands(goto, number_of_link, firsts, slides) do
+  defp commands(goto, number_of_link, places, slides) do
     case check(goto, slides) do
       {:ok, number} ->
-        index = Enum.at(firsts, number - 1) + goto.step - 1
+        {first, first_step} = Enum.at(places, number - 1)
+        index = index(first, first_step, goto.step)
 
         %__MODULE__{
           goto
@@ -213,6 +220,10 @@ defmodule Expresso.Goto do
         raise ArgumentError, message
     end
   end
+
+  # With no step, the index of the first entry of the slide.
+  defp index(first, _first_step, nil), do: first
+  defp index(first, first_step, step), do: first + step - first_step
 
   # An element with the number and the commands of its link, and the number
   # of the next link.

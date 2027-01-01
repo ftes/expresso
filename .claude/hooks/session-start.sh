@@ -16,9 +16,9 @@ fi
 
 # Keep these versions in agreement with `.tool-versions` and with
 # `.github/workflows/check.yml`.
-OTP_VERSION="29.1"
+OTP_VERSION="29.2"
 ELIXIR_VERSION="1.20.5"
-NODE_VERSION="24.20.0"
+NODE_VERSION="24.22.3"
 ZIG_VERSION="0.16.0"
 
 # Keep this version in agreement with `.github/workflows/check.yml`.
@@ -94,8 +94,8 @@ fi
 export PATH="${NODE_DIR}/bin:${PATH}"
 
 # Zig. Zigler needs it to compile the GIF encoder of `tools/` in dev and in
-# test, and Burrito needs it for `mix release expresso_cli_app`. A failed
-# download gives a warning, and the hook continues. `mix compile` then fails.
+# test. A failed download gives a warning, and the hook continues. `mix compile`
+# then fails.
 #
 # The script of the workflow installs Zig. It downloads Zig from a community
 # mirror, and it makes sure of the SHA-256. `docs/development/ci.md` tells more in
@@ -103,7 +103,7 @@ export PATH="${NODE_DIR}/bin:${PATH}"
 repository="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 if [ "$("${ZIG_DIR}/zig" version 2>/dev/null || true)" != "${ZIG_VERSION}" ]; then
   if ! "${repository}/.github/actions/setup-zig/install.sh" "${ZIG_VERSION}" "${ZIG_DIR}"; then
-    echo "The hook did not get Zig ${ZIG_VERSION}. mix compile and the release tests need it." >&2
+    echo "The hook did not get Zig ${ZIG_VERSION}. mix compile needs it." >&2
   fi
 fi
 
@@ -159,6 +159,14 @@ if [ -x /opt/pw-browsers/chromium ]; then
   if [ -n "${CLAUDE_ENV_FILE:-}" ]; then
     echo 'export EXPRESSO_CHROMIUM="/opt/pw-browsers/chromium"' >> "${CLAUDE_ENV_FILE}"
   fi
+fi
+
+# The check and the export start Chrome with its sandbox. The container runs as
+# root, where the sandbox of Chrome cannot start, so the session opts out.
+# `docs/reference/check-option.md` gives the details.
+export EXPRESSO_NO_SANDBOX="1"
+if [ -n "${CLAUDE_ENV_FILE:-}" ]; then
+  echo 'export EXPRESSO_NO_SANDBOX="1"' >> "${CLAUDE_ENV_FILE}"
 fi
 
 cd "${CLAUDE_PROJECT_DIR:-.}"

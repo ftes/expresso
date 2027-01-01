@@ -1,11 +1,11 @@
-# The color preferences of a user, and the new criteria of WCAG 2.2
+# Color preferences of a user, and new criteria of WCAG 2.2
 
 This document records an investigation of a deck in forced colors, with the preference
 for more contrast, and against three criteria that WCAG 2.2 added. Issue #571 asked for
 it. The document gives the state on 2026-11-15, a proposal for each defect, and two
 questions for the maintainer. No code changed.
 
-## The method
+## Method
 
 The browser was Chromium 159 (headless shell), with a window of 1280 by 720 pixels.
 Playwright gave the browser the preference with the context option `forcedColors`, and
@@ -39,7 +39,8 @@ The method has these limits:
 - Nobody used a screen reader. The session has no NVDA and no VoiceOver.
 - The script measures a text inside an SVG shape against the slide, and not against the
   shape. The pictures gave the answer for such a text.
-- Firefox and Safari are not in the investigation.
+- Firefox and Safari are not in this first investigation. The last section gives a measurement
+  in Firefox. Safari is still not measured.
 
 ## Forced colors
 
@@ -65,7 +66,7 @@ correction.
 | A tree, a stat, a footnote, an icon | Each text and each line shows. |
 | A QR code | It keeps its black modules on its white square. |
 
-### The defects
+### Defects
 
 | Number | Part | What happens | Measurement |
 | --- | --- | --- | --- |
@@ -88,7 +89,7 @@ The rule that removes the `box-shadow` of the laser pointer also applies to the
 underline of the `highlight` state and to the cursor of the typewriter effect. The
 investigation did not measure these two.
 
-### The alternatives for the content of a slide
+### Alternatives for the content of a slide
 
 | Alternative | Effect | Cost |
 | --- | --- | --- |
@@ -105,7 +106,7 @@ the pen are parts of the presenter. They can use a color of the system, such as
 
 **Question 1 for the maintainer:** alternative A, B or C?
 
-## The preference for more contrast
+## Preference for more contrast
 
 `assets/style.css` has no rule for `prefers-contrast: more`, so the preference changes
 nothing.
@@ -134,7 +135,7 @@ The proposal has three parts:
 **Question 2 for the maintainer:** is this proposal correct, or does the preference stay
 with no effect?
 
-## The new criteria of WCAG 2.2
+## New criteria of WCAG 2.2
 
 | Criterion | Result | Measurement |
 | --- | --- | --- |
@@ -168,7 +169,7 @@ The investigation also found two facts that are not new criteria of WCAG 2.2:
 The last section of this document gives the results of issue #603 for the last two items,
 and for Firefox.
 
-## The plan for the tests
+## Plan for the tests
 
 The browser tests can keep the state known:
 
@@ -179,7 +180,7 @@ The browser tests can keep the state known:
    dimmed element is different from the current element.
 3. A test for the two controls of criterion 2.5.8 at the window size of the tests.
 
-## The issues
+## Issues
 
 The investigation gives four issues. Two of them wait for an answer to a question:
 
@@ -190,7 +191,7 @@ The investigation gives four issues. Two of them wait for an answer to a questio
 | Make the content of a slide readable in forced colors | F1, F2, F6, F7, F8 | Question 1. |
 | Give more contrast for `prefers-contrast: more` | The table of the roles | Question 2. |
 
-## The result
+## Result
 
 The maintainer answered the two questions on 2026-11-15:
 
@@ -229,9 +230,9 @@ pixels for a step row, in windows from 320 to 1920 pixels wide. The section abou
 criterion 2.5.8 has the correct text now. The change for issue #590 made the text of a
 slide smaller in a small window, and the parts of the presenter kept their size.
 
-Issue #609 settled the controls of a video in forced colors, which the section "The parts
+Issue #609 settled the controls of a video in forced colors, which the section "Parts
 that stay open" gives. The maintainer selected the documents, and not a change of the
-code. See "The controls in forced colors" in `docs/reference/video-element.md`, and "A
+code. See "Controls in forced colors" in `docs/reference/video-element.md`, and "A
 video in forced colors" in `docs/reference/accessibility.md`.
 
 Issue #607 gave the state `highlight` from an `on` entity a mark. The theme draws a bar in
@@ -240,12 +241,12 @@ colors, the bar has the color `CanvasText`, so it has 21:1 on the canvas. A part
 diagram, a part of a formula and a series of a chart get no bar, because a pseudo-element
 does not show in an SVG or in MathML. `docs/dim-state.md` gives the design.
 
-## The parts that the first investigation did not measure
+## Parts that the first investigation did not measure
 
 Issue #603 asked for a measurement of the parts that the first investigation left out. This
 section gives the state on 2026-11-16, before and after the change for the issue.
 
-### The method of the second measurement
+### Method of the second measurement
 
 The browser was Chromium 159 (headless shell), with a window of 1280 by 720 pixels, in four
 modes: the usual mode, forced colors with the light scheme, forced colors with the dark
@@ -256,7 +257,7 @@ the cursor of the typewriter effect come from a run with motion, during the typi
 The default theme is light. Two parts also used the theme `:dracula`, because a dark theme
 on a white canvas can give a different defect.
 
-### The results
+### Results
 
 | Part | Forced colors, light scheme | Forced colors, dark scheme | `prefers-contrast: more` |
 | --- | --- | --- | --- |
@@ -270,7 +271,7 @@ on a white canvas can give a different defect.
 | A `video` element with controls | The browser draws the controls on a white panel under the picture. | The same white panel. The time and the track of the controls do not show. | No change. |
 | A table | Each text has 21:1. The lines between the rows have the color `CanvasText`. | The same. | The caption has 7:1, and each other text has 21:1. |
 | The notes of the speaker view | Each text has 21:1. A link has `LinkText` with 14:1, and an underline. | Each text has 21:1. A link has 19.6:1. | Each text has 21:1. |
-| Firefox | Not measured. | Not measured. | Not measured. |
+| Firefox | Not measured here. See "Firefox" at the end of this document. | The same. | The same. |
 
 These results need an explanation:
 
@@ -291,10 +292,10 @@ These results need an explanation:
 - **A video element.** A page with no style sheet gives the same white panel in Chromium,
   so the defect is in the browser. Neither `color-scheme` nor `forced-color-adjust` on the
   `video` element changes it. A video without controls has no panel.
-- **Firefox.** This session has only Chromium, and the task did not allow an install. It is
-  still not known if the Playwright option `forcedColors` has an effect in Firefox.
+- **Firefox.** This session had only Chromium, and the task did not allow an install. Issue
+  #610 later measured Firefox. See "Firefox" at the end of this document.
 
-### The change
+### Change
 
 | Part | Change |
 | --- | --- |
@@ -307,16 +308,205 @@ These results need an explanation:
 A browser test for each change is in `test/e2e/forced_colors_test.exs`, and it fails
 without the change.
 
-### The parts that stay open
+### Parts that stay open
 
 - **The controls of a video in forced colors.** The defect is in Chromium. A follow-up can
   report it to Chromium, or a deck can show its video without controls. Issue #609 settled
-  it with the documents. See "The result".
+  it with the documents. See "Result".
 - **The edge of an embed in forced colors.** The text of the page is readable, but the
   reader cannot see the area of the frame. A plate, as for an image, or an outline needs a
   decision, because the page in the frame takes the colors of the system. Issue #608 later
-  gave the frame an outline. See "The change".
+  gave the frame an outline. See "Change".
 - **The state `highlight` from an `on` entity.** The compiler accepts it, and it has no
-  effect in each mode. Issue #607 later gave it a bar. See "The result".
-- **Firefox.** A session with Firefox can run the script of the first investigation and the
-  measurements of this section.
+  effect in each mode. Issue #607 later gave it a bar. See "Result".
+- **Firefox.** Issue #610 measured it. See "Firefox" at the end of this document.
+
+## Native theme and the audio controls
+
+This section gives the state on 2026-11-27. The two browser tests of the audio buttons
+failed on a Mac in some runs, and this measurement found the cause. Only the tests and
+the documents changed.
+
+### Method of the third measurement
+
+The browsers were Chromium 159 (headless shell) and Chromium 151 (full), on macOS, with the
+Playwright option `forcedColors`. Each measurement used a new page. A script counted the
+pixels of the play button, of the volume button and of the menu button that have a contrast
+of 3:1 or more with the color behind them.
+
+The native theme of Chromium is not the color scheme of the page. On macOS, it is the
+appearance of the system. The browser argument `--force-dark-mode` makes it dark on each
+computer, and no argument makes it light. Playwright sets the color scheme of the page,
+but not the native theme.
+
+### Results of the third measurement
+
+In forced colors, Chromium inverts the icons of the audio controls when its native theme
+is dark. The two browsers agree.
+
+| Native theme | Scheme of the user | Icons with `color-scheme: light dark` | Icons with `color-scheme: only light` and `forced-color-adjust: none` |
+| --- | --- | --- | --- |
+| Light | Light | They show. | They show. |
+| Light | Dark | They show. | They have the color of the canvas. |
+| Dark | Light | They have the color of the canvas. | They have the color of the canvas. |
+| Dark | Dark | They have the color of the canvas. | They show. |
+
+- The rule of the change for #603, `color-scheme: light dark`, is correct only for a light
+  native theme. The measurement for #603 used only a light native theme.
+- No rule of the style sheet made the icons show in each of the four combinations.
+- A `background-image` behind the buttons has no effect. A `background-color` with
+  `forced-color-adjust: none` also has no effect. The area of the controls keeps the color
+  of the canvas.
+- The time of the audio element shows in each combination.
+- Without forced colors, the native theme has no effect on the icons.
+
+### What the measurement does not tell
+
+Each measurement used the Playwright option `forcedColors`, which only imitates the mode.
+For a real user, Chromium turns on forced colors only on Windows, when the user selects a
+high contrast theme. macOS and Linux have no such mode in Chromium. Thus a user of
+Chromium or Edge on Windows is the reader that this defect can affect, and nobody measured
+that system.
+
+It is not known which of the four combinations that user can have. If the theme of the
+Windows apps and the high contrast theme are independent, each combination is possible. A
+user with a dark native theme then cannot see the icons of the buttons.
+
+### Change to the tests
+
+The two tests of the audio buttons in `test/e2e/forced_colors_test.exs` do not run while
+macOS is in the dark appearance. `Expresso.E2E.dark_native_theme/0` returns the reason, and
+the result of the run shows the two tests as skipped. The style sheet did not change.
+"Native theme of the browser" in `docs/development/browser-tests.md` tells how to run them.
+
+## Firefox
+
+Issue #610 asked for the measurements of the first investigation and of issue #603 in
+Firefox. This section gives the state on 2026-12-16. Only this document changed.
+
+### Method of the Firefox measurement
+
+The browser was Firefox 159, which Playwright 1.65.2 starts, on macOS. The window was 1280
+by 720 pixels. Each measurement used a new page.
+
+First, a test page found out if the context option `forcedColors` has an effect in Firefox.
+It has an effect:
+
+- `matchMedia('(forced-colors: active)').matches` is true.
+- The computed color of a text with the color `rgb(255, 204, 0)` becomes `rgb(0, 0, 0)`.
+- The background color `rgb(51, 102, 153)` of the page becomes `rgb(255, 255, 255)`.
+- A `box-shadow` becomes `none`, and a border color becomes `rgb(0, 0, 0)`.
+
+The option `colorScheme` has no effect on these colors in Firefox. With `dark`, the canvas
+is still white and the text is still black. Chromium gives a black canvas and white text.
+Thus the two schemes of the Playwright option give one measurement in Firefox, and the
+columns for the light and the dark scheme below are the same.
+
+The measurements used five modes: the usual mode, forced colors with the light scheme,
+forced colors with the dark scheme, `prefers-contrast: more`, and the two options together.
+A script went through each step of 10 decks and read the color of each text and the
+background behind it. The decks were `examples/dsl_deck.exs`, `examples/demo.exs`, and
+eight decks of `examples/animations/`: a chart, the dim state, the colors of code, a
+formula with parts, a Mermaid diagram, a background, the typewriter effect and speaker
+notes. A second script measured each part of the list of issue #603 with the same
+selectors as `test/e2e/forced_colors_test.exs`. It also made a picture of each part.
+
+### Results of the Firefox measurement
+
+In forced colors, the results are the same with the light and the dark scheme.
+
+| Part | Result in Firefox |
+| --- | --- |
+| The contrast of each text | No text of the 10 decks is under 4.5:1. Each text of `dsl_deck.exs` and `demo.exs` has 21:1. The lowest value is 5.93:1, in the deck of a formula with parts, and the usual mode gives the same value. The picture of the Mermaid diagram shows each box, each label and each arrow. |
+| A chart | The chart has a white plate and `forced-color-adjust: none`. Its 13 texts have 7.0:1 or more. With the theme `:dracula`, the plate has the background color of the theme and the 13 texts have 7.2:1 or more. |
+| A diagram, an image and a formula with a part | Each one has a white plate and `forced-color-adjust: none`. |
+| The dim state | A dimmed line of code and a dimmed box of a tree have an opacity of 0.6. The line and the box in focus have an opacity of 1. |
+| The progress bar | It has the color `CanvasText`, with 21:1 on the canvas. |
+| The laser pointer | The dot has the system color `Highlight`, which is `rgb(51, 153, 255)` in Firefox, with 2.9:1 on the canvas. Its ring of 2 pixels has the color `CanvasText`, with 21:1. The ring marks the edge, so the dot shows. |
+| The drawing | A line of the pen has 21:1. A line of the highlighter has the color `Highlight` and an opacity of 0.4, with 1.5:1. Chromium gives 2.1:1, and the usual mode gives 1.75:1. A highlighter lets the text under it show, so it needs no higher value. |
+| The bar of a code line in focus | The line in focus has a bar of 7.2 pixels in the color `CanvasText`. The other lines have a bar with an opacity of 0, and they dim. |
+| The state `highlight` from an `on` entity | Each of the text, the item, the row of a table, the code and the footnote has the bar in the color `CanvasText` at its step. |
+| The cursor of the typewriter effect | The last shown character has a border of 3 pixels in `CanvasText`, and a margin of -3 pixels. No other character has a border. |
+| An `audio` element with controls | The icons of the play button, the volume button and the menu button show, with the light theme and with the theme `:dracula`. The picture shows them in black on white. |
+| A `video` element with controls | Firefox draws the controls on a light, translucent panel at the bottom of the picture, and its icons and its track show. The defect that Chromium has, from issue #609, is not in Firefox. |
+| An `embed` | The frame has an outline of 1 pixel in `CanvasText`. |
+| A table | Each of the 10 texts has 21:1. The lines between the rows have the color `CanvasText`. |
+| The speaker view | Each text has 21:1. |
+| `prefers-contrast: more` | The query is true in Firefox. Each text of the 10 decks has 7.0:1 or more, and the progress bar has 7.1:1. |
+| `prefers-contrast: more` with forced colors | The forced colors win, and the results are the same as for forced colors alone. |
+
+### Defects
+
+The measurement found no defect of the deck in Firefox. It opened no issue.
+
+### What the measurement does not tell
+
+- The Playwright option imitates the mode. A user of Firefox on Windows gets forced colors
+  from a high contrast theme, with the colors of that theme. A theme can have colors such
+  as yellow on black. A person with such a system must test this case.
+- Firefox on macOS and on Linux has forced colors only if the user sets the option of
+  colors of the page to always use the colors of the system. Nobody tested that path.
+- The measurement did not change the appearance of macOS. The test of the audio controls
+  in Chromium depends on it, as "Native theme and the audio controls" tells. Firefox draws
+  its own controls, and the measurement found no such dependence, but it tried only one
+  appearance.
+- The measurement used no screen reader and no Safari. Issue #604 holds these parts.
+
+## Safari
+
+Issue #604 asks for four examinations. This section gives the result of one part only:
+step 3, "Safari with no screen reader". It gives the state on 2026-12-16. Only this document
+changed.
+
+### What the examination used
+
+The examination did not use Safari. It used the WebKit browser of Playwright 1.65.2 (WebKit
+27.2) on macOS. This browser has the engine of Safari, but it is not Safari. It has no
+user interface of Safari, no setting of Safari, no setting of macOS for the user, and no
+VoiceOver. Thus a result here tells what the engine does. It does not tell what Safari does.
+
+The window was 1280 by 720 pixels. The same script ran in Chromium 159, and the pictures
+of the two browsers were compared. A second script paused the animations of a view
+transition at a known time and read the computed styles of its parts.
+
+The decks were `examples/dsl_deck.exs` and `examples/demo.exs`. Neither deck has a morph
+or a video. Thus the examination also used these decks of `examples/animations/`: `morph`,
+`morph_code`, `morph_key`, `transition_fade`, `transition_slide`, `transition_zoom`,
+`transition_none`, `transition_custom`, `transition_override`, `speaker_notes`, `video`,
+`video_controls`, `video_captions`, `video_external` and `video_at`.
+
+### Results of the Safari examination
+
+| Part | Result in WebKit |
+| --- | --- |
+| Each step of the two decks | The presenter goes through the 31 steps of `dsl_deck.exs` and the 5 steps of `demo.exs`, in the same sequence as in Chromium. The page has no error and no warning in the console. After each change has ended, each picture differs from the picture of Chromium by 2 to 4 percent of the pixel values, because of the fonts and the anti-aliasing. One difference is in the next row. |
+| A table that shows its rows one by one | At the step before the first row, Chromium and Firefox draw the lines between the rows that are not shown. WebKit does not draw them. The computed styles of the rows are the same in the three browsers. Defect 1 below, issue #770. |
+| The transitions `fade`, `slide`, `zoom`, a custom transition and `none` | `document.startViewTransition` exists, and each transition runs 400 ms. The computed opacity, transform and clip path of `::view-transition-old(slide)` and of `::view-transition-new(slide)` at 100 ms are the same as in Chromium, to the fourth digit. A transition set for one slide overrides the transition of the deck, as in Chromium. |
+| The pictures of a transition before its end | They differ from Chromium. In WebKit, a picture of a paused `slide` transition shows the new slide in the middle of the page and not outside it. A page of three lines, with no part of Expresso, shows a difference in the same direction. Thus the cause is probably the engine or the screenshot, not the deck. The examination cannot tell what a user sees in Safari. A person must watch it. |
+| The morph | The presenter names the same groups as in Chromium: 2 for `morph`, 1 for `morph_key` and 11 for `morph_code`. The end state is the same as in Chromium. The same remark applies to the pictures of the movement. |
+| A video | The browser plays the WebM clip with the codecs VP8 and VP9. A video with the data in the document and a video with `external true` both play, and the time advances. A video with `at 2` is hidden and paused before its step, plays at its step, pauses when the user goes back, and plays again. These states are the same as in Chromium. The controls of WebKit show, and the captions of `video_captions` show above them. |
+| The speaker view | The key `s` opens the second window, and the two windows keep the same step in both directions, for each of 3 decks. The window shows the notes, the time and the position as in Chromium. The two pictures differ by 3 percent of the pixel values. |
+| Print | With `emulateMedia({ media: "print" })`, the three browsers give the same pages: one page of 1280 by 720 pixels for each step, no progress bar, and the poster in place of a video. Each picture differs by 2 to 4 percent. |
+
+### Defects
+
+The examination found one defect of low priority, and no other defect.
+
+1. Before its first row shows, a table in Chromium and in Firefox draws the lines of the
+   rows that are not shown. A viewer sees empty rows. WebKit does not draw these lines.
+   Issue #770 holds this defect.
+
+### What the examination does not tell
+
+- Playwright WebKit is not Safari. Safari has other defaults for the pop-up window of the
+  speaker view, for the autoplay of a video, and for a document that opens with a `file:`
+  address. The examination could not test these.
+- The pictures of a view transition in WebKit do not show a movement. A person must watch
+  the transitions and the morph in Safari.
+- `page.pdf` works in Chromium only. The examination of the print used the print media and
+  screenshots. It did not use the print dialog or the PDF of Safari. The breaks of the
+  pages, and the sizes of the page and the margin, are not tested.
+- The examination used no screen reader. The two parts with VoiceOver and with NVDA of issue
+  #604 stay open.
+- The examination did not use a high contrast theme of Windows. That part of issue #604
+  stays open.

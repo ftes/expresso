@@ -59,7 +59,10 @@ end
 Examples.Icon
 ```
 
-![Four icons show one at a time, and a line of text holds two small icons](https://raw.githubusercontent.com/rellen/expresso/media/icon.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/icon-dark.gif">
+  <img alt="Four icons show one at a time, and a line of text holds two small icons" src="https://raw.githubusercontent.com/rellen/expresso/media/icon.gif">
+</picture>
 
 Find the name of an icon at [lucide.dev/icons](https://lucide.dev/icons). A name that no icon
 has is an error, and the message gives three names that are near.

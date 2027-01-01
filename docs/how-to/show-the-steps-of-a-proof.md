@@ -4,14 +4,17 @@ This guide shows how to animate a proof one step at a time, with each step of ea
 β-reduction. The example is the proof that the Y combinator returns a fix point: `Y g` is
 equal to `g (Y g)`.
 
-![The proof that Y g is a fix point of g, one step at a time](https://raw.githubusercontent.com/rellen/expresso/media/y-combinator.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/y-combinator-dark.gif">
+  <img alt="The proof that Y g is a fix point of g, one step at a time" src="https://raw.githubusercontent.com/rellen/expresso/media/y-combinator.gif">
+</picture>
 
 The proof is a `math` element with one `line` entity for the first line. A `rewrite` entity
 unfolds the definition of `Y`, a `reduce` entity makes each β-reduction, and a second
 `rewrite` folds the last line. You write no line after the first by hand. See
 [the math element](../reference/math-element.md#reduce-a-λ-term).
 
-## The steps of a reduction
+## Steps of a reduction
 
 A β-reduction replaces each bound variable in the body of a λ with the argument. A `reduce`
 shows it in four steps:
@@ -52,7 +55,7 @@ argument. Give that λ a different variable.
 A reduction and a rewrite give their parts colors themselves, so the deck needs no color of
 its own.
 
-## The example deck
+## Example deck
 
 ```elixir
 defmodule Examples.YCombinator do

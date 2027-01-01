@@ -1,4 +1,4 @@
-# The image element
+# `image` element
 
 The `image` element shows an image file. The document holds the file as a data URI, so the
 deck stays one file. With `external true`, the file stays next to the document.
@@ -15,12 +15,12 @@ end
 `Expresso.Builder` takes the same options, such as
 `image("logo.png", alt: "The logo of the project", width: "40%")`.
 
-## The options
+## Options
 
 | Option | Value | Effect |
 | --- | --- | --- |
 | The first argument | The path of an `.avif`, `.gif`, `.jpeg`, `.jpg`, `.png`, `.svg` or `.webp` file | The image. A path is relative to [the root option](root-option.md) of the deck, or to the working directory of the command. |
-| `alt` | A string | The text of the image for a screen reader. Without it, the image is decorative, and the `alt` attribute is empty. |
+| `alt` | A string | The text of the image for a screen reader. Without it, or with an empty string, the image is decorative: the `alt` attribute is empty, and a screen reader skips the image. |
 | `width` | A CSS width, such as `"900px"` or `"60%"` | The width of the image. A percentage is a part of the slide width. The default is the natural width of the image. |
 | `external` | `true` or `false` | With `true`, the file stays next to the document, in place of a data URI in the document. The default is the `external` option of the deck, or `false`. See "A file next to the document". |
 | `goto` | A slide and a step, such as `[slide: 5]` or `[slide: "summary"]` | The option makes the element a link to that slide and step. See [the goto option](goto-option.md). |
@@ -80,13 +80,13 @@ file when it loads the document. An image in a data URI has no such attribute.
 A jump to a far slide before the browser is idle, such as from the menu, can show an image
 late, as a video can.
 
-## The width
+## Width
 
 | `width` | The image |
 | --- | --- |
-| None | The image takes its natural size. The theme makes it smaller when the slide is too small. |
-| A length, such as `"900px"` | The image takes that width. In a window that is smaller than 1280 by 720 pixels, the width becomes smaller with the slide. See [The size of a slide](slide-size.md). |
-| A percentage, such as `"60%"` | The image takes that part of the slide width. The document writes `60vw`. |
+| None | The image takes its natural size. The theme makes it smaller when the slide is too small. The natural size does not follow [`scale :fit`](scale-option.md), so give an image of such a deck a width. |
+| A length, such as `"900px"` | The image takes that width. In a window that is smaller than 1280 by 720 pixels, the width becomes smaller with the slide. With `scale :fit`, it also becomes larger in a larger window. See [The size of a slide](slide-size.md). |
+| A percentage, such as `"60%"` | The image takes that part of the slide width. The document writes `calc(60 * var(--vw))`, and `--vw` is one percent of the slide width. |
 | A CSS function, such as `"calc(50% + 10px)"` | The value goes into the document as it is. |
 
 The width goes into the custom property `--image-width`, in the `style` attribute of the
@@ -112,6 +112,6 @@ An `.svg` file in an `image` is a picture: the theme cannot change its colors, a
 cannot show at steps. To show the parts of an SVG file at steps, use
 [the diagram element](diagram-element.md).
 
-## The watch mode
+## Watch mode
 
 The watch mode renders the deck again after a change to the image file.

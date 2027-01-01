@@ -66,6 +66,21 @@ defmodule Expresso.AccessibilityOptionsTest do
 
       assert LazyHTML.attribute(diagram, "role") == []
       assert LazyHTML.attribute(diagram, "aria-label") == []
+      assert LazyHTML.attribute(diagram, "aria-hidden") == []
+    end
+
+    test "with no text in it, the diagram is decorative, and it has no role and no name" do
+      for alt <- ["", " \n"] do
+        [diagram] =
+          [Builder.diagram("test/fixtures/flow.svg", alt: alt)]
+          |> render_elements()
+          |> screen(".diagram")
+          |> Enum.to_list()
+
+        assert LazyHTML.attribute(diagram, "aria-hidden") == ["true"]
+        assert LazyHTML.attribute(diagram, "role") == []
+        assert LazyHTML.attribute(diagram, "aria-label") == []
+      end
     end
   end
 

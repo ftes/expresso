@@ -69,6 +69,31 @@ defmodule Expresso.GuideCodeTest do
     assert [%{metadata: %{max_step: 4}}] = deck(code).slides
   end
 
+  test "the slide of the guide to notes gives the words before the first item their own step" do
+    [_first, code] = blocks("docs/how-to/write-notes-for-the-speaker.md")
+
+    [slide] =
+      deck("""
+      defmodule Expresso.GuideCodeTest.NoteBeforeTheFirstItem do
+        use Expresso
+        #{code}
+      end
+
+      Expresso.GuideCodeTest.NoteBeforeTheFirstItem
+      """).slides
+
+    assert Expresso.Overlay.Render.first_step(slide) == 1
+    assert slide.metadata.max_step == 4
+    assert Enum.map(Expresso.Element.Note.of_slide(slide), & &1.steps) == [[1], [2]]
+
+    assert [[2, 3, 4], [3, 4], [4]] =
+             for(
+               %Expresso.Element.Item{steps: steps} <-
+                 Expresso.Element.Tree.descendants(slide.elements),
+               do: steps
+             )
+  end
+
   @tag :tmp_dir
   test "the deck of the guide to code from the project of the deck renders from another directory",
        %{tmp_dir: tmp_dir} do

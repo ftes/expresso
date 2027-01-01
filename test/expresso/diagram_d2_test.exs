@@ -146,6 +146,41 @@ defmodule Expresso.Element.DiagramD2Test do
       assert error.message =~ "bad.d2:2"
     end
 
+    @tag :tmp_dir
+    test "a source with no graph stops the render with the name of the source", %{tmp_dir: dir} do
+      src = Path.join(dir, "empty.d2")
+
+      for source <- ["", " \n\n", "# a comment\n"] do
+        File.write!(src, source)
+
+        error = assert_raise ArgumentError, fn -> Diagram.get_assigns(Builder.diagram(src)) end
+        assert error.message =~ ~s(D2 did not draw the diagram "#{src}")
+        assert error.message =~ "the source is empty or holds no graph"
+      end
+    end
+
+    @tag :tmp_dir
+    test "a source with more than one board stops the render with the cause", %{tmp_dir: dir} do
+      src = Path.join(dir, "boards.d2")
+
+      for source <- [
+            "a -> b\nlayers: { x: { c -> d } }\n",
+            "a -> b\nscenarios: { x: { c -> d } }\n",
+            "a -> b\nsteps: { 1: { c -> d } }\n",
+            "layers: { x: { c -> d } }\n"
+          ] do
+        File.write!(src, source)
+
+        error = assert_raise ArgumentError, fn -> Diagram.get_assigns(Builder.diagram(src)) end
+
+        assert error.message =~
+                 ~s(D2 did not draw the diagram "#{src}", because its source has more than one board)
+
+        assert error.message =~ "no `layers`, `scenarios` or `steps`"
+        refute error.message =~ "empty"
+      end
+    end
+
     test "the fixture of the tests without D2 has the names of the source" do
       {_svg, names} = D2.draw!(@source, :elk)
       {_svg, fixture} = D2.name(@svg)

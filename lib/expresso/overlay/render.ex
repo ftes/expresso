@@ -21,6 +21,22 @@ defmodule Expresso.Overlay.Render do
   def max_step(%Slide{metadata: metadata}), do: (metadata || %{})[:max_step] || 1
 
   @doc """
+  Return the first step number of a slide
+
+  The transformer writes `first_step: 0` into the metadata of a slide that
+  opens with no child of `reveal`. Each other slide starts at step 1.
+  `docs/reveal-first-step.md` gives the rules.
+  """
+  @spec first_step(Slide.t()) :: 0 | 1
+  def first_step(%Slide{metadata: metadata}), do: (metadata || %{})[:first_step] || 1
+
+  @doc """
+  Return the steps of a slide, from its first step to its maximum step
+  """
+  @spec steps(Slide.t()) :: Range.t()
+  def steps(%Slide{} = slide), do: first_step(slide)..max_step(slide)//1
+
+  @doc """
   Write the identity of each element with an `on` entity
 
   The value goes into the `el` field of the element. It holds the number of
@@ -233,8 +249,9 @@ defmodule Expresso.Overlay.Render do
 
   defp reveals(slides) do
     max = slides |> Enum.map(&max_step/1) |> Enum.max(fn -> 1 end)
+    first = slides |> Enum.map(&first_step/1) |> Enum.min(fn -> 1 end)
 
-    for step <- 1..max//1 do
+    for step <- first..max//1 do
       "section[data-step=\"#{step}\"] [data-on~=\"#{step}\"] " <>
         "{ opacity: 1; visibility: visible; transition-delay: 0s; --shown: 1; " <>
         "animation-name: var(--enter-animation); }"
@@ -273,16 +290,20 @@ defmodule Expresso.Overlay.Render do
   # A value comes from the deck. The block is inside a `style` element, so the
   # function escapes `<`, and a value cannot close the element.
   #
+  # A length in a viewport unit is a part of the window of the slide, as
+  # `Expresso.Element.slide_viewport/1` tells.
+  #
   # With `scale`, a length in pixels follows the scale of the slide, as
   # `Expresso.Element.slide_pixels/1` tells. A part and a copy of a diagram
   # have no `scale`: a pixel of such a part is a unit of its SVG file, and
   # the browser already draws the file at the scale of the slide. A part of
   # a formula is in the MathML of the slide, so its pixels are CSS pixels,
   # and they follow the scale as each other length of the deck does.
-  defp css_value(value, true),
-    do: value |> to_string() |> Expresso.Element.slide_pixels() |> css_value(false)
-
-  defp css_value(value, false), do: value |> to_string() |> String.replace("<", "\\3c ")
+  defp css_value(value, scale) do
+    value = value |> to_string() |> Expresso.Element.slide_viewport()
+    value = if scale, do: Expresso.Element.slide_pixels(value), else: value
+    String.replace(value, "<", "\\3c ")
+  end
 
   # The on entities of a slide, each with the identity of its element and
   # the `scale` flag of its rule. The flag needs the parent of the element,

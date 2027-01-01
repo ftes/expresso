@@ -1,9 +1,10 @@
-# The overlay options
+# Overlay options
 
 These options animate the elements of a slide. An overlay divides a slide into steps. The
-first step is step 1. For the design, see [Overlays](../overlays.md).
+first step is step 1, or step 0 for a slide with a step 0. See [`reveal`](#reveal). For the
+design, see [Overlays](../overlays.md).
 
-## The forms of a step specification
+## Forms of a step specification
 
 `at` and `on` take the same forms.
 
@@ -18,7 +19,8 @@ first step is step 1. For the design, see [Overlays](../overlays.md).
 | `[2, from: 5]` | Step 2, and step 5 and each step after it. |
 
 Each slide has a counter that starts at 1. `:next` takes the current value of the counter,
-and then it adds 1 to the counter. `pause()` also adds 1 to the counter.
+and then it adds 1 to the counter. `pause()` also adds 1 to the counter. No form can name
+step 0, and `at 0` is an error. An element with no `at` option shows at step 0.
 
 ## `at`
 
@@ -26,7 +28,10 @@ The steps that show the element. The element fades in when the slide moves to on
 steps, and it fades out when the slide moves to a different step. An element without `at`
 shows at each step. A child shows only at the steps of its parent.
 
-![Elements that fade in at steps 2 and 3](https://raw.githubusercontent.com/rellen/expresso/media/overlay-at.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/overlay-at-dark.gif">
+  <img alt="Elements that fade in at steps 2 and 3" src="https://raw.githubusercontent.com/rellen/expresso/media/overlay-at.gif">
+</picture>
 
 ## `effect`
 
@@ -42,7 +47,7 @@ The way in which an element shows and hides at the steps of its `at` option.
 | `:fly_right` | The element fades in and moves right by 1rem to its place. |
 | `:wipe` | A clip opens the element from left to right. The element does not fade. |
 | `:blur` | The element fades in from a blur of 0.2rem to sharp. |
-| `:type` | The text of the element shows one character at a time. The element does not fade. See [The effect `:type`](#the-effect-type). |
+| `:type` | The text of the element shows one character at a time. The element does not fade. See [The effect `:type`](#effect-type). |
 
 An element, a slide and the deck take the option. An element uses the nearest value: its
 own value, then the value of the nearest parent, then the slide, then the deck. A list
@@ -56,14 +61,20 @@ has no result.
 
 The `css` option of the deck can give more effects. See [The css option](css-option.md).
 
-![Five boxes, each with a different effect](https://raw.githubusercontent.com/rellen/expresso/media/overlay-effects.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/overlay-effects-dark.gif">
+  <img alt="Five boxes, each with a different effect" src="https://raw.githubusercontent.com/rellen/expresso/media/overlay-effects.gif">
+</picture>
 
-![The items of a list fly up one after the other, and the last item flies out after a step back](https://raw.githubusercontent.com/rellen/expresso/media/overlay-effect-list.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/overlay-effect-list-dark.gif">
+  <img alt="The items of a list fly up one after the other, and the last item flies out after a step back" src="https://raw.githubusercontent.com/rellen/expresso/media/overlay-effect-list.gif">
+</picture>
 
-### The effect `:type`
+### Effect `:type`
 
 `effect :type` shows the text of an element one character at a time, with a cursor after
-the newest character. For the design, see [The typewriter effect](../typewriter-effect.md).
+the newest character. For the design, see [The typewriter effect](https://github.com/rellen/expresso/blob/main/docs/typewriter-effect.md).
 
 ```elixir
 slide "type" do
@@ -106,7 +117,10 @@ These rules apply:
   `--type-cursor-width` and `--type-cursor-color` change the cursor. See
   [The css option](css-option.md).
 
-![A sentence types, and then two groups of lines of code type](https://raw.githubusercontent.com/rellen/expresso/media/typewriter.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/typewriter-dark.gif">
+  <img alt="A sentence types, and then two groups of lines of code type" src="https://raw.githubusercontent.com/rellen/expresso/media/typewriter.gif">
+</picture>
 
 ## `on`
 
@@ -117,7 +131,7 @@ step specification.
 | --- | --- |
 | `state: :alert` | The theme draws an outline around the element. A line or an arrow of the `shape` element gets a stroke that is 4px wider, and no outline. |
 | `state: :dim` | Each color of text in the element changes to the dimmed color of its role. An image, an SVG file, an embed and a video show at the dim opacity of the theme. |
-| `state: :highlight` | The theme draws a bar in the accent color at the left of the element. See "The bar of the state `highlight`" below. |
+| `state: :highlight` | The theme draws a bar in the accent color at the left of the element. See "Bar of the state `highlight`" below. |
 | `set: [x: "-300px", y: "0px"]` | The element moves by that distance. A length in pixels becomes smaller with the slide in a small window. See [The size of a slide](slide-size.md). |
 | `set: [scale: 1.5]` | The element changes its size by that factor. |
 | `set: [rotate: "-8deg"]` | The element turns by that angle. |
@@ -131,7 +145,7 @@ also be in a part of a diagram or of a formula. In a diagram, `x` and `y` are in
 the SVG file. A part inside a `text` element of the file, such as a `tspan`, can fade, dim and
 change its color. It cannot move or get an outline.
 
-### The bar of the state `highlight`
+### Bar of the state `highlight`
 
 The state `highlight` marks the element in focus with a bar at its left. The bar has the
 place, the width and the color of the bar that a line of code in focus gets.
@@ -327,17 +341,35 @@ then moves, changes its size and turns together. Code keeps the colors of its sy
 `color` changes only the text without a syntax color. The theme writes the dimmed color of
 each role, such as `--text-dim`, and a deck can replace one in its `css` option.
 
-![The alert state at step 2](https://raw.githubusercontent.com/rellen/expresso/media/overlay-alert.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/overlay-alert-dark.gif">
+  <img alt="The alert state at step 2" src="https://raw.githubusercontent.com/rellen/expresso/media/overlay-alert.gif">
+</picture>
 
-![The move of a box at step 2](https://raw.githubusercontent.com/rellen/expresso/media/overlay-move.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/overlay-move-dark.gif">
+  <img alt="The move of a box at step 2" src="https://raw.githubusercontent.com/rellen/expresso/media/overlay-move.gif">
+</picture>
 
-![A box that grows at step 2 and turns at step 3](https://raw.githubusercontent.com/rellen/expresso/media/overlay-scale.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/overlay-scale-dark.gif">
+  <img alt="A box that grows at step 2 and turns at step 3" src="https://raw.githubusercontent.com/rellen/expresso/media/overlay-scale.gif">
+</picture>
 
-![Text that turns red at step 2, and a box that fades to 30% at step 3](https://raw.githubusercontent.com/rellen/expresso/media/overlay-color.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/overlay-color-dark.gif">
+  <img alt="Text that turns red at step 2, and a box that fades to 30% at step 3" src="https://raw.githubusercontent.com/rellen/expresso/media/overlay-color.gif">
+</picture>
 
-![A table row with an outline at step 2, and a row that moves at step 3](https://raw.githubusercontent.com/rellen/expresso/media/overlay-row.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/overlay-row-dark.gif">
+  <img alt="A table row with an outline at step 2, and a row that moves at step 3" src="https://raw.githubusercontent.com/rellen/expresso/media/overlay-row.gif">
+</picture>
 
-![A diagram box that moves up with its arrow at step 2, and a new box and arrow at step 3](https://raw.githubusercontent.com/rellen/expresso/media/overlay-diagram.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/overlay-diagram-dark.gif">
+  <img alt="A diagram box that moves up with its arrow at step 2, and a new box and arrow at step 3" src="https://raw.githubusercontent.com/rellen/expresso/media/overlay-diagram.gif">
+</picture>
 
 ## `reveal`
 
@@ -349,9 +381,31 @@ each role, such as `--text-dim`, and a deck can replace one in its `css` option.
 | `chart` | `true` | Each series shows at its own step. A pie, a treemap and a sunburst take no `reveal`. See [the chart element](chart-element.md). |
 | `toc` | `true` | Each entry shows at its own step. See [the toc element](toc-element.md). |
 
-![The items of a list, one at each step](https://raw.githubusercontent.com/rellen/expresso/media/overlay-list.gif)
+A slide opens with no child of `reveal` on it. Such a slide has a **step 0** in front of
+step 1. At step 0, each element with no steps shows, such as the heading, the header of a
+table and the axes of a chart. The first child shows at step 1, after one press of the key
+for the next step. No step number changes: the items of a list with `reveal true` show at
+steps 1, 2 and 3.
 
-![Two groups of lines of code](https://raw.githubusercontent.com/rellen/expresso/media/overlay-code.gif)
+- A `pause()` in front of the first child gives that child step 2, so the slide has no
+  step 0.
+- A slide with no `reveal` and no `auto_reveal` has no step 0.
+- An `at` option that the author wrote gives no step 0. An element with `at 1` shows
+  together with the first child, and not at step 0.
+- The groups of the `highlight` option and the frames of a chart or of a tree give no
+  step 0.
+- The option `reveal_with_slide true` removes step 0. See
+  [The `reveal_with_slide` option](reveal-with-slide-option.md).
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/overlay-list-dark.gif">
+  <img alt="The items of a list, one at each step" src="https://raw.githubusercontent.com/rellen/expresso/media/overlay-list.gif">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/overlay-code-dark.gif">
+  <img alt="Two groups of lines of code" src="https://raw.githubusercontent.com/rellen/expresso/media/overlay-code.gif">
+</picture>
 
 ## `dim`
 
@@ -364,9 +418,15 @@ steps, such as the header of a table, does not dim.
 A color that a rule of the deck gives to text does not dim. For the procedure to make it dim,
 see [Make a color of your own dim](../how-to/style-one-slide.md#make-a-color-of-your-own-dim).
 
-![The earlier items of a list dim](https://raw.githubusercontent.com/rellen/expresso/media/overlay-dim.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/overlay-dim-dark.gif">
+  <img alt="The earlier items of a list dim" src="https://raw.githubusercontent.com/rellen/expresso/media/overlay-dim.gif">
+</picture>
 
-![The earlier groups of lines of code dim](https://raw.githubusercontent.com/rellen/expresso/media/overlay-dim-code.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/overlay-dim-code-dark.gif">
+  <img alt="The earlier groups of lines of code dim" src="https://raw.githubusercontent.com/rellen/expresso/media/overlay-dim-code.gif">
+</picture>
 
 ## `auto_reveal`
 
@@ -374,11 +434,24 @@ The slide option `auto_reveal true` shows each element of the slide at its own s
 after the other. The option does not change a `footnote` or a `spacer`, because neither
 element has visible content of its own on the slide.
 
+An element with `reveal` takes no step of its own under `auto_reveal`. It shows together
+with the first thing inside it that takes a step, which is usually its first child. Take
+a `text_box` and a `list` with `reveal true` and two items. The slide has the steps 0 to 3.
+The box shows at step 1. The list and its first item show at step 2. The second item shows
+at step 3. When nothing inside the element takes a step, such as in a list with no item,
+the element takes its own step.
+
+The first element of the slide takes step 1, so the slide opens at step 0 with only the
+heading and the other elements that have no steps. The option `reveal_with_slide true` removes step 0 and this rule.
+
 ## `pause`
 
 `pause()` between two elements of a slide adds 1 to the counter of the slide. It shows no
 element by itself. An element after it reads the new value with `:next`. Write the
 parentheses, because Elixir reads a bare `pause` as a variable.
+
+A slide with a `reveal` element opens with no child of it, so `pause()` is not necessary
+to open such a slide with no item.
 
 `pause label: "The restart"` also gives a name to the step after the pause. The speaker
 view shows it. See [Step labels](step-labels.md).
@@ -396,9 +469,12 @@ entities and the state `dim`.
 | a number, such as `1200` | That number of milliseconds |
 
 An element with `effect :type` reads the option in a different way. See
-[The effect `:type`](#the-effect-type).
+[The effect `:type`](#effect-type).
 
-![Four boxes that move with different speeds](https://raw.githubusercontent.com/rellen/expresso/media/overlay-speed.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/overlay-speed-dark.gif">
+  <img alt="Four boxes that move with different speeds" src="https://raw.githubusercontent.com/rellen/expresso/media/overlay-speed.gif">
+</picture>
 
 ## `easing`
 
@@ -411,9 +487,12 @@ The change of the speed during each animation of an element.
 | `:linear` | The same speed from the start to the end. |
 | `:spring` | A small overshoot at the end, as a spring. |
 
-![Four boxes that move with different easings](https://raw.githubusercontent.com/rellen/expresso/media/overlay-easing.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/overlay-easing-dark.gif">
+  <img alt="Four boxes that move with different easings" src="https://raw.githubusercontent.com/rellen/expresso/media/overlay-easing.gif">
+</picture>
 
-## The rules of `speed` and `easing`
+## Rules of `speed` and `easing`
 
 An element, a slide and the deck take both options. An element uses the nearest value, as
 for `effect`: its own value, then the value of the nearest parent, then the slide, then
@@ -433,6 +512,7 @@ instant. The same is true on paper.
 | `at :next` in the block of an element | `at: :next` in the keyword list of the function |
 | `effect`, `speed`, `easing`, `reveal`, `dim` | The same keys in the keyword list |
 | `auto_reveal true` in a slide | `slide("name", auto_reveal: true)` |
+| `reveal_with_slide true` in a slide or in the deck | `slide("name", reveal_with_slide: true)` and `deck(slides, reveal_with_slide: true)` |
 | `on 2, state: :alert` in an element | `on: [on(2, state: :alert)]` in the keyword list of the element |
 | `pause()` in a slide | `pause()` in the `elements` list of the slide |
 

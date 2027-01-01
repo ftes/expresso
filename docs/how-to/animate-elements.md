@@ -39,7 +39,10 @@ end
 Examples.OverlayAt
 ```
 
-![The second box fades in at step 2, and the third box at step 3](https://raw.githubusercontent.com/rellen/expresso/media/overlay-at.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/overlay-at-dark.gif">
+  <img alt="The second box fades in at step 2, and the third box at step 3" src="https://raw.githubusercontent.com/rellen/expresso/media/overlay-at.gif">
+</picture>
 
 ## Show an element in a different way
 
@@ -90,7 +93,10 @@ end
 Examples.OverlayEffects
 ```
 
-![Each box shows at its step with its own effect](https://raw.githubusercontent.com/rellen/expresso/media/overlay-effects.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/overlay-effects-dark.gif">
+  <img alt="Each box shows at its step with its own effect" src="https://raw.githubusercontent.com/rellen/expresso/media/overlay-effects.gif">
+</picture>
 
 ## Give the same effect to a group of elements
 
@@ -120,7 +126,10 @@ end
 Examples.OverlayEffectList
 ```
 
-![The items fly up one after the other, and the last item flies out after a step back](https://raw.githubusercontent.com/rellen/expresso/media/overlay-effect-list.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/overlay-effect-list-dark.gif">
+  <img alt="The items fly up one after the other, and the last item flies out after a step back" src="https://raw.githubusercontent.com/rellen/expresso/media/overlay-effect-list.gif">
+</picture>
 
 ## Change the speed of an animation
 
@@ -163,7 +172,10 @@ end
 Examples.OverlaySpeed
 ```
 
-![Four boxes move at step 2, each with its own speed](https://raw.githubusercontent.com/rellen/expresso/media/overlay-speed.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/overlay-speed-dark.gif">
+  <img alt="Four boxes move at step 2, each with its own speed" src="https://raw.githubusercontent.com/rellen/expresso/media/overlay-speed.gif">
+</picture>
 
 ## Change the easing of an animation
 
@@ -209,7 +221,10 @@ end
 Examples.OverlayEasing
 ```
 
-![Four boxes move at step 2, each with its own easing](https://raw.githubusercontent.com/rellen/expresso/media/overlay-easing.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/overlay-easing-dark.gif">
+  <img alt="Four boxes move at step 2, each with its own easing" src="https://raw.githubusercontent.com/rellen/expresso/media/overlay-easing.gif">
+</picture>
 
 ## Add your own effects and states
 
@@ -268,7 +283,10 @@ end
 Examples.OverlayCustom
 ```
 
-![A box bounces in at step 2, a box drops in at step 3, and a marker shows at step 4](https://raw.githubusercontent.com/rellen/expresso/media/overlay-custom.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/overlay-custom-dark.gif">
+  <img alt="A box bounces in at step 2, a box drops in at step 3, and a marker shows at step 4" src="https://raw.githubusercontent.com/rellen/expresso/media/overlay-custom.gif">
+</picture>
 
 For each property of the theme, see [The css option](../reference/css-option.md).
 
@@ -299,7 +317,10 @@ end
 Examples.OverlayAlert
 ```
 
-![An outline fades in around the second box at step 2, and fades out at step 3](https://raw.githubusercontent.com/rellen/expresso/media/overlay-alert.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/overlay-alert-dark.gif">
+  <img alt="An outline fades in around the second box at step 2, and fades out at step 3" src="https://raw.githubusercontent.com/rellen/expresso/media/overlay-alert.gif">
+</picture>
 
 ## Show a word at its own step
 
@@ -331,7 +352,10 @@ end
 Examples.TextParts
 ```
 
-![The number 42 shows at step 2, the word "not" changes its color at step 3, and two words of the item show at step 4](https://raw.githubusercontent.com/rellen/expresso/media/text-parts.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/text-parts-dark.gif">
+  <img alt="The number 42 shows at step 2, the word &quot;not&quot; changes its color at step 3, and two words of the item show at step 4" src="https://raw.githubusercontent.com/rellen/expresso/media/text-parts.gif">
+</picture>
 
 - `at="2-"` shows the part at step 2 and at each step after it. A hidden part keeps its
   space, so the sentence does not move.
@@ -363,7 +387,10 @@ end
 Examples.OverlayMove
 ```
 
-![The box moves to the left at step 2](https://raw.githubusercontent.com/rellen/expresso/media/overlay-move.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/overlay-move-dark.gif">
+  <img alt="The box moves to the left at step 2" src="https://raw.githubusercontent.com/rellen/expresso/media/overlay-move.gif">
+</picture>
 
 ## Grow or turn an element at a step
 
@@ -389,7 +416,10 @@ end
 Examples.OverlayScale
 ```
 
-![The box grows at step 2, and it turns at step 3](https://raw.githubusercontent.com/rellen/expresso/media/overlay-scale.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/overlay-scale-dark.gif">
+  <img alt="The box grows at step 2, and it turns at step 3" src="https://raw.githubusercontent.com/rellen/expresso/media/overlay-scale.gif">
+</picture>
 
 ## Change the color or the opacity of an element
 
@@ -419,7 +449,10 @@ end
 Examples.OverlayColor
 ```
 
-![The first text turns red at step 2, and the second box fades to 30% at step 3](https://raw.githubusercontent.com/rellen/expresso/media/overlay-color.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/overlay-color-dark.gif">
+  <img alt="The first text turns red at step 2, and the second box fades to 30% at step 3" src="https://raw.githubusercontent.com/rellen/expresso/media/overlay-color.gif">
+</picture>
 
 ## Animate a row of a table
 
@@ -452,7 +485,10 @@ end
 Examples.OverlayRow
 ```
 
-![The third row gets an outline at step 2, and the last row moves at step 3](https://raw.githubusercontent.com/rellen/expresso/media/overlay-row.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/overlay-row-dark.gif">
+  <img alt="The third row gets an outline at step 2, and the last row moves at step 3" src="https://raw.githubusercontent.com/rellen/expresso/media/overlay-row.gif">
+</picture>
 
 ## Animate a part of a diagram
 
@@ -497,12 +533,20 @@ end
 Examples.OverlayDiagram
 ```
 
-![Box B moves up, and its arrow turns and grows with it. Box C and its arrow then fade in](https://raw.githubusercontent.com/rellen/expresso/media/overlay-diagram.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/overlay-diagram-dark.gif">
+  <img alt="Box B moves up, and its arrow turns and grows with it. Box C and its arrow then fade in" src="https://raw.githubusercontent.com/rellen/expresso/media/overlay-diagram.gif">
+</picture>
 
 ## Show a list one item at a time
 
 Write `reveal true` in the list. Each item shows at its own step. A table takes the same
 option, and each row then shows at its own step.
+
+The slide opens with no item, at step 0. The heading shows, and the first item shows after
+one press of `j`, at step 1. To show the first item with the slide, write
+`reveal_with_slide true` in the slide. See
+[The `reveal_with_slide` option](../reference/reveal-with-slide-option.md).
 
 ```elixir
 defmodule Examples.OverlayList do
@@ -523,7 +567,10 @@ end
 Examples.OverlayList
 ```
 
-![The three items of the list show one after the other](https://raw.githubusercontent.com/rellen/expresso/media/overlay-list.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/overlay-list-dark.gif">
+  <img alt="The three items of the list show one after the other" src="https://raw.githubusercontent.com/rellen/expresso/media/overlay-list.gif">
+</picture>
 
 ## Show code in groups of lines
 
@@ -555,7 +602,10 @@ end
 Examples.OverlayCode
 ```
 
-![The last two lines of the code fade in at step 2](https://raw.githubusercontent.com/rellen/expresso/media/overlay-code.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/overlay-code-dark.gif">
+  <img alt="The last two lines of the code fade in at step 2" src="https://raw.githubusercontent.com/rellen/expresso/media/overlay-code.gif">
+</picture>
 
 ## Type a text or a line of code
 
@@ -595,7 +645,10 @@ end
 Examples.Typewriter
 ```
 
-![A sentence types at step 2, the three lines of a function type at step 3, and a call types at step 4](https://raw.githubusercontent.com/rellen/expresso/media/typewriter.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/typewriter-dark.gif">
+  <img alt="A sentence types at step 2, the three lines of a function type at step 3, and a call types at step 4" src="https://raw.githubusercontent.com/rellen/expresso/media/typewriter.gif">
+</picture>
 
 - `pause()` moves the first text to step 2. The text of step 1 shows with the slide, and
   it does not type.
@@ -604,7 +657,7 @@ Examples.Typewriter
 - After a step back, the text shows at once. A reader who asks for reduced motion also
   sees the whole text at once.
 
-See [The effect `:type`](../reference/overlay-options.md#the-effect-type) for each rule.
+See [The effect `:type`](../reference/overlay-options.md#effect-type) for each rule.
 
 ## Dim the earlier items of a list
 
@@ -631,7 +684,10 @@ end
 Examples.OverlayDim
 ```
 
-![Each item of the list dims when the next item shows](https://raw.githubusercontent.com/rellen/expresso/media/overlay-dim.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/overlay-dim-dark.gif">
+  <img alt="Each item of the list dims when the next item shows" src="https://raw.githubusercontent.com/rellen/expresso/media/overlay-dim.gif">
+</picture>
 
 ## Dim the earlier lines of code
 
@@ -664,12 +720,15 @@ end
 Examples.OverlayDimCode
 ```
 
-![Each group of lines dims when the next group shows](https://raw.githubusercontent.com/rellen/expresso/media/overlay-dim-code.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/overlay-dim-code-dark.gif">
+  <img alt="Each group of lines dims when the next group shows" src="https://raw.githubusercontent.com/rellen/expresso/media/overlay-dim-code.gif">
+</picture>
 
 ## Name the steps of a slide
 
 Write `labels` in the slide, with one name for each step. The speaker view shows the name
-of the current step after the position. A `pause` takes a name with `label`. See
+of the current step after the position. Step 0 has no name. A `pause` takes a name with `label`. See
 [Step labels](../reference/step-labels.md).
 
 ```elixir
@@ -692,4 +751,7 @@ end
 Examples.StepLabels
 ```
 
-![The speaker view shows the name of each step after the position](https://raw.githubusercontent.com/rellen/expresso/media/step-labels.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/step-labels-dark.gif">
+  <img alt="The speaker view shows the name of each step after the position" src="https://raw.githubusercontent.com/rellen/expresso/media/step-labels.gif">
+</picture>

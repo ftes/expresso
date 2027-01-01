@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { apply, deck } from "../src/dom.ts";
+import { apply, deck, mediaPlays } from "../src/dom.ts";
 import type { Deck } from "../src/deck.ts";
 import type { State, View } from "../src/state.ts";
 import { at as atIn, deckOf, json } from "./decks.ts";
@@ -26,10 +26,15 @@ type FakeElement = {
   // The attributes with no value that `toggleAttribute` wrote.
   flags?: Set<string>;
   toggleAttribute?: (name: string, on: boolean) => void;
+  querySelectorAll?: (selector: string) => FakeMedium[];
 };
+
+// The parts of a video or of a sound that `mediaPlays` reads.
+type FakeMedium = { paused: boolean; ended: boolean; loop: boolean };
 
 type FakeDocument = {
   body: FakeBody;
+  readyState: DocumentReadyState;
   slides: FakeElement[];
   list: FakeElement;
   getElementsByClassName: (name: string) => FakeElement[];
@@ -63,6 +68,7 @@ function fakeDocument(maxSteps: number[]): FakeDocument {
 
   const doc: FakeDocument = {
     body: fakeBody(),
+    readyState: "complete",
     slides,
     list,
     getElementsByClassName: (name) => (name === "slide" ? slides : []),
@@ -156,6 +162,23 @@ test("apply writes no data-back on a slide that comes from a later slide", () =>
   assert.equal(nth(doc.slides, 0).flags?.has("data-back"), false);
 });
 
+test("apply writes data-enter back on a slide that comes from a later slide", () => {
+  const doc = fakeDocument([3, 1]);
+  const list = deck();
+  const enter = () => nth(doc.slides, 0).dataset.enter;
+
+  apply(at(list, 1, 3), list, program);
+  assert.equal(enter(), undefined);
+
+  apply(at(list, 2, 1), list, program);
+  apply(at(list, 1, 3), list, program);
+  assert.equal(enter(), "back");
+
+  // A step on the same slide removes the mark.
+  apply(at(list, 1, 2), list, program);
+  assert.equal(enter(), undefined);
+});
+
 test("apply writes the view on the body", () => {
   const doc = fakeDocument([1]);
   const list = deck();
@@ -232,4 +255,53 @@ test("apply writes the part of the deck before the current step into --fraction"
   const empty = fakeDocument([]);
   apply({ ...at(list, 1, 1), index: 0 }, deckOf([]), program);
   assert.equal(empty.body.style.properties["--fraction"], "0");
+});
+
+// A document whose slide 1 holds the media, for `mediaPlays`.
+function slideWith(
+  media: FakeMedium[],
+  readyState: DocumentReadyState = "complete",
+): void {
+  const doc = fakeDocument([1]);
+  doc.readyState = readyState;
+  nth(doc.slides, 0).querySelectorAll = (selector) =>
+    selector === "video, audio" ? media : [];
+}
+
+const playing: FakeMedium = { paused: false, ended: false, loop: false };
+
+test("mediaPlays is true while a medium of the slide plays", () => {
+  slideWith([playing]);
+
+  assert.equal(mediaPlays(1), true);
+});
+
+test("mediaPlays is false for a medium that is paused or that ended", () => {
+  slideWith([
+    { ...playing, paused: true },
+    { ...playing, ended: true },
+  ]);
+
+  assert.equal(mediaPlays(1), false);
+});
+
+test("mediaPlays is false for a medium with the loop option", () => {
+  slideWith([{ ...playing, loop: true }]);
+
+  assert.equal(mediaPlays(1), false);
+});
+
+test("mediaPlays is true for a medium that waits for the load of the document", () => {
+  slideWith([{ ...playing, paused: true }], "loading");
+  assert.equal(mediaPlays(1), true);
+
+  slideWith([{ ...playing, paused: true, loop: true }], "loading");
+  assert.equal(mediaPlays(1), false);
+});
+
+test("mediaPlays is false for a slide with no medium or no section", () => {
+  slideWith([]);
+
+  assert.equal(mediaPlays(1), false);
+  assert.equal(mediaPlays(2), false);
 });

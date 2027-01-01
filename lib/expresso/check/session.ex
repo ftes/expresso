@@ -30,11 +30,12 @@ defmodule Expresso.Check.Session do
   # adds it only for this level, so the compiler must not warn about it.
   @compile {:no_warn_undefined,
             [
-              PlaywrightEx,
-              PlaywrightEx.Browser,
-              PlaywrightEx.BrowserContext,
-              PlaywrightEx.Frame,
-              PlaywrightEx.Supervisor
+              Playwright,
+              Playwright.Browser,
+              Playwright.BrowserContext,
+              Playwright.BrowserType,
+              Playwright.Page,
+              Playwright.Supervisor
             ]}
 
   alias Expresso.Check.Browser
@@ -47,8 +48,8 @@ defmodule Expresso.Check.Session do
   @width 1920
   @height 1080
 
-  # The time in milliseconds of one action of Playwright, and of the check of
-  # the page.
+  # The time in milliseconds of one action of Playwright, such as a key or a
+  # read of a value, and of the check of the page.
   @timeout 15_000
   @check_timeout 600_000
 
@@ -101,12 +102,12 @@ defmodule Expresso.Check.Session do
   end
 
   defp client do
-    if Code.ensure_loaded?(PlaywrightEx),
+    if Code.ensure_loaded?(Playwright),
       do: :ok,
       else:
         {:error,
          "--check=browser needs the Hex package playwright_ex. Add " <>
-           ~s({:playwright_ex, "~> 0.14", only: :dev, runtime: false}) <>
+           ~s({:playwright, "~> 1.66.0", hex: :playwright_ex, only: :dev, runtime: false}) <>
            " to the deps of your project, and run `mix deps.get`. docs/how-to/check-a-deck.md tells how."}
   end
 
@@ -167,6 +168,11 @@ defmodule Expresso.Check.Session do
   the problems of the keys and of the script in `:session`. The option `:env`
   gives the environment, and `EXPRESSO_CHROMIUM` in it gives a different
   browser than the Chromium of Playwright.
+
+  A script of the page can have a loop that does not end, and the page then
+  does not answer. The function stops each action in the page, such as a key,
+  after 15 seconds, and it returns an error that names the action. The option
+  `:timeout` gives a different limit in milliseconds.
   """
   @spec run(String.t(), Expresso.Deck.t(), tools(), keyword()) ::
           {:ok, [{{Expresso.Check.size(), :light | :dark | nil}, map()}]} | {:error, String.t()}
@@ -175,6 +181,7 @@ defmodule Expresso.Check.Session do
     env = Keyword.get_lazy(opts, :env, &System.get_env/0)
     schemes = Keyword.get(opts, :schemes, [nil])
     sizes = Keyword.get(opts, :sizes, [{@width, @height}])
+    timeout = Keyword.get(opts, :timeout, @timeout)
 
     private_dir = Expresso.PrivateDir.open!("session")
     page_path = Path.join(private_dir.path, "deck.html")
@@ -183,26 +190,39 @@ defmodule Expresso.Check.Session do
     # the private document.
     :ok = Expresso.MediaFiles.write(Keyword.get(opts, :files, []), page_path)
     previous = Process.flag(:trap_exit, true)
+    # Playwright logs two debug messages for each call. The log can go to the
+    # standard output, where the report goes, so this process logs none of them.
+    # A process with a level of its own keeps that level.
+    level = Logger.get_process_level(self())
+    if level == nil, do: Logger.put_process_level(self(), :info)
 
     try do
       # The supervisor stops also when the launch fails. Otherwise the next
       # run finds the name of the supervisor in use.
       with {:ok, supervisor} <- start(tools.cli) do
         try do
-          with {:ok, browser} <- launch(env),
-               do: session(browser, "file://" <> page_path, deck, sizes, schemes)
+          with {:ok, browser} <- launch(env) do
+            frames = Map.new(sizes, &{&1, frame(browser, &1, timeout)})
+            session(frames, "file://" <> page_path, deck, sizes, schemes)
+          end
+        catch
+          # `stop/3` throws the message of an action that failed.
+          {:stopped, message} -> {:error, message}
         after
           Supervisor.stop(supervisor)
         end
       end
     after
       Process.flag(:trap_exit, previous)
+      if level == nil, do: Logger.delete_process_level(self())
       Expresso.PrivateDir.close(private_dir)
     end
   end
 
   defp start(cli) do
-    case PlaywrightEx.Supervisor.start_link(timeout: @timeout, executable: cli, name: @name) do
+    {:ok, _apps} = Application.ensure_all_started(:playwright)
+
+    case Playwright.Supervisor.start_link(executable: cli, name: @name) do
       {:ok, supervisor} -> {:ok, supervisor}
       {:error, reason} -> {:error, "Playwright did not start: #{inspect(reason)}"}
     end
@@ -212,10 +232,13 @@ defmodule Expresso.Check.Session do
 
   defp launch(env) do
     options =
-      [timeout: @timeout, headless: true, connection: connection()] ++
+      [timeout: @timeout, headless: true] ++
         if path = env["EXPRESSO_CHROMIUM"], do: [executable_path: path], else: []
 
-    case PlaywrightEx.launch_browser(:chromium, options) do
+    case @name
+         |> Playwright.instance()
+         |> Playwright.chromium()
+         |> Playwright.BrowserType.launch(options) do
       {:ok, browser} ->
         {:ok, browser}
 
@@ -228,19 +251,14 @@ defmodule Expresso.Check.Session do
 
   # The first line of the message of an error of Playwright. The other lines
   # hold a box of text and the stack of the driver.
-  defp first_line(%{error: %{message: message}}),
+  defp first_line(%{message: message}),
     do: message |> String.split("\n", parts: 2) |> hd()
 
   defp first_line(reason), do: inspect(reason)
 
-  defp connection, do: PlaywrightEx.Supervisor.connection_name(@name)
-
-  defp options(extra \\ []), do: [timeout: @timeout, connection: connection()] ++ extra
-
-  # Open a page for each size, run the checks of the page for each size and
-  # each variant, and then press the keys in the page of the first size.
-  defp session(browser, url, deck, sizes, schemes) do
-    frames = Map.new(sizes, &{&1, frame(browser, &1)})
+  # Run the checks of the page for each size and each variant, each size in its
+  # own page of `frames`. Then press the keys in the page of the first size.
+  defp session(frames, url, deck, sizes, schemes) do
     runs = for size <- sizes, scheme <- schemes, do: {size, scheme}
 
     with {:ok, [{run, result} | others]} <- check_runs(frames, url, runs) do
@@ -250,19 +268,20 @@ defmodule Expresso.Check.Session do
   end
 
   # A page of a size, in a context of its own, with the script that keeps
-  # the errors.
-  defp frame(browser, {width, height}) do
-    {:ok, context} =
-      PlaywrightEx.Browser.new_context(
-        browser.guid,
-        options(viewport: %{width: width, height: height}, reduced_motion: "reduce")
-      )
+  # the errors, and the time limit of each action in the page.
+  defp frame(browser, {width, height}, timeout) do
+    open = fn ->
+      with {:ok, context} <-
+             Playwright.Browser.new_context(browser,
+               viewport: %{width: width, height: height},
+               reduced_motion: :reduce
+             ),
+           :ok <- Playwright.BrowserContext.set_default_timeout(context, timeout),
+           {:ok, _script} <- Playwright.BrowserContext.add_init_script(context, @errors),
+           do: Playwright.BrowserContext.new_page(context)
+    end
 
-    {:ok, _result} =
-      PlaywrightEx.BrowserContext.add_init_script(context.guid, options(source: @errors))
-
-    {:ok, page} = PlaywrightEx.BrowserContext.new_page(context.guid, options())
-    %{frame: page.main_frame.guid}
+    %{page: open |> limited(timeout) |> value("opened a page", timeout), timeout: timeout}
   end
 
   defp check_runs(frames, url, runs) do
@@ -278,11 +297,12 @@ defmodule Expresso.Check.Session do
   # its result.
   defp check_page(frame, url, scheme) do
     address = Browser.scheme(url <> "?check=a11y", scheme)
-    {:ok, _response} = PlaywrightEx.Frame.goto(frame.frame, options(url: address))
+    goto(frame, address)
 
     case wait(frame, "document.body.dataset.check === 'done'", @check_timeout) do
       true ->
-        frame |> js("document.getElementById('check-result').textContent") |> Browser.decode()
+        text = "document.getElementById('check-result').textContent"
+        frame |> js(text, "read the result of the page") |> Browser.decode()
 
       false ->
         {:error, "The page did not end its check in #{div(@check_timeout, 60_000)} minutes."}
@@ -292,13 +312,20 @@ defmodule Expresso.Check.Session do
   # Press the keys of the presenter, and return the problems. The address has
   # `?paused`, so a step with a time of the `advance` option waits for the key.
   defp keys(frame, url, deck) do
-    {:ok, _response} = PlaywrightEx.Frame.goto(frame.frame, options(url: url <> "?paused"))
+    goto(frame, url <> "?paused")
     program = Program.compile(Definition.presenter(), deck)
     steps = deck |> Expresso.Steps.entries() |> Enum.map(&"#{&1.slide}.#{&1.step}")
 
-    problems = walk(frame, steps, key(program, :present, {:step, 1})) ++ views(frame, program)
-    problems ++ Enum.map(js(frame, "window.__expressoErrors"), &"The script: #{&1}")
+    problems =
+      walk(frame, steps, key(program, :present, {:step, 1})) ++
+        views(frame, program, List.first(steps, "1.1"))
+
+    errors = js(frame, "window.__expressoErrors", "read the errors of the script")
+    problems ++ Enum.map(errors, &"The script: #{&1}")
   end
+
+  defp goto(frame, address),
+    do: frame.page |> Playwright.Page.goto(address) |> value("opened the deck", frame.timeout)
 
   # Press the key of the next step at each step, and compare the step that
   # shows with the next entry of the list. The walk stops at the first
@@ -306,7 +333,9 @@ defmodule Expresso.Check.Session do
   defp walk(frame, [first | rest], key) do
     if shows?(frame, first),
       do: walk_from(frame, first, rest, key),
-      else: ["The keys: the deck opens at #{shown(frame)}, and not at #{first}"]
+      else: [
+        "The keys: the deck opens at #{shown(frame, "read the first step")}, and not at #{first}"
+      ]
   end
 
   defp walk(_frame, [], _key), do: []
@@ -314,24 +343,31 @@ defmodule Expresso.Check.Session do
   defp walk_from(_frame, _current, [], _key), do: []
 
   defp walk_from(frame, current, [next | rest], key) do
-    press(frame, key)
+    press(frame, key, " at #{current}")
 
-    if shows?(frame, next),
-      do: walk_from(frame, next, rest, key),
-      else: [
-        "The keys: #{label(key)} at #{current} shows #{shown(frame)}, and not the next step #{next}"
-      ]
+    if shows?(frame, next) do
+      walk_from(frame, next, rest, key)
+    else
+      shown = shown(frame, "read the step after the key #{label(key)} at #{current}")
+      ["The keys: #{label(key)} at #{current} shows #{shown}, and not the next step #{next}"]
+    end
   end
 
   defp shows?(frame, position), do: wait(frame, "#{@position} === #{JSON.encode!(position)}")
-  defp shown(frame), do: js(frame, @position) || "no slide"
+
+  defp shown(frame, action) do
+    case js(frame, @position, action) do
+      :null -> "no slide"
+      position -> position
+    end
+  end
 
   # Open each view with its key, and close it again. The present view shows
-  # step 1 again first, because the walk ends at the last step.
-  defp views(frame, program) do
+  # the first step again first, because the walk ends at the last step.
+  defp views(frame, program, start) do
     first = key(program, :present, {:goto, 0})
     press(frame, first)
-    _shown = wait(frame, "#{@position} === '1.1'")
+    _shown = wait(frame, "#{@position} === #{JSON.encode!(start)}")
 
     [
       view(frame, "the menu", key(program, :present, {:set, :menu, true}), "menu", "#menu"),
@@ -427,7 +463,7 @@ defmodule Expresso.Check.Session do
   # Press a key on the element with the focus, as a key of the presenter
   # does. A press on another element would first move the focus to it, so
   # the page marks the element with the focus, and Playwright presses the key
-  # on the mark.
+  # on the mark. `place` tells the step, for the message of an error.
   @mark """
   (() => {
     for (const element of document.querySelectorAll("[data-expresso-key]")) {
@@ -437,13 +473,13 @@ defmodule Expresso.Check.Session do
   })()
   """
 
-  defp press(frame, key) do
-    js(frame, @mark)
+  defp press(frame, key, place \\ "") do
+    action = "pressed the key #{label(key)}#{place}"
+    js(frame, @mark, action)
 
-    {:ok, _result} =
-      PlaywrightEx.Frame.press(frame.frame, options(selector: "[data-expresso-key]", key: key))
-
-    :ok
+    frame.page
+    |> Playwright.Page.press("[data-expresso-key]", key)
+    |> value(action, frame.timeout)
   end
 
   # Wait until a JavaScript expression is true in the page, and return
@@ -452,25 +488,64 @@ defmodule Expresso.Check.Session do
   # read the document before the change.
   @wait 2_000
   defp wait(frame, expression, timeout \\ @wait) do
-    match?(
-      {:ok, _handle},
-      PlaywrightEx.Frame.wait_for_function(frame.frame,
-        timeout: timeout,
-        connection: connection(),
-        expression: expression,
-        is_function: false,
-        arg: nil
-      )
+    case Playwright.Page.wait_for_function(frame.page, expression, nil, timeout: timeout) do
+      {:ok, _handle} -> true
+      {:error, %{__struct__: Playwright.TimeoutError}} -> false
+      {:error, reason} -> stop(reason, "waited for the page", timeout)
+    end
+  end
+
+  # The value of a JavaScript expression in the page. `action` tells what the
+  # check does with it, for the message of an error.
+  defp js(frame, expression, action) do
+    fn -> Playwright.Page.evaluate(frame.page, expression) end
+    |> limited(frame.timeout)
+    |> value(action, frame.timeout)
+  end
+
+  # Run a function that calls Playwright, and return its result, or the error
+  # `:timeout` after a time in milliseconds. `Playwright.Page.evaluate/2` and
+  # the functions that open a page have no time limit. Thus `fun` runs in a
+  # process of its own, and `limited/2` stops that process after the time.
+  defp limited(fun, timeout) do
+    level = Logger.get_process_level(self())
+
+    {pid, monitor} =
+      spawn_monitor(fn ->
+        Logger.put_process_level(self(), level)
+        exit({:shutdown, fun.()})
+      end)
+
+    receive do
+      {:DOWN, ^monitor, :process, ^pid, {:shutdown, result}} -> result
+      {:DOWN, ^monitor, :process, ^pid, reason} -> exit(reason)
+    after
+      timeout ->
+        Process.demonitor(monitor, [:flush])
+        Process.exit(pid, :kill)
+        {:error, :timeout}
+    end
+  end
+
+  # The value of a result of Playwright. An error stops the session. `action`
+  # tells what the check did, in the simple past.
+  defp value(:ok, _action, _timeout), do: :ok
+  defp value({:ok, value}, _action, _timeout), do: value
+  defp value({:error, reason}, action, timeout), do: stop(reason, action, timeout)
+
+  # Stop the session: throw the message of an error, which `run/4` returns.
+  @spec stop(term(), String.t(), pos_integer()) :: no_return()
+  defp stop(%{__struct__: Playwright.TimeoutError}, action, timeout),
+    do: stop(:timeout, action, timeout)
+
+  defp stop(:timeout, action, timeout) do
+    throw(
+      {:stopped,
+       "The page did not answer in #{div(timeout, 1000)} s when the check #{action}. " <>
+         "A script of the page can have a loop that does not end."}
     )
   end
 
-  defp js(frame, expression) do
-    {:ok, value} =
-      PlaywrightEx.Frame.evaluate(
-        frame.frame,
-        options(expression: expression, is_function: false, arg: nil)
-      )
-
-    value
-  end
+  defp stop(reason, action, _timeout),
+    do: throw({:stopped, "The check stopped when it #{action}: #{first_line(reason)}"})
 end

@@ -39,6 +39,15 @@ function counts(): (HTMLElement | SVGTSpanElement)[] {
   );
 }
 
+// The numbers that have a box. A number in a part with `display: none` has
+// none: a handout page, a menu picture, or a slide that is not current. Such
+// a number never moves, so the run of `count` does not read it.
+export function shown<T extends { getClientRects(): { length: number } }>(
+  numbers: readonly T[],
+): T[] {
+  return numbers.filter((number) => number.getClientRects().length > 0);
+}
+
 // Write a number as `Expresso.Element.Chart.Plot.label/1` does: with no more
 // decimals than the values of the chart, and with no zero at the end of the
 // fraction. `assets/test/fixtures/numbers.json` holds labels from Elixir, and
@@ -127,19 +136,27 @@ function value(count: Element): number {
   );
 }
 
+// Write the text at rest of each number at once, from the current value of
+// `--chart-n`. The layout check and the accessibility check call it after they
+// show a step: their animations take no time, and no frame runs between steps.
+export function settleCounts(): void {
+  write(counts(), (count) => ({ value: value(count), moving: false }));
+}
+
 let frame: number | null = null;
 
 // Write the numbers at each frame of the browser while a transition of a
 // number runs. The new step starts the transitions at a later frame, so the
 // run waits a few frames for them. A call during a run changes nothing, and
-// a document without such a number starts no run.
+// a document with no number that shows starts no run. A number in a part that
+// does not show keeps its text.
 export function count(): void {
-  if (frame !== null || counts().length === 0) {
+  if (frame !== null || shown(counts()).length === 0) {
     return;
   }
   let waited = 0;
   const run = (): void => {
-    const numbers = counts();
+    const numbers = shown(counts());
     write(numbers, (count) => ({
       value: value(count),
       moving: count.getAnimations().length > 0,

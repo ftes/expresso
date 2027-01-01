@@ -13,10 +13,14 @@
 // program sends it to the other window as it sends each field of the option
 // `sync`. Each window thus has the same clock, with the small difference of
 // the time of a message. A new step starts its time from zero, and a clock
-// that starts again continues the time of its step.
-// docs/timed-advance.md gives the design.
+// that starts again continues the time of its step. A speaker view that
+// loads late, and a present view after a reload, get the time that the step
+// used from the other window. docs/timed-advance.md gives the design.
 
+import { is } from "./decode.ts";
 import type { Entry } from "./deck.ts";
+import { decodeStepClock } from "./schema.ts";
+import type { StepClock } from "./schema.ts";
 import { clock as time } from "./speaker.ts";
 import type { State } from "./state.ts";
 
@@ -64,6 +68,32 @@ export function update(
   return clock;
 }
 
+// The clock of a step that used a time in the other window, which sent that
+// time in its answer to a request.
+export function resume(
+  index: number,
+  spent: number,
+  running: boolean,
+  now: number,
+): Clock {
+  return { index, spent, since: running ? now : null };
+}
+
+// The message of a window with the time that a step used.
+export function message(entry: Entry, spent: number): StepClock {
+  return {
+    expresso: "clock",
+    slide: entry.slide,
+    step: entry.step,
+    used: spent,
+  };
+}
+
+// Tell if data from the other window is the message of a clock.
+export function isClock(data: unknown): data is StepClock {
+  return is(decodeStepClock, data);
+}
+
 // The time that the step of a clock used.
 export function used(clock: Clock, now: number): number {
   const running = clock.since === null ? 0 : Math.max(0, now - clock.since);
@@ -87,6 +117,19 @@ export function left(
     return null;
   }
   return Math.max(0, entry.advance - used(clock, now));
+}
+
+// The time in milliseconds between two looks of the present view at the
+// clock.
+export const LOOK = 250;
+
+// The start of the next step after the clock ended a step. A look sees the
+// end up to one look late, so the next step starts at the end of the step,
+// and the steps do not get longer. A longer delay, such as from a clip or a
+// stopped window, gives a start at `now`.
+export function ended(clock: Clock, entry: Entry, now: number): number {
+  const late = used(clock, now) - (entry.advance ?? 0);
+  return late > 0 && late < LOOK ? now - late : now;
 }
 
 // Tell if the time of the step ended while the clock runs.

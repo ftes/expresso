@@ -46,7 +46,10 @@ end
 Examples.Shape
 ```
 
-![At step 2, an ellipse is around a line of code, and an arrow points to it from a note](https://raw.githubusercontent.com/rellen/expresso/media/shape.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/shape-dark.gif">
+  <img alt="At step 2, an ellipse is around a line of code, and an arrow points to it from a note" src="https://raw.githubusercontent.com/rellen/expresso/media/shape.gif">
+</picture>
 
 To find the place of a shape, look at the slide in the browser. Change the numbers until the
 shape covers the part.
@@ -82,7 +85,10 @@ end
 Examples.ShapeMove
 ```
 
-![An arrow points to the first item, then moves down to the second and the third](https://raw.githubusercontent.com/rellen/expresso/media/shape-move.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/shape-move-dark.gif">
+  <img alt="An arrow points to the first item, then moves down to the second and the third" src="https://raw.githubusercontent.com/rellen/expresso/media/shape-move.gif">
+</picture>
 
 ## Mark a row and change its color
 
@@ -120,4 +126,7 @@ end
 Examples.ShapeColor
 ```
 
-![A box shows around the row of the paint machine, then turns red, and a line marks the value](https://raw.githubusercontent.com/rellen/expresso/media/shape-color.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/shape-color-dark.gif">
+  <img alt="A box shows around the row of the paint machine, then turns red, and a line marks the value" src="https://raw.githubusercontent.com/rellen/expresso/media/shape-color.gif">
+</picture>

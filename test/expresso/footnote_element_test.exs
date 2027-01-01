@@ -40,6 +40,29 @@ defmodule Expresso.FootnoteElementTest do
     assert count(html, ".handout-page ol.footnotes") == 1
   end
 
+  test "the list has the longest slide number of the deck on a slide that shows a number" do
+    slides =
+      for number <- 1..12 do
+        Builder.slide("s#{number}",
+          hidden: number == 4,
+          elements: [claim("A claim."), Builder.footnote("A source.")]
+        )
+      end
+
+    numbered = slides |> Builder.deck(name: "footnotes", slide_numbers: true) |> document()
+
+    # Slide 1 and the hidden slide 4 show no number.
+    assert count(numbered, ~s(.screen ol.footnotes)) == 12
+    assert count(numbered, ~s(.screen ol.footnotes[data-longest-number])) == 10
+    assert count(numbered, ~s(.screen ol.footnotes[data-longest-number="11 / 11"])) == 10
+    assert count(numbered, ~s(.handout ol.footnotes[data-longest-number="11 / 11"])) == 10
+
+    assert count(numbered, "#slide-1 ol.footnotes:not([data-longest-number])") == 1
+    assert count(numbered, "#slide-4 ol.footnotes:not([data-longest-number])") == 1
+
+    assert slides |> render_slides() |> count("body:not(:has([data-longest-number]))") == 1
+  end
+
   test "a slide with no footnote has no list" do
     html = render_slides([Builder.slide("s", elements: [claim("No source.")])])
 

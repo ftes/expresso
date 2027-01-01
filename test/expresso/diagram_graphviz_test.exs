@@ -151,6 +151,67 @@ defmodule Expresso.Element.DiagramGraphvizTest do
                ~s(No Tool did not draw the diagram "g.dot", and it ended with the status 3:\n\n) <>
                  "syntax error in line 3"
     end
+
+    test "run!/3 names the source for a program that succeeds and writes no result" do
+      tool = %{@missing | program: "sh"}
+
+      # The first script writes no file, and the second one writes an empty file.
+      for script <- ["exit 0", ~s(: > "$1/graph.svg")] do
+        error =
+          assert_raise ArgumentError, fn ->
+            Tool.run!(tool, "g.dot", &{["-c", script, "sh", &1], []})
+          end
+
+        assert error.message ==
+                 ~s(No Tool did not draw the diagram "g.dot". It ended with the status 0, ) <>
+                   "and it wrote no result. The probable cause is that the source is empty " <>
+                   "or holds no graph."
+      end
+    end
+
+    test "run!/3 tells of the boards of a source when the program writes a directory of files" do
+      tool = %{@missing | program: "sh"}
+
+      # D2 writes one file for each board, in a directory with the name of the
+      # result.
+      script = ~s(mkdir "$1/graph"; echo '<svg/>' > "$1/graph/index.svg")
+
+      error =
+        assert_raise ArgumentError, fn ->
+          Tool.run!(tool, "g.d2", &{["-c", script, "sh", &1], []})
+        end
+
+      assert error.message ==
+               ~s(No Tool did not draw the diagram "g.d2", because its source has more than ) <>
+                 "one board. A diagram takes a source with one board, so the source takes no " <>
+                 "`layers`, `scenarios` or `steps`. Put each board into a file of its own."
+    end
+
+    test "run!/3 gives the output of a program that succeeds and writes no result" do
+      tool = %{@missing | program: "sh"}
+
+      error =
+        assert_raise ArgumentError, fn ->
+          Tool.run!(tool, "g.dot", fn _dir -> {["-c", "echo 'no font' >&2"], []} end)
+        end
+
+      assert error.message =~ ~s(did not draw the diagram "g.dot")
+      assert String.ends_with?(error.message, "The output of No Tool:\n\nno font")
+    end
+
+    test "run!/3 does not name a graph as the cause for a subject that is not a diagram" do
+      tool = %{@missing | program: "sh"}
+      subject = {:subject, "the formulas of the deck"}
+
+      error =
+        assert_raise ArgumentError, fn ->
+          Tool.run!(tool, subject, fn _dir -> {["-c", "exit 0"], []} end)
+        end
+
+      assert error.message ==
+               "No Tool did not draw the formulas of the deck. It ended with the status 0, " <>
+                 "and it wrote no result."
+    end
   end
 
   describe "with Graphviz" do
@@ -188,6 +249,28 @@ defmodule Expresso.Element.DiagramGraphvizTest do
                ~s(Graphviz did not draw the diagram "test/fixtures/graphviz/bad.dot")
 
       assert error.message =~ "syntax error in line 3"
+    end
+
+    @tag :tmp_dir
+    test "a source with no graph stops the render with the name of the source", %{tmp_dir: dir} do
+      src = Path.join(dir, "empty.dot")
+
+      for source <- ["", " \n\n", "// a comment\n"] do
+        File.write!(src, source)
+
+        error = assert_raise ArgumentError, fn -> Diagram.get_assigns(Builder.diagram(src)) end
+        assert error.message =~ ~s(Graphviz did not draw the diagram "#{src}")
+        assert error.message =~ "the source is empty or holds no graph"
+      end
+    end
+
+    @tag :tmp_dir
+    test "a graph with no node draws an SVG with no name", %{tmp_dir: dir} do
+      src = Path.join(dir, "graph.dot")
+      File.write!(src, "digraph {}\n")
+
+      assert {svg, []} = Graphviz.draw!(src, :dot)
+      assert svg =~ "<svg"
     end
 
     test "the render reads the source, so the watch mode sees a change of the source" do

@@ -36,7 +36,10 @@ end
 Examples.Callout
 ```
 
-![The note shows first, then the tip at step 2 and the warning at step 3](https://raw.githubusercontent.com/rellen/expresso/media/callout.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/callout-dark.gif">
+  <img alt="The note shows first, then the tip at step 2 and the warning at step 3" src="https://raw.githubusercontent.com/rellen/expresso/media/callout.gif">
+</picture>
 
 Use `at from: 2`, and not `at 2`, to keep a callout on the slide after its step.
 
@@ -72,7 +75,10 @@ end
 Examples.CalloutKinds
 ```
 
-![The seven kinds of the callout, each with its icon and its color](https://raw.githubusercontent.com/rellen/expresso/media/callout-kinds.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/callout-kinds-dark.png">
+  <img alt="The seven kinds of the callout, each with its icon and its color" src="https://raw.githubusercontent.com/rellen/expresso/media/callout-kinds.png">
+</picture>
 
 A callout with no elements shows only its header, as on this slide.
 

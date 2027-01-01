@@ -57,7 +57,10 @@ end
 Examples.TreeOrg
 ```
 
-![An org chart shows the plant manager, then the three teams, then the people of each team, in a color for each team](https://raw.githubusercontent.com/rellen/expresso/media/tree-org.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/tree-org-dark.gif">
+  <img alt="An org chart shows the plant manager, then the three teams, then the people of each team, in a color for each team" src="https://raw.githubusercontent.com/rellen/expresso/media/tree-org.gif">
+</picture>
 
 The icon of a node is the name of an icon from [the icon element](../reference/icon-element.md).
 An `image` option shows a photo in a circle in its place. To show the nodes of one branch
@@ -119,10 +122,13 @@ end
 Examples.TreeDisk
 ```
 
-![A tree of the folders of a disk from left to right, with a bar in each box, and the home folder and then the var folder in focus](https://raw.githubusercontent.com/rellen/expresso/media/tree-disk.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/tree-disk-dark.gif">
+  <img alt="A tree of the folders of a disk from left to right, with a bar in each box, and the home folder and then the var folder in focus" src="https://raw.githubusercontent.com/rellen/expresso/media/tree-disk.gif">
+</picture>
 
 A file in the parent form has the columns `id` and `parent` in place of `path`. Use this
-form for an export from a list of people. See [the data](../reference/tree-element.md#the-data).
+form for an export from a list of people. See [the data](../reference/tree-element.md#data).
 
 ## Show a change of a team with frames
 
@@ -181,7 +187,10 @@ end
 Examples.TreeReorg
 ```
 
-![A team before a change, then Di moves under Eve, Eve gets a new detail and Kim joins the team](https://raw.githubusercontent.com/rellen/expresso/media/tree-reorg.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/tree-reorg-dark.gif">
+  <img alt="A team before a change, then Di moves under Eve, Eve gets a new detail and Kim joins the team" src="https://raw.githubusercontent.com/rellen/expresso/media/tree-reorg.gif">
+</picture>
 
 The label of each frame shows under the tree. The handout view and paper show each frame as
 a small tree in a grid. A CSV file gives frames too: the `frames` option names the column

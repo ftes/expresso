@@ -1,7 +1,7 @@
-# The export options
+# Export options
 
 The options `--pdf`, `--png` and `--card` write a PDF of a deck, a PNG file of each slide, and
-the picture of a link preview. `mix expresso` and the binary take these options. A headless
+the picture of a link preview. `mix expresso` takes these options. A headless
 Chrome or Chromium writes the files.
 
 ```sh
@@ -12,16 +12,16 @@ mix expresso <input> [output] --card <file> --card-slide 2
 ```
 
 For the steps, see [Export a deck as PDF or as pictures](../how-to/export-a-deck.md). For
-the design, see [The export](../export.md).
+the design, see [The export](https://github.com/rellen/expresso/blob/main/docs/export.md).
 
-## The arguments
+## Arguments
 
 | Argument | Effect |
 | --- | --- |
 | `<input>` | The deck file, or `-` for the standard input. The export needs it. |
 | `[output]` | The file for the HTML. Without it, the export writes no HTML. `-` is an error, because the export writes a line for each file to the standard output. |
 
-## The options of the PDF
+## Options of the PDF
 
 | Option | Value | Effect |
 | --- | --- | --- |
@@ -33,15 +33,15 @@ the design, see [The export](../export.md).
 
 | | `--pdf-pages slides` | `--pdf-pages handout` |
 | --- | --- | --- |
-| The pages | The last step of each slide. | The steps that [the handout option](presenter.md#the-handout-view) of each slide gives. |
+| The pages | The last step of each slide. | The steps that [the handout option](presenter.md#handout-view) of each slide gives. |
 | With `--pdf-steps all` | Each step of each slide. | Each step of each slide, as the key `a` gives. |
-| The size of a page | The size of `--size` in pixels, with no margin. The text has the size that it has in a window of that size. | The paper of `--pdf-paper`, landscape, with a margin of 1 cm. |
+| The size of a page | The size of `--size` in pixels, with no margin. The text has 48 pixels for 1rem. With [`scale :fit`](scale-option.md), it has the size that it has in a window of that size. | The paper of `--pdf-paper`, landscape, with a margin of 1 cm. |
 | The colors | The theme of the deck. | The theme of paper, which is the default theme. See [The theme option](theme-option.md). |
 | The notes of the speaker | None. | Under each page, except with `print_notes false`. |
 | The page of the sources | None. | After the last page, when a slide has a footnote. |
 | A chart or a tree with frames | The frame of the step. | Each frame, as paper shows it. |
 
-## The options of the PNG files
+## Options of the PNG files
 
 | Option | Value | Effect |
 | --- | --- | --- |
@@ -60,7 +60,7 @@ number has the digits of the largest number, so a deck with 12 slides gives
 view with no progress bar. A file with the same name in the directory gets the new
 picture, and each other file of the directory stays.
 
-## The options of the card
+## Options of the card
 
 | Option | Value | Effect |
 | --- | --- | --- |
@@ -81,6 +81,9 @@ picture, and each other file of the directory stays.
 
 ## These rules apply
 
+- A slide with a step 0 has no page and no file for step 0. `--pdf-steps all` and
+  `--png-steps all` start at step 1, so the pages and the files are the same as without a
+  step 0. See [the reveal_with_slide option](reveal-with-slide-option.md).
 - A hidden slide has no page and no file. The deck option `handout_hidden true` gives it
   its pages and its files. See [The hidden option](hidden-option.md).
 - `--pdf`, `--png` and `--card` can go together, and with an `[output]` file.
@@ -90,7 +93,7 @@ picture, and each other file of the directory stays.
 - The export writes each file only after the browser made it, so an error leaves no part
   of a file.
 
-## The output and the exit status
+## Output and exit status
 
 The export writes one line for each option to the standard output:
 
@@ -101,13 +104,20 @@ Wrote 12 PNG files to slides.
 ```
 
 The exit status is 0. For an error, the export writes the message to the standard error,
-and the exit status is 1.
+and the exit status is 1. It also stops each browser that it started.
+
+The error of a picture starts with the slide and the step, such as
+`Slide 3, step 2: The browser <path> stopped with the exit status 3.` The numbers are the
+numbers in the address of the step, `#3.2`. The export stops at the first error. When
+several pictures fail, the message is about the picture that failed first, which can be a
+picture of a later slide.
 
 | Error | Cause |
 | --- | --- |
 | `--pdf, --png and --card need Chrome or Chromium. ...` | The export found no browser. Install one, or give its path in `EXPRESSO_CHROMIUM`. |
 | `EXPRESSO_CHROMIUM gives <path>, and that file does not exist.` | The variable gives a wrong path. |
-| `The browser <path> did not end in 120 s. ...` | The browser did not write the file. Give a different browser, such as the headless shell of Playwright. |
+| `The browser <path> stopped with the exit status <number>.` | The browser failed. In a container, the cause can be the sandbox, as [Browser](#browser) tells. |
+| `The browser <path> did not end in 120 s. ...` | The browser did not write the file. Give a different browser, such as the headless shell of Playwright. The message leaves out this advice when the browser is a headless shell. |
 | `The browser <path> made a picture of 500 × 667, and not of 375 × 667. ...` | Chrome cannot make a window narrower than 500 pixels. Use the headless shell of Playwright, or a larger `--size`. |
 | `--pdf-pages needs --pdf` | An option of the PDF with no `--pdf`. `--png-steps` needs `--png` in the same way. |
 | `--pdf-paper needs --pdf-pages handout` | The pages of the slides have the size of `--size`, and no paper. |
@@ -118,7 +128,7 @@ and the exit status is 1.
 | `--pdf, --png and --card do not go with --watch or --check` | Run the check or the watch mode in a different command. |
 | `--pdf and --png take one --size` | The command gives `--size` more than one time. |
 
-## The browser
+## Browser
 
 The export looks for the browser as `--check=layout` does, in this sequence:
 
@@ -127,5 +137,15 @@ The export looks for the browser as `--check=layout` does, in this sequence:
 3. Chrome and Chromium on the `PATH`.
 4. The usual places on macOS.
 
-See [The check option](check-option.md). The headless shell of Playwright starts
+The browser starts with its sandbox. Set `EXPRESSO_NO_SANDBOX=1` when Chrome cannot start
+with it, for example as root in a container. The export then starts Chrome with
+`--no-sandbox`, which removes a layer of protection. See
+[The check option](check-option.md). The headless shell of Playwright starts
 quickly, and it gives each size.
+
+## From a script
+
+`Expresso.write!/2` takes each option of this page as a keyword, such as
+`pdf: "deck.pdf"` or `pdf_pages: :handout`. The name of the keyword is the name of the
+option with `_` in place of `-`. The documentation of `Expresso.write!/2` gives each
+keyword.

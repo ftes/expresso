@@ -1,0 +1,10 @@
+{
+  "all": true,
+  "include": ["assets/src/**/*.ts"],
+  "reporter": ["text"],
+  "check-coverage": true,
+  "lines": 88,
+  "branches": 92,
+  "functions": 86,
+  "temp-directory": "node_modules/.cache/c8"
+}

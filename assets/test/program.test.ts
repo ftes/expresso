@@ -24,7 +24,7 @@ test("parse reads the program that the renderer writes", () => {
   assert.equal(program.state.view, "present");
   assert.deepEqual(
     program.modes.map((mode) => mode.name),
-    ["blank", "help", "overview", "menu", "present", "speaker", "handout"],
+    ["help", "blank", "overview", "menu", "present", "speaker", "handout"],
   );
   const mode = program.modes[4];
   assert.deepEqual(mode?.keys.get("j"), [

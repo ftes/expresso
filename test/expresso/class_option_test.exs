@@ -45,7 +45,7 @@ defmodule Expresso.ClassOptionTest do
       quotation "Less is more.", class: "pull"
       spacer(class: "gap")
       image "test/fixtures/dot.png", alt: "A dot", class: "framed"
-      diagram "test/fixtures/flow.svg", class: "chart"
+      diagram "test/fixtures/flow.svg", class: "flow"
     end
 
     slide "plain" do
@@ -79,7 +79,7 @@ defmodule Expresso.ClassOptionTest do
       {".quotation", "quotation pull"},
       {".spacer", "spacer gap"},
       {".image", "image framed"},
-      {".diagram", "diagram chart"}
+      {".diagram", "diagram flow"}
     ]
 
     for {selector, class} <- expected do

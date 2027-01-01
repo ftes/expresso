@@ -125,11 +125,12 @@ defmodule Expresso.Element.DiagramTest do
       assert Enum.uniq(ids) == ids
     end
 
-    test "writes the width option as a custom property, with a percentage in vw", %{
-      document: document
-    } do
+    test "writes the width option as a custom property, with a percentage as a part of the slide",
+         %{
+           document: document
+         } do
       assert document |> LazyHTML.query("#slide-2 .diagram") |> LazyHTML.attribute("style") ==
-               ["--diagram-width: 60vw"]
+               ["--diagram-width: calc(60 * var(--vw))"]
 
       assert count(document, "#slide-1 .diagram:not([style])") == 1
     end

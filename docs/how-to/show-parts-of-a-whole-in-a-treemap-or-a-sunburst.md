@@ -45,7 +45,10 @@ end
 Examples.ChartTreemap
 ```
 
-![A treemap of three groups, and the boxes change their sizes from week 1 to week 2](https://raw.githubusercontent.com/rellen/expresso/media/chart-treemap.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/chart-treemap-dark.gif">
+  <img alt="A treemap of three groups, and the boxes change their sizes from week 1 to week 2" src="https://raw.githubusercontent.com/rellen/expresso/media/chart-treemap.gif">
+</picture>
 
 The area of each box is in proportion to its value. A group has its name in a strip at its
 top, and each part has its name and its value. A label that does not fit its box does not
@@ -91,7 +94,10 @@ end
 Examples.ChartSunburst
 ```
 
-![A sunburst opens clockwise from the top, with the groups inside and the items outside](https://raw.githubusercontent.com/rellen/expresso/media/chart-sunburst.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/chart-sunburst-dark.gif">
+  <img alt="A sunburst opens clockwise from the top, with the groups inside and the items outside" src="https://raw.githubusercontent.com/rellen/expresso/media/chart-sunburst.gif">
+</picture>
 
 The legend shows each group in percent of the whole.
 
@@ -133,7 +139,10 @@ end
 Examples.ChartLevels
 ```
 
-![A treemap of three divisions, with the teams of each division in its box](https://raw.githubusercontent.com/rellen/expresso/media/chart-levels.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/chart-levels-dark.png">
+  <img alt="A treemap of three divisions, with the teams of each division in its box" src="https://raw.githubusercontent.com/rellen/expresso/media/chart-levels.png">
+</picture>
 
 The `frames` option works with the `levels` option. The file then holds the column of the
 frame, the columns of the levels and the column of the values.
@@ -194,7 +203,10 @@ end
 Examples.ChartVoronoi
 ```
 
-![A hexagon of cells: the group Production is in focus, then the group Sales, and then its part Online](https://raw.githubusercontent.com/rellen/expresso/media/chart-voronoi.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/chart-voronoi-dark.gif">
+  <img alt="A hexagon of cells: the group Production is in focus, then the group Sales, and then its part Online" src="https://raw.githubusercontent.com/rellen/expresso/media/chart-voronoi.gif">
+</picture>
 
 A polygon must be convex, such as a triangle: `shape [{0, 0}, {1, 0}, {0.5, 1}]`. The y axis
 goes down, so this triangle has one corner at the bottom. The compiler refuses a concave

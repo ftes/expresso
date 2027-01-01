@@ -25,7 +25,9 @@ defmodule Expresso.Export do
   window of 1200 × 630. `docs/export.md` gives the design.
 
   Each address has `?paused`, so the clock of a deck with the `advance`
-  option does not go to a different step before the picture.
+  option does not go to a different step before the picture. Each address
+  also has `?noembeds`, so the browser loads no page of an embed. The
+  fallback of the embed shows in its place.
 
   `eager/1` removes `loading="lazy"` from each copy for the browser.
   """
@@ -141,13 +143,36 @@ defmodule Expresso.Export do
   @spec export(Path.t(), Path.t() | nil, options(), %{String.t() => String.t()}) ::
           {:ok, [String.t()]} | {:error, String.t()}
   def export(input, output, options, env \\ System.get_env()) do
-    # A file of an element with `external true` goes next to the output file,
-    # and into the private directory of the documents that the browser opens.
-    directory = Expresso.MediaFiles.directory(output || input)
-
     with {:ok, browser} <- Browser.find(env, @need, @guide),
-         {:ok, deck} <- Expresso.load_file(input),
-         {:ok, card} <- card(deck, directory, browser, options),
+         {:ok, deck} <- Expresso.load_file(input) do
+      directory = Expresso.MediaFiles.directory(output || input)
+      exports(deck, directory, browser, output, options)
+    end
+  end
+
+  @doc """
+  Export a deck, write its HTML to `output`, and return a line for each export
+
+  The function does the work of `export/4` with a deck that the caller already has, such
+  as the deck of `Expresso.write!/2`. It does not run a script. It finds the browser
+  before the render, so the function returns the error of a missing browser before it
+  writes a file. A file of an element with `external true` goes into a directory next to
+  `output`.
+  """
+  @spec export_deck(Expresso.Deck.t(), Path.t(), options(), %{String.t() => String.t()}) ::
+          {:ok, [String.t()]} | {:error, String.t()}
+  def export_deck(%Expresso.Deck{} = deck, output, options, env \\ System.get_env())
+      when is_binary(output) do
+    with {:ok, browser} <- Browser.find(env, @need, @guide) do
+      exports(deck, Expresso.MediaFiles.directory(output), browser, output, options)
+    end
+  end
+
+  # The card, and then the document and its files. A file of an element with
+  # `external true` goes into `directory`, next to the output file, and into the
+  # private directory of the documents that the browser opens.
+  defp exports(deck, directory, browser, output, options) do
+    with {:ok, card} <- card(deck, directory, browser, options),
          {:ok, lines} <- document(deck, directory, browser, output, options) do
       {:ok, card ++ lines}
     end
@@ -252,7 +277,7 @@ defmodule Expresso.Export do
       "--no-pdf-header-footer",
       "--virtual-time-budget=#{@budget}",
       "--print-to-pdf=#{file}",
-      "file://#{page}?paused"
+      "file://#{page}?paused&noembeds"
     ]
 
     with {:ok, _output} <- Browser.command(browser, args, directory, timeout: @timeout),
@@ -423,11 +448,15 @@ defmodule Expresso.Export do
   defp pad(number, digits), do: number |> Integer.to_string() |> String.pad_leading(digits, "0")
 
   # Take each picture. The result holds the path of each file in the private
-  # directory, or the first error.
+  # directory, or the error of the picture that failed first. With `ordered: false`,
+  # that error does not wait for the browser of an earlier slide. After an error,
+  # `Task.async_stream/3` stops the other tasks, and `Browser.command/4` stops the
+  # browser of each stopped task.
   defp pictures(shots, page, browser, window, size) do
     shots
     |> Task.async_stream(&picture(&1, page, browser, window, size),
       max_concurrency: System.schedulers_online(),
+      ordered: false,
       timeout: :infinity
     )
     |> Enum.reduce_while({:ok, []}, fn
@@ -435,11 +464,13 @@ defmodule Expresso.Export do
       {:ok, {:error, message}}, _files -> {:halt, {:error, message}}
     end)
     |> case do
-      {:ok, files} -> {:ok, Enum.reverse(files)}
+      # The names sort in the order of the slides and the steps, as `shots/2` tells.
+      {:ok, files} -> {:ok, Enum.sort_by(files, fn {_file, name} -> name end)}
       error -> error
     end
   end
 
+  # Take the picture of one step. An error names the slide and the step.
   defp picture({slide, step, name}, page, browser, {width, height}, size) do
     directory = Path.dirname(page)
     file = Path.join(directory, name)
@@ -449,7 +480,7 @@ defmodule Expresso.Export do
       "--force-prefers-reduced-motion",
       "--virtual-time-budget=#{@budget}",
       "--screenshot=#{file}",
-      "file://#{page}?paused##{slide}.#{step}"
+      "file://#{page}?paused&noembeds##{slide}.#{step}"
     ]
 
     opts = [timeout: @timeout, profile: "profile-#{slide}-#{step}"]
@@ -458,6 +489,8 @@ defmodule Expresso.Export do
          {:ok, bytes} <- written(file, browser, "PNG"),
          :ok <- same_size(bytes, size, browser) do
       {:ok, {file, name}}
+    else
+      {:error, message} -> {:error, "Slide #{slide}, step #{step}: #{message}"}
     end
   end
 

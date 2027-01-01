@@ -96,7 +96,7 @@ defmodule Expresso.Element.Hierarchy.Steps do
   defp put_steps(%Node{} = node, steps) do
     at =
       case Map.fetch(steps, node.name) do
-        {:ok, step} -> %Overlay{pairs: [{step, :max}]}
+        {:ok, step} -> %Overlay{pairs: [{step, :max}], implicit: true}
         :error -> node.at
       end
 
@@ -172,7 +172,10 @@ defmodule Expresso.Element.Hierarchy.Steps do
     steps = effective(root)
     last = steps |> Map.values() |> Enum.flat_map(&(&1 || [])) |> Enum.max(fn -> 0 end)
 
-    for step <- 1..last//1, shown = shown(root, steps, step), shown != nil do
+    # A tree with no step on a box has no layout for any step.
+    first = if last > 0, do: 0, else: 1
+
+    for step <- first..last//1, shown = shown(root, steps, step), shown != nil do
       layout = Layout.layout(shown, sizes, options)
       offset = center(options[:layout], layout, width, height)
       {step, Layout.layout(shown, sizes, Keyword.put(options, :offset, offset))}
@@ -199,8 +202,8 @@ defmodule Expresso.Element.Hierarchy.Steps do
   step at which it shows, so it fades in at its place and does not move.
   After its last step, it keeps the offset of its last step.
   """
-  @spec offsets([{pos_integer(), Layout.t()}], Layout.t()) :: [
-          {pos_integer(), String.t(), number(), number()}
+  @spec offsets([{non_neg_integer(), Layout.t()}], Layout.t()) :: [
+          {non_neg_integer(), String.t(), number(), number()}
         ]
   def offsets(layouts, full) do
     home = Map.new(full.boxes, &{&1.node.name, {&1.x, &1.y}})

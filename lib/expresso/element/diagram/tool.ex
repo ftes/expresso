@@ -3,9 +3,9 @@ defmodule Expresso.Element.Diagram.Tool do
   Finds and runs the tool that draws a graph, such as Graphviz, or Node for
   the MathML of a formula
 
-  Expresso and the binary of Burrito do not hold the tools. `find/3` looks for
-  the program of a tool. A tool that is not present stops the render with a
-  message that names the tool and the way to install it.
+  Expresso does not hold the tools. `find/3` looks for the program of a tool. A
+  tool that is not present stops the render with a message that names the tool
+  and the way to install it.
 
   `System.cmd/3` cannot return the standard error and the standard output as
   two different texts. Therefore the tool writes the SVG to a file in a private
@@ -14,6 +14,12 @@ defmodule Expresso.Element.Diagram.Tool do
   tool, such as a syntax error and its line. A tool that succeeds can also
   write a warning, such as a color that it does not support. The render does
   not show that warning, so a test does not write to the standard error.
+
+  Graphviz and D2 succeed for a source that holds no graph, such as an empty
+  file, and they write no SVG. The render stops for such a source too, with a
+  message that names the source. D2 also succeeds for a source with more than
+  one board, from `layers`, `scenarios` or `steps`. It then writes a directory
+  with one SVG for each board, and the message of the render tells the cause.
   """
 
   @typedoc "A tool: its name for the user, its program and its variable of the environment"
@@ -87,7 +93,8 @@ defmodule Expresso.Element.Diagram.Tool do
   The tool writes its result to `output` in that directory, `graph.svg` by
   default, and the function returns the text of that file. `files` go into the
   directory before the run, such as the files of a font. The function raises an
-  `ArgumentError` for a tool that is not present and for a tool that fails.
+  `ArgumentError` for a tool that is not present, for a tool that fails, and
+  for a tool that succeeds and writes no file, an empty file or a directory.
   """
   @spec run!(
           t(),
@@ -114,8 +121,8 @@ defmodule Expresso.Element.Diagram.Tool do
       {args, env} = command.(private_dir.path)
 
       case System.cmd(program, args, stderr_to_stdout: true, env: env) do
-        {_output, 0} ->
-          File.read!(Path.join(private_dir.path, output))
+        {message, 0} ->
+          result!(tool, src, Path.join(private_dir.path, output), message)
 
         {message, status} ->
           raise ArgumentError,
@@ -126,6 +133,45 @@ defmodule Expresso.Element.Diagram.Tool do
       Expresso.PrivateDir.close(private_dir)
     end
   end
+
+  # The text of the file that the tool wrote. The path is in the private
+  # directory of this run.
+  # sobelow_skip ["Traversal"]
+  defp result!(tool, src, path, message) do
+    text = if File.exists?(path), do: File.read!(path), else: ""
+
+    cond do
+      text != "" -> text
+      boards?(path) -> raise ArgumentError, boards(tool, src)
+      true -> raise ArgumentError, no_result(tool, src, message)
+    end
+  end
+
+  defp no_result(tool, src, message) do
+    output =
+      case String.trim(message) do
+        "" -> ""
+        text -> " The output of #{tool.name}:\n\n#{text}"
+      end
+
+    "#{tool.name} did not draw #{subject(src)}. It ended with the status 0, and it wrote " <>
+      "no result.#{cause(src)}#{output}"
+  end
+
+  # D2 writes `graph.svg` for a source with one board. For a source with more
+  # boards, it writes a file for each board into the directory `graph`, such as
+  # `graph/index.svg` and `graph/x.svg`.
+  defp boards?(path), do: path |> Path.rootname() |> File.dir?()
+
+  defp boards(tool, src) do
+    "#{tool.name} did not draw #{subject(src)}, because its source has more than one board. " <>
+      "A diagram takes a source with one board, so the source takes no `layers`, `scenarios` " <>
+      "or `steps`. Put each board into a file of its own."
+  end
+
+  # The cause is only probable.
+  defp cause({:subject, _text}), do: ""
+  defp cause(_src), do: " The probable cause is that the source is empty or holds no graph."
 
   defp subject({:subject, text}), do: text
   defp subject(src), do: "the diagram \"#{src}\""

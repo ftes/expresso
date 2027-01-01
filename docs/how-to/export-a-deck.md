@@ -37,7 +37,10 @@ end
 Examples.ExportDeck
 ```
 
-![The slide "The plan" at its last step: a list of three items](https://raw.githubusercontent.com/rellen/expresso/media/export-deck.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rellen/expresso/media/export-deck-dark.png">
+  <img alt="The slide &quot;The plan&quot; at its last step: a list of three items" src="https://raw.githubusercontent.com/rellen/expresso/media/export-deck.png">
+</picture>
 
 ## Install a browser
 
@@ -83,7 +86,8 @@ mix expresso deck.exs --pdf handout.pdf --pdf-pages handout
 - The paper is A4. Add `--pdf-paper letter` for letter paper.
 - Each step of the example has a page, so the PDF has four pages. Write `handout :last`
   in the deck to get one page for each slide.
-- `--pdf-steps all` gives a page to each step, as the key `a` does in the handout view.
+- `--pdf-steps all` gives a page to each step, as the key `a` does in the handout view. A
+  slide with a step 0 has no page for step 0.
 
 ## Write a picture of each slide
 

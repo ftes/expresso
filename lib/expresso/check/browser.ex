@@ -16,7 +16,11 @@ defmodule Expresso.Check.Browser do
   an error when the page does not get the requested size.
   """
 
-  @typedoc "The result of the page: the size, the problems of the layout and the violations of axe-core"
+  @typedoc """
+  The result of the page: the size, the problems of the layout and the violations of axe-core
+
+  `layout` ends with the error that stopped the check, if there is one.
+  """
   @type result :: %{
           width: pos_integer(),
           height: pos_integer(),
@@ -62,6 +66,29 @@ defmodule Expresso.Check.Browser do
   # ever does not stop the command. The small page of the size needs less.
   @probe_timeout 30_000
   @timeout 600_000
+
+  # The names of the headless shell: the first since Playwright 1.57, and the
+  # second before it.
+  @headless_shells ["chrome-headless-shell", "headless_shell"]
+
+  # The script that starts the browser. The browser writes its own log to the
+  # standard error, and the script drops that log, so the output of the command
+  # holds only the document.
+  #
+  # The standard input of the script is a pipe from the port, and a process in
+  # the background reads it. The pipe closes when the port closes: after the
+  # exit of the browser, after the timeout, and when the calling process or the
+  # VM stops. The process in the background then sends SIGKILL to its process
+  # group. Erlang starts each program of a port in a new process group, so that
+  # group holds only the browser, its child processes and this process.
+  #
+  # `exec` gives the process id of the script to the browser, so the port gets
+  # the exit status of the browser.
+  @script ~S"""
+  exec 3<&0 2>/dev/null
+  { read -r _line <&3; kill -9 "-$$"; } >/dev/null &
+  exec "$0" "$@" 3<&-
+  """
 
   @doc """
   Find Chrome or Chromium
@@ -233,10 +260,9 @@ defmodule Expresso.Check.Browser do
       do: {:ok, found},
       else:
         {:error,
-         "--check=a11y needs axe-core. Run `mix expresso --install-check-tools`, or " <>
-           "`expresso --install-check-tools` with the binary. You can also run " <>
-           "`npm install --save-dev axe-core` in the directory of the deck, or give the path " <>
-           "of axe.min.js in EXPRESSO_AXE. docs/how-to/check-a-deck.md tells how."}
+         "--check=a11y needs axe-core. Run `mix expresso --install-check-tools`. You can " <>
+           "also run `npm install --save-dev axe-core` in the directory of the deck, or give " <>
+           "the path of axe.min.js in EXPRESSO_AXE. docs/how-to/check-a-deck.md tells how."}
   end
 
   @doc """
@@ -435,6 +461,36 @@ defmodule Expresso.Check.Browser do
   end
 
   @doc """
+  Return the arguments that set the sandbox of the browser
+
+  The browser starts with its sandbox. The function returns
+  `["--no-sandbox"]` only when `EXPRESSO_NO_SANDBOX` in `env` is `1` or
+  `true`, in lower case or in upper case. Each other value, and a missing
+  variable, keep the sandbox.
+
+  ## Examples
+
+      iex> Expresso.Check.Browser.sandbox_args(%{"EXPRESSO_NO_SANDBOX" => "1"})
+      ["--no-sandbox"]
+      iex> Expresso.Check.Browser.sandbox_args(%{"EXPRESSO_NO_SANDBOX" => "TRUE"})
+      ["--no-sandbox"]
+      iex> Expresso.Check.Browser.sandbox_args(%{"EXPRESSO_NO_SANDBOX" => "0"})
+      []
+      iex> Expresso.Check.Browser.sandbox_args(%{})
+      []
+  """
+  @spec sandbox_args(%{String.t() => String.t()}) :: [String.t()]
+  def sandbox_args(env) do
+    case env["EXPRESSO_NO_SANDBOX"] do
+      value when is_binary(value) ->
+        if String.downcase(value) in ["1", "true"], do: ["--no-sandbox"], else: []
+
+      _ ->
+        []
+    end
+  end
+
+  @doc """
   Run the headless browser with arguments, and return its standard output
 
   The function gives the browser the arguments that each run needs, such as
@@ -443,7 +499,9 @@ defmodule Expresso.Check.Browser do
   at the same time do not use the same profile. The option `:timeout` is the
   time in milliseconds that the run can take, 600 000 by default. A browser
   that does not end in this time is stopped, and the function returns an
-  error.
+  error. The browser and its child processes also stop when the calling process
+  or the VM stops. The option `:env` gives the environment, `System.get_env/0`
+  by default. `sandbox_args/1` tells how the environment changes the arguments.
   """
   @spec command(Path.t(), [String.t()], Path.t(), keyword()) ::
           {:ok, binary()} | {:error, String.t()}
@@ -451,37 +509,27 @@ defmodule Expresso.Check.Browser do
     timeout = Keyword.get(opts, :timeout, @timeout)
     profile = Keyword.get(opts, :profile, "profile")
 
+    env = Keyword.get_lazy(opts, :env, &System.get_env/0)
+
     args =
       [
         "--headless",
-        "--no-sandbox",
         "--disable-gpu",
         "--hide-scrollbars",
         "--mute-audio",
         "--no-first-run",
         "--user-data-dir=#{Path.join(directory, profile)}"
-      ] ++ args
+      ] ++ sandbox_args(env) ++ args
 
-    # The browser writes its own log to the standard error. The shell drops
-    # that log, so the output of the command holds only the document. The
-    # shell starts the browser in its own process, so `kill` stops it.
     port =
       Port.open({:spawn_executable, System.find_executable("sh")}, [
         :binary,
         :exit_status,
-        args: ["-c", ~s(exec "$0" "$@" 2>/dev/null), browser | args]
+        args: ["-c", @script, browser | args]
       ])
 
-    # A browser that exits at once closes the port before `Port.info/2`,
-    # which then returns `nil`. Its exit status is already in the mailbox.
-    pid =
-      case Port.info(port, :os_pid) do
-        {:os_pid, pid} -> pid
-        nil -> nil
-      end
-
     deadline = System.monotonic_time(:millisecond) + timeout
-    collect(port, %{pid: pid, browser: browser, deadline: deadline, timeout: timeout}, [])
+    collect(port, %{browser: browser, deadline: deadline, timeout: timeout}, [])
   end
 
   # Read the output of the browser until it exits, or until the time ends.
@@ -499,18 +547,34 @@ defmodule Expresso.Check.Browser do
         {:error, "The browser #{run.browser} stopped with the exit status #{status}."}
     after
       wait ->
-        if run.pid, do: System.cmd("kill", ["-9", Integer.to_string(run.pid)])
-
-        receive do
-          {^port, {:exit_status, _status}} -> :ok
-        after
-          5_000 -> :ok
-        end
+        stop(port)
 
         {:error,
-         "The browser #{run.browser} did not end in #{div(run.timeout, 1000)} s. Give a " <>
-           "different browser in EXPRESSO_CHROMIUM, such as the headless shell of Playwright."}
+         "The browser #{run.browser} did not end in #{div(run.timeout, 1000)} s." <>
+           advice(run.browser)}
     end
+  end
+
+  # Close the port, so the script stops the browser. A browser that exits at
+  # this moment closes the port first. `Port.close/1` then raises
+  # `ArgumentError`, and the function ignores it.
+  defp stop(port) do
+    Port.close(port)
+    :ok
+  rescue
+    ArgumentError -> :ok
+  end
+
+  # The advice after the timeout. It has no use when the browser is a headless
+  # shell, or a link to one.
+  defp advice(browser) do
+    names = [Path.basename(browser), Path.basename(real_path(browser))]
+
+    if Enum.any?(names, &(&1 in @headless_shells)),
+      do: "",
+      else:
+        " Give a different browser in EXPRESSO_CHROMIUM, such as the headless shell of " <>
+          "Playwright."
   end
 
   # The element of the result. The presenter script holds the text
@@ -536,20 +600,37 @@ defmodule Expresso.Check.Browser do
   @doc """
   Read the JSON of the element `check-result`
 
+  An error in the script of the page stops the check. The page then writes the
+  text of the error in `error`, and the function adds it after the problems of
+  the layout.
+
       iex> Expresso.Check.Browser.decode(~s({"width":1920,"height":1080,"layout":["x"],"accessibility":[]}))
       {:ok, %{width: 1920, height: 1080, layout: ["x"], accessibility: []}}
+      iex> Expresso.Check.Browser.decode(
+      ...>   ~s({"width":1920,"height":1080,"layout":["x"],"accessibility":null,"error":"Error: e"})
+      ...> )
+      {:ok,
+       %{width: 1920, height: 1080, layout: ["x", "The check stopped: Error: e"], accessibility: nil}}
   """
   @spec decode(String.t()) :: {:ok, result()} | {:error, String.t()}
   def decode(json) do
     case JSON.decode(json) do
       {:ok, %{"width" => width, "height" => height, "layout" => layout} = value} ->
         {:ok,
-         %{width: width, height: height, layout: layout, accessibility: value["accessibility"]}}
+         %{
+           width: width,
+           height: height,
+           layout: layout ++ stopped(value["error"]),
+           accessibility: value["accessibility"]
+         }}
 
       _other ->
         no_result()
     end
   end
+
+  defp stopped(error) when is_binary(error), do: ["The check stopped: #{error}"]
+  defp stopped(_none), do: []
 
   defp no_result,
     do:

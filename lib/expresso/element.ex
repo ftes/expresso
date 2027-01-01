@@ -201,8 +201,9 @@ defmodule Expresso.Element do
   A value that is one number and `px` becomes that number of `--px`, and each
   other value comes back as it is. The style sheet sets `--px` to one pixel
   in a window of 1280 by 720 pixels or larger. In a smaller window, the text
-  of a slide becomes smaller, and `--px` becomes smaller with it. A length of
-  the deck in pixels thus keeps its size against the text of the slide.
+  of a slide becomes smaller, and `--px` becomes smaller with it. With the
+  deck option `scale :fit`, the two become larger in a larger window. A length
+  of the deck in pixels thus keeps its size against the text of the slide.
   `docs/small-windows.md` gives the design.
 
       iex> Expresso.Element.slide_pixels("300px")
@@ -222,19 +223,51 @@ defmodule Expresso.Element do
     end
   end
 
+  # One number and a viewport unit that has a custom property in the style sheet.
+  @viewport ~r/\A\s*([+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?)(vw|vh|svh)\s*\z/
+
+  @doc """
+  Write a length in a viewport unit as a part of the window of the slide
+
+  A value that is one number and `vw`, `vh` or `svh` becomes that number of
+  `--vw`, `--vh` or `--svh`, and each other value comes back as it is. The
+  style sheet sets each property to one unit of its name. The speaker view
+  shows the slide at the size of the present window, and there it sets each
+  property to one percent of that size. A length of the deck is thus the same
+  part of the slide in the two windows.
+
+      iex> Expresso.Element.slide_viewport("60vw")
+      "calc(60 * var(--vw))"
+      iex> Expresso.Element.slide_viewport("-.5vh")
+      "calc(-.5 * var(--vh))"
+      iex> Expresso.Element.slide_viewport("4rem")
+      "4rem"
+      iex> Expresso.Element.slide_viewport("calc(50vw + 10px)")
+      "calc(50vw + 10px)"
+  """
+  @spec slide_viewport(String.t()) :: String.t()
+  def slide_viewport(value) do
+    case Regex.run(@viewport, value, capture: :all_but_first) do
+      [number, unit] -> "calc(#{number} * var(--#{unit}))"
+      nil -> value
+    end
+  end
+
   @doc """
   Write a width of the deck as a width of the slide
 
-  A percentage becomes a viewport unit, as `viewport_unit/1` tells, and a
-  length in pixels follows the scale of the slide, as `slide_pixels/1` tells.
+  A percentage becomes a viewport unit, as `viewport_unit/1` tells. A length
+  in a viewport unit is a part of the window of the slide, as
+  `slide_viewport/1` tells. A length in pixels follows the scale of the slide,
+  as `slide_pixels/1` tells.
 
       iex> Expresso.Element.slide_length("60%")
-      "60vw"
+      "calc(60 * var(--vw))"
       iex> Expresso.Element.slide_length("900px")
       "calc(900 * var(--px))"
   """
   @spec slide_length(String.t()) :: String.t()
-  def slide_length(width), do: width |> viewport_unit() |> slide_pixels()
+  def slide_length(width), do: width |> viewport_unit() |> slide_viewport() |> slide_pixels()
 
   @doc """
   Return the style attribute of the box of an embed or of a video
@@ -243,7 +276,7 @@ defmodule Expresso.Element do
   without both gets no attribute.
 
       iex> Expresso.Element.box_style("60%", "4/3")
-      [{"style", "--embed-width: 60vw; --embed-aspect: 4/3"}]
+      [{"style", "--embed-width: calc(60 * var(--vw)); --embed-aspect: 4/3"}]
       iex> Expresso.Element.box_style(nil, nil)
       []
   """

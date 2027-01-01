@@ -1,5 +1,5 @@
 defmodule Expresso.E2E.HiddenSlidesTest do
-  use Expresso.E2E, async: false
+  use Expresso.E2E, async: true
 
   # Four slides. Slide 2 is hidden and has two steps, so the talk has three
   # slides. The last slide has a link to the hidden slide.
@@ -97,7 +97,7 @@ defmodule Expresso.E2E.HiddenSlidesTest do
   defp fraction(page),
     do: js(page, "document.body.style.getPropertyValue('--fraction')")
 
-  # The text of the number of the slide that shows, or nil.
+  # The text of the number of the slide that shows, or `nil`.
   defp number(page) do
     js(page, """
     [...document.querySelectorAll(".screen .slide")]
@@ -115,6 +115,16 @@ defmodule Expresso.E2E.HiddenSlidesTest do
         .getBoundingClientRect();
       return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
     })()
+    """)
+  end
+
+  # The text of the label of each element that `selector` finds, from its
+  # pseudo-element `::after`, and "none" for an element with no label. The text
+  # after the slash is the text for a screen reader.
+  defp labels(page, selector) do
+    js(page, """
+    [...document.querySelectorAll(#{JSON.encode!(selector)})]
+      .map((element) => getComputedStyle(element, "::after").content)
     """)
   end
 
@@ -168,7 +178,9 @@ defmodule Expresso.E2E.HiddenSlidesTest do
     assert position(page) == "3.1"
   end
 
-  test "the overview shows the hidden slide with a mark, and a click goes to it", %{page: page} do
+  test "the overview shows the hidden slide with two marks, and a click goes to it", %{
+    page: page
+  } do
     page |> press("o")
 
     assert shown_pages(page) == ["1.1", "2.2", "3.1", "4.1"]
@@ -181,7 +193,22 @@ defmodule Expresso.E2E.HiddenSlidesTest do
     assert js(page, """
            getComputedStyle(document.querySelector(
              '.handout-page[data-thumbnail][data-hidden] > *')).opacity
-           """) == "0.45"
+           """) == "1"
+
+    # A screen reader reads "Hidden slide" from the name of the page, so the
+    # label has an empty text for it.
+    assert labels(page, ".handout-page[data-thumbnail]") ==
+             ["none", ~s("Hidden" / ""), "none", "none"]
+
+    # The label is opaque, and it has the two colors of the slide.
+    assert js(page, """
+           (() => {
+             const page = document.querySelector(".handout-page[data-thumbnail][data-hidden]");
+             const label = getComputedStyle(page, "::after");
+             const root = getComputedStyle(document.documentElement);
+             return [label.backgroundColor === root.color, label.color === root.backgroundColor];
+           })()
+           """) == [true, true]
 
     %{"x" => x, "y" => y} = thumbnail(page, 2)
     page |> click(x, y)
@@ -197,8 +224,39 @@ defmodule Expresso.E2E.HiddenSlidesTest do
              .map((number) => [...number.childNodes].map((node) => node.textContent.trim()))
            """) == [["1"], ["Hidden slide", "–"], ["2"], ["3"]]
 
+    assert labels(page, "#menu .menu-slide") ==
+             ["none", ~s("Hidden" / ""), "none", "none"]
+
+    assert js(page, """
+           (() => {
+             const copy = document.querySelector(".menu-group[data-hidden] .menu-thumb");
+             return [
+               getComputedStyle(copy).outlineStyle,
+               getComputedStyle(copy.firstElementChild).opacity,
+             ];
+           })()
+           """) == ["dashed", "1"]
+
     page |> keys(["j", "Enter"])
     assert position(page) == "2.1"
+  end
+
+  test "a deck can set the opacity of the hidden slide", %{page: page} do
+    js(page, "document.documentElement.style.setProperty('--hidden-slide-opacity', '0.5')")
+
+    for {key, selector} <- [
+          {"o", ".handout-page[data-thumbnail][data-hidden] > *"},
+          {"m", ".menu-group[data-hidden] .menu-thumb > *"}
+        ] do
+      page |> press(key)
+
+      assert js(
+               page,
+               "getComputedStyle(document.querySelector(#{JSON.encode!(selector)})).opacity"
+             ) == "0.5"
+
+      page |> press("Escape")
+    end
   end
 
   test "the handout view leaves the hidden slide out, and a does not show it", %{page: page} do

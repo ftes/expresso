@@ -4,7 +4,7 @@ defmodule Expresso.Presenter.Default do
 
   Each document holds the program that `Expresso.Presenter.Program` makes from
   this definition. The modes are in the order that the interpreter examines
-  them: the black screen, the list of keys, the overview, the menu, then the
+  them: the list of keys, the black screen, the overview, the menu, then the
   views. The bindings of a mode are in the order of the rows in its list of
   keys. The projections tell how the script writes a state to the document.
   `Expresso.Presenter.Definition` tells what each part of a mode does, and
@@ -115,9 +115,11 @@ defmodule Expresso.Presenter.Default do
 
   # A black screen, a white screen or the list of keys closes at the next
   # event, and the event does no more. A white screen is a black screen with
-  # the field `white`, so each rule of the black screen applies to it.
-  mode :blank, match: [blank: true], any: [set(:blank, false), set(:white, false)]
+  # the field `white`, so each rule of the black screen applies to it. A
+  # black screen of the other window can come while the list of keys is open,
+  # so the list closes first and the black screen stays.
   mode :help, match: [help: true], any: set(:help, false)
+  mode :blank, match: [blank: true], any: [set(:blank, false), set(:white, false)]
 
   mode :overview do
     match overview: true
@@ -130,8 +132,12 @@ defmodule Expresso.Presenter.Default do
     key "ArrowUp", select_by(columns(-1)), "Select the slide above"
     key "Home", select(1), "Select the first slide"
     key "End", select(last_slide()), "Select the last slide"
-    key "Enter", [goto_slide(:selected), set(:overview, false)], "Step 1 of the selected slide"
-    event :element, [], "Step 1 of that slide", label: "Click or tap a slide"
+
+    key "Enter",
+        [goto_slide(:selected), set(:overview, false)],
+        "First step of the selected slide"
+
+    event :element, [], "First step of that slide", label: "Click or tap a slide"
     key ["o", "Escape"], set(:overview, false), "Close the overview. The step does not change."
   end
 
@@ -168,14 +174,14 @@ defmodule Expresso.Presenter.Default do
         group: @move
 
     key "Home", goto(first_slide()), "First slide", group: @move
-    key "End", goto(last_slide()), "Step 1 of the last slide", group: @move
+    key "End", goto(last_slide()), "First step of the last slide", group: @move
 
     key @digits, append(:digits), "Type a slide number",
       label: "0 to 9",
       each: false,
       group: @move
 
-    key "Enter", go_typed(), "Step 1 of the slide that you typed", each: false, group: @move
+    key "Enter", go_typed(), "First step of the slide that you typed", each: false, group: @move
     key "a", toggle(:paused), @clock, group: @move
 
     key "o",
@@ -249,14 +255,14 @@ defmodule Expresso.Presenter.Default do
         group: @move
 
     key "Home", goto(first_slide()), "First slide", group: @move
-    key "End", goto(last_slide()), "Step 1 of the last slide", group: @move
+    key "End", goto(last_slide()), "First step of the last slide", group: @move
 
     key @digits, append(:digits), "Type a slide number",
       label: "0 to 9",
       each: false,
       group: @move
 
-    key "Enter", go_typed(), "Step 1 of the slide that you typed", each: false, group: @move
+    key "Enter", go_typed(), "First step of the slide that you typed", each: false, group: @move
     key "a", toggle(:paused), @clock, group: @move
 
     key "o",

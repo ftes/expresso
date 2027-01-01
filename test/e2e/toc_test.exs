@@ -1,5 +1,5 @@
 defmodule Expresso.E2E.TocTest do
-  use Expresso.E2E, async: false
+  use Expresso.E2E, async: true
 
   # An agenda that builds, then three sections. The first slide of the third
   # section has a recap.
@@ -72,6 +72,11 @@ defmodule Expresso.E2E.TocTest do
     text = color(page, "--text")
     dim = color(page, "--text-dim")
 
+    # The slide opens at step 0, with no entry.
+    assert position(page) == "1.0"
+    assert entries(page, 1) == [{0, text}, {0, text}, {0, text}]
+
+    press(page, "j")
     assert entries(page, 1) == [{1, text}, {0, text}, {0, text}]
 
     press(page, "j")
@@ -93,7 +98,7 @@ defmodule Expresso.E2E.TocTest do
   end
 
   test "a click on an entry goes to the first slide of its section", %{page: page} do
-    press(page, "j")
+    page |> keys(["j", "j"])
     %{"x" => x, "y" => y} = center(page, ".screen #slide-1 .toc-entry:nth-child(2) a")
 
     click(page, x, y)

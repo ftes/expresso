@@ -153,6 +153,37 @@ defmodule Expresso.ExportTest do
 
       refute File.exists?(options.card)
     end
+
+    test "export_deck/4 returns the error of the browser before it writes a file", %{
+      tmp_dir: dir
+    } do
+      env = %{"EXPRESSO_CHROMIUM" => Path.join(dir, "none")}
+      output = Path.join(dir, "deck.html")
+      options = %{Export.defaults() | pdf: Path.join(dir, "deck.pdf")}
+      deck = Builder.deck([Builder.slide("one", heading: "One", elements: [])])
+
+      assert {:error, message} = Export.export_deck(deck, output, options, env)
+      assert message =~ "EXPRESSO_CHROMIUM gives"
+      refute File.exists?(output)
+      refute File.exists?(options.pdf)
+    end
+
+    test "export_deck/4 returns an error for a card slide that the deck does not have", %{
+      tmp_dir: dir
+    } do
+      # The browser does not run before this error, so any file can be the browser.
+      browser = Path.join(dir, "browser")
+      File.write!(browser, "")
+      output = Path.join(dir, "deck.html")
+      options = %{Export.defaults() | card: Path.join(dir, "card.png"), card_slide: 2}
+      deck = Builder.deck([Builder.slide("one", heading: "One", elements: [])])
+
+      assert Export.export_deck(deck, output, options, %{"EXPRESSO_CHROMIUM" => browser}) ==
+               {:error, "--card-slide 2 names no slide. The deck has 1 slide."}
+
+      refute File.exists?(options.card)
+      refute File.exists?(output)
+    end
   end
 
   describe "card_slide/2" do

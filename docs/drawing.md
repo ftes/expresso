@@ -1,18 +1,18 @@
-# The drawing
+# Drawing
 
 This document gives the design for the drawing of the presenter: lines that the presenter
 draws on a slide during the talk, with a pen or with a highlighter. The code contains this
 design. Issue #398 asked for it. The document records ten decisions, and each is settled.
-Its last section, "The result", tells what changed during the work.
+Its last section, "Result", tells what changed during the work.
 
-## The problem
+## Problem
 
 A question in a talk often needs a circle around a part of a slide, or a line that joins
 two parts. PowerPoint has ink, reveal.js has a plugin for a chalkboard, and Slidev has
 drawings. Expresso had the `shape` element for the marks that the author plans, and no
 way to draw during the talk.
 
-## The plan
+## Plan
 
 1. The presenter program gets the fields `draw` and `highlighter` of the state. The key
    `x` changes `draw`, the key `h` changes `highlighter`, and the key `c` calls the
@@ -22,7 +22,7 @@ way to draw during the talk.
    the lines of the slide that shows, and `dom.ts` writes a path for each line.
 4. Each change of the drawing goes to the other window in a message `drawing`.
 
-## The decisions
+## Decisions
 
 Each decision is settled.
 
@@ -41,7 +41,9 @@ Each decision is settled.
 5. **A point is a part of the slide, from 0 to 1.** This is the rule of the laser
    pointer, and `laser.ts` gives the functions. The SVG element has the box
    `0 0 1 1` and the size of the slide, so a path needs no change for a window of a
-   different size.
+   different size. The speaker view lays out its page at the size of the present
+   window, so a part of the slide holds the same content in each window. Decision 5 of
+   `docs/laser-pointer.md` gives the rule.
 6. **The width of a line is in the units of the page.** With `non-scaling-stroke`, the
    box of the SVG does not make a line wide in one direction. `--draw-scale` is the size
    of the slide in the window, so a line in the speaker view is as thin as its slide is
@@ -61,7 +63,7 @@ Each decision is settled.
     reads no change. The overview, the menu, a black screen, the handout view and paper
     show no drawing.
 
-## The result
+## Result
 
 The code follows the plan, with these changes:
 
@@ -79,11 +81,24 @@ The code follows the plan, with these changes:
    element usually holds the address of the SVG namespace. A test makes sure that the
    document names no address of a network, so the script reads the namespace of the
    element that the renderer wrote.
+6. **The browser does not drag an image or a link.** A drag that started on an image or
+   on a link was a drag of the browser. The browser then sent no more pointer events, so
+   the line stopped after two points. Issue #631 found this defect. While the drawing or
+   the laser pointer is on, `main.ts` stops the event `dragstart`.
+7. **One pointer draws a line.** The style sheet sets `touch-action: none`, so the
+   script gets the events of each finger on a touch screen. `main.ts` keeps the
+   identifier of the pointer that starts the line. Only that pointer adds a point to the
+   line or ends it, and a second finger or a palm starts no line while the line is open.
+   Issue #652 found this defect.
+8. **The message holds the number of the slide.** Issue #667 found this defect. A window
+   applied each message `drawing` to the slide that it showed. A message that the other
+   window sent before a change of the slide came after that change, and the window showed
+   the old drawing on the new slide. A window now drops a message for a different slide.
 
-`docs/reference/presenter.md` has the section "The drawing", and
+`docs/reference/presenter.md` has the section "Drawing", and
 `docs/how-to/present-a-deck.md` has the section "Draw on a slide".
 
-## The limits
+## Limits
 
 - A reload of the present view removes the drawing.
 - The drawing has no key to remove only the last line.
