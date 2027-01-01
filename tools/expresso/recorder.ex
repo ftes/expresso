@@ -19,6 +19,10 @@ defmodule Expresso.Recorder do
 
   @timeout 30_000
 
+  # The time for one example. An evaluation, a key and a move of the mouse have
+  # no limit in Playwright, so `@timeout` does not stop them.
+  @limit 300_000
+
   # The runs of an example, and the time before a new run, in milliseconds.
   @tries 3
   @pause 1000
@@ -133,19 +137,25 @@ defmodule Expresso.Recorder do
   @spec record(t(), String.t(), [action()], pos_integer(), scheme()) :: [frame(), ...]
   def record(recorder, url, actions, height, scheme \\ :light) do
     recorder = %{recorder | context: Map.fetch!(recorder.contexts, scheme)}
+    name = Path.basename(url)
+    {:ok, timer} = :timer.exit_after(@limit, "#{name}: the recorder stopped after 5 minutes.")
 
-    retry(
-      fn -> record_once(recorder, url, actions, height) end,
-      fn ->
-        Mix.shell().info(
-          "#{Path.basename(url)}: Chromium refused a screenshot. " <>
-            "The recorder records the example again in a new page."
-        )
+    try do
+      retry(
+        fn -> record_once(recorder, url, actions, height) end,
+        fn ->
+          Mix.shell().info(
+            "#{name}: Chromium refused a screenshot. " <>
+              "The recorder records the example again in a new page."
+          )
 
-        Process.sleep(@pause)
-      end,
-      @tries
-    )
+          Process.sleep(@pause)
+        end,
+        @tries
+      )
+    after
+      :timer.cancel(timer)
+    end
   end
 
   @doc """
