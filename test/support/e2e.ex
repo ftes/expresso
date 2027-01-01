@@ -426,7 +426,7 @@ defmodule Expresso.E2E do
 
     # A navigation destroys the context of an evaluation, so the function waits
     # for the address first.
-    Page.wait_for_url!(page, &(&1 != "about:blank"))
+    Page.wait_for_url!(page, &(URI.to_string(&1) != "about:blank"))
     Page.wait_for_load_state!(page, :load)
     page
   end
